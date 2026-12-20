@@ -7,6 +7,7 @@ namespace NightHunt
     public sealed class PrototypeScreen : MonoBehaviour
     {
         public ManorData data;
+        public UnityEngine.AI.NavMeshData navigation;
         public string nextScene;
         public string caption;
         public bool showMap;
@@ -53,7 +54,7 @@ namespace NightHunt
                 Screen.height - area.center.y - 360 * scale, 0), Quaternion.identity, Vector3.one * scale);
             var label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 30 };
             var button = new GUIStyle(GUI.skin.button) { fontSize = 28 };
-            GUI.Label(new Rect(0, 20, 1280, 70), "ПОБЕГ ОТ САХУРА    /    M1", label);
+            GUI.Label(new Rect(0, 20, 1280, 70), "ПОБЕГ ОТ САХУРА    /    M2", label);
             if (plan)
             {
                 var floors = new[] { "Подвал", "Первый этаж", "Второй этаж" };
@@ -75,7 +76,7 @@ namespace NightHunt
                 GUI.Label(new Rect(0, 240, 1280, 100), "Пансионат «Прилив»", label);
                 label.fontSize = 28;
                 GUI.Label(new Rect(0, 350, 1280, 80),
-                    "Тренировка без противника   •   Вызовите лодку по радио", label);
+                    "Обычно   •   3 попытки   •   Звонарь начнёт охоту через 20 с\nВызовите лодку по радио", label);
                 GUI.Box(PlanButton, "План дома", button);
             }
             GUI.Box(PlayButton, plan ? "Закрыть план" : caption, button);

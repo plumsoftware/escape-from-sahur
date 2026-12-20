@@ -142,7 +142,10 @@ namespace NightHunt.Editor
                 Box(t,"Shelf",-2.5f,.4f,1.8f,1.15f,.8f,.7f,"60412D");
                 Box(t,"Chest",2.5f,.4f,-1.8f,1.15f,.8f,.7f,"60412D");
                 if (System.Array.IndexOf(catalog.hides,r.id)>=0)
-                    Box(t,"Wardrobe",3.28f,1.12f,2.2f,1.1f,2.24f,.82f,"48352F");
+                {
+                    Box(t,"Wardrobe",3.28f,1.12f,2.2f,1.1f,2.24f,.82f,"48352F").AddComponent<Target>().kind="hide";
+                    Box(t,"Latch",3.28f,1.1f,1.77f,.08f,.28f,.06f,"F5BE59",false);
+                }
                 if (r.id=="U1" || r.id=="U4")
                 {
                     Box(t,"Bed",-2.5f,.24f,-1.8f,2.2f,.48f,1.1f,"887462");
@@ -173,8 +176,57 @@ namespace NightHunt.Editor
             Box(boat,"Cabin",.45f,.86f,0,1.7f,1.1f,1.2f,"E7CF98",false);
             Box(boat,"Windshield",.45f,1, .61f,1.42f,.52f,.05f,"294A5E",false);
             Box(boat,"Beacon",.45f,1.55f,0,.24f,.28f,.24f,"FFB126",false);
+            BuildHunt(root,rooms);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.65f,.68f,.73f);
+        }
+
+        static void BuildHunt(Transform root, Dictionary<string,Transform> rooms)
+        {
+            var hall=rooms["G4"];
+            Box(hall,"Lever",1.6f,1.28f,-2.62f,.35f,.7f,.25f,"C55630").AddComponent<Target>().kind="net";
+            Box(hall,"NetZone",0,.012f,0,2,.02f,2,"A48146",false);
+            var net=Group(hall,"Net",new Vector3(0,3,0));
+            for(int i=-4;i<=4;i++)
+            {
+                Box(net,"Rope",i*.25f,0,0,.03f,.03f,2,"E1BD79",false);
+                Box(net,"Rope",0,0,i*.25f,2,.03f,.03f,"E1BD79",false);
+            }
+            var hunter=Group(root,"Bell",rooms["B1"].position);
+            Box(hunter,"Coat",0,.92f,0,.53f,.78f,.36f,"342822",false);
+            Box(hunter,"Chest",0,1.1f,.19f,.32f,.22f,.04f,"F1A044",false);
+            Box(hunter,"Crown",0,1.58f,0,.39f,.48f,.39f,"896038",false);
+            Box(hunter,"Rim",0,1.39f,0,.64f,.11f,.54f,"C59852",false);
+            Box(hunter,"Slit",0,1.56f,.2f,.34f,.09f,.04f,"201913",false);
+            foreach(int side in new[]{-1,1})
+            {
+                var arm=Group(hunter,"Arm"+side,new Vector3(.34f*side,1.26f,0));
+                Box(arm,"Wood",0,-.34f,0,.135f,.73f,.16f,"815330",false);
+                for(int i=-1;i<=1;i++) Box(arm,"Finger",i*.045f,-.79f,.04f,.035f,.25f,.055f,"C59852",false);
+                var leg=Group(hunter,"Leg"+side,new Vector3(.15f*side,.61f,0));
+                Box(leg,"Boot",0,-.3f,0,.18f,.6f,.22f,"271F1C",false);
+            }
+            var sources=new List<UnityEngine.AI.NavMeshBuildSource>();
+            foreach(var box in root.GetComponentsInChildren<BoxCollider>())
+            {
+                if(!box.enabled || (box.TryGetComponent<Target>(out var t) && t.kind=="door")) continue;
+                sources.Add(new UnityEngine.AI.NavMeshBuildSource {
+                    shape=UnityEngine.AI.NavMeshBuildSourceShape.Box,
+                    transform=Matrix4x4.TRS(box.transform.TransformPoint(box.center),box.transform.rotation,Vector3.one),
+                    size=Vector3.Scale(box.size,box.transform.lossyScale)
+                });
+            }
+            var settings=UnityEngine.AI.NavMesh.GetSettingsByIndex(0);
+            settings.agentRadius=.29f;
+            settings.agentHeight=1.86f;
+            settings.agentClimb=.25f;
+            settings.overrideVoxelSize=true;
+            settings.voxelSize=.065f;
+            var mesh=UnityEngine.AI.NavMeshBuilder.BuildNavMeshData(settings,sources,
+                new Bounds(new Vector3(12,1,6),new Vector3(26,12,14)),Vector3.zero,Quaternion.identity);
+            if(!mesh) throw new IOException("Не удалось создать навигацию Manor");
+            AssetDatabase.CreateAsset(mesh,AssetDatabase.GenerateUniqueAssetPath("Assets/NightHunt/Generated/ManorNavigation.asset"));
+            root.GetComponent<PrototypeScreen>().navigation=mesh;
         }
     }
 }

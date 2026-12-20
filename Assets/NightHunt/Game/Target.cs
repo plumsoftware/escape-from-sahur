@@ -17,7 +17,7 @@ namespace NightHunt
             var hinge = transform.parent;
             var rotation = hinge.parent.rotation * Quaternion.Euler(0, next, 0);
             if (Physics.CheckBox(hinge.position + rotation * Vector3.right * .61f,
-                new Vector3(.61f, 1.24f, .05f), rotation, LayerMask.GetMask("Player", "Interactable")))
+                new Vector3(.61f, 1.24f, .05f), rotation, LayerMask.GetMask("Player", "Interactable", "Enemy")))
             {
                 moving = false;
                 return;
@@ -39,12 +39,13 @@ namespace NightHunt
         }
 
         public static event System.Action<Vector3,float> Noise;
-        public void Emit(float radius) => Noise?.Invoke(transform.position, radius);
+        public static void Sound(Vector3 point,float radius) => Noise?.Invoke(point,radius);
+        public void Emit(float radius) => Sound(transform.position, radius);
         void OnCollisionEnter(Collision collision)
         {
             if (!airborne) return;
             airborne = false;
-            Emit(kind == "can" ? 14 : 6);
+            Emit(kind == "can" ? 12 : 8);
         }
     }
 }

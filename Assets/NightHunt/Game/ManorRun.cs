@@ -25,7 +25,7 @@ namespace NightHunt
         readonly string[] markerTitles = {"Щит питания", "Радиостанция", "Частота", "Причал"};
         Transform boatModel;
         float falling;
-        bool Menu => paused || tuning || won || journal;
+        bool Menu => paused || tuning || won || lost || journal;
         static string Item(string kind) => kind=="fuse" ? "Предохранитель" : kind=="coil" ? "Катушка" : "Банка";
 
         public void Begin(ManorData data)
@@ -74,6 +74,7 @@ namespace NightHunt
             Spawn("coil",coilRoom,true);
             foreach(var room in new[]{"U4","U3","B1","G4"}) Spawn("battery",room,false);
             foreach(var room in new[]{"U2","G1","B3","G6"}) Spawn("can",room,false);
+            BeginHunt();
             CursorMode();
         }
 
@@ -112,11 +113,14 @@ namespace NightHunt
             progress=dropTime=0;
             held=exchange=null;
             ResetInput();
-            Time.timeScale=paused || won ? 0 : 1;
+            Time.timeScale=paused || won || lost ? 0 : 1;
             AudioListener.pause=paused;
         }
         void OnDestroy()
         {
+            Target.Noise-=Hear;
+            if(navigation.valid) navigation.Remove();
+            if(chime && chime.clip) Destroy(chime.clip);
             Time.timeScale=1;
             AudioListener.pause=false;
             Cursor.lockState=CursorLockMode.None;
@@ -124,7 +128,7 @@ namespace NightHunt
         }
         void OnApplicationFocus(bool active)
         {
-            if (!active && player && !won) { paused=true; CursorMode(); }
+            if (!active && player && !won && !lost) { paused=true; CursorMode(); }
         }
 
         void Move(float dt)
@@ -146,16 +150,24 @@ namespace NightHunt
             var desired=player.transform.TransformDirection(new Vector3(move.x,0,move.y))*speed;
             velocity=Vector3.MoveTowards(velocity,desired,dt*(desired==Vector3.zero?35:speed/.15f));
             falling=player.isGrounded ? 3 : Mathf.Min(12,falling+18*dt);
+            var before=Feet;
             player.Move((velocity+Vector3.down*falling)*dt);
+            stepDistance+=Vector3.ProjectOnPlane(Feet-before,Vector3.up).magnitude;
+            float stride=crouched?1.6f:running?1.15f:1.45f;
+            if(stepDistance>=stride)
+            {
+                stepDistance-=stride;
+                Target.Sound(Feet,crouched?1:running?12:4);
+            }
             view.transform.localPosition=Vector3.up*(crouched?1:1.62f);
             view.fieldOfView=Mathf.MoveTowards(view.fieldOfView,running?69:65,dt*16);
         }
 
         void Update()
         {
-            if (DisplayPolicy.Portrait && !paused && !won) { paused=true; CursorMode(); }
+            if (DisplayPolicy.Portrait && !paused && !won && !lost) { paused=true; CursorMode(); }
             Poll();
-            if (won || DisplayPolicy.Portrait) return;
+            if (won || lost || DisplayPolicy.Portrait) return;
             if (Pressed("Esc"))
             {
                 if(tuning || journal) tuning=journal=false;
@@ -165,6 +177,7 @@ namespace NightHunt
             }
             if (paused) return;
             float dt=Time.deltaTime;
+            if(caught>0) { ReturnAfterCapture(dt); return; }
             elapsed+=dt;
             noticeTime-=dt;
             if(called && boat>0 && (boat-=dt)<=0) Say("Лодка у причала G6");
@@ -180,6 +193,8 @@ namespace NightHunt
                 if(old>15 && charge<=15 || old>5 && charge<=5) Say("Низкий заряд фонаря");
                 if(charge==0) torch.enabled=lit=false;
             }
+            if(hidden) { HideInput(dt); return; }
+            if(transition>0) { transition-=dt; return; }
             if (!tuning && Pressed("Tab")) { journal=!journal; CursorMode(); return; }
             if (Menu) return;
             if (Pressed("F") && charge>0) torch.enabled=lit=!lit;
@@ -236,6 +251,8 @@ namespace NightHunt
         }
 
         string Prompt() => focus.kind switch {
+            "hide" => "Спрятаться",
+            "net" => netUsed?"Сетка использована":"Сбросить сетку",
             "door" => "Дверь • удерживать для тихого хода",
             "panel" => power?"Питание включено":"Установить предохранитель",
             "radio" => called?"Сигнал отправлен":coil?"Настроить радио":"Установить катушку",
@@ -294,7 +311,9 @@ namespace NightHunt
             if((progress+=dt)<duration) return;
             progress=0;
             held=null;
-            if(key=="clue") { read=true; Say("Частота • "+frequency); }
+            if(key=="hide") Enter(focus);
+            else if(key=="net") Trap(focus);
+            else if(key=="clue") { read=true; Say("Частота • "+frequency); }
             else if(key=="dock")
             {
                 if(!called || boat>0) { Say(called?"Дождитесь лодки":Hint()); return; }

@@ -162,8 +162,14 @@ namespace NightHunt.Editor
             }
             foreach (var site in catalog.sites)
             {
-                if (site.id=="pump" || site.id=="lock") continue;
                 var room = rooms[site.rooms[0]];
+                if(site.id=="lock")
+                {
+                    var grate=Group(room,"Grate",new Vector3(0,0,-2.16f));
+                    for(int i=-4;i<=4;i++)
+                        Box(grate,"Bar",i*.17f,.035f,0,.065f,.07f,1.35f,"353F44",false);
+                    Box(room,"Drain",0,.01f,-2.16f,1.54f,.015f,1.38f,"152833",false);
+                }
                 float side = room.position.z>6 ? 1 : -1;
                 var o = Box(room,site.id,site.id=="dock"?-1.25f:0,1.35f,side*2.61f,1.4f,.94f,.34f,
                     site.id=="clue"?"F6E1A3":"3589A3");
@@ -193,6 +199,17 @@ namespace NightHunt.Editor
                 Box(net,"Rope",0,0,i*.25f,2,.03f,.03f,"E1BD79",false);
             }
             var hunter=Group(root,"Bell",rooms["B1"].position);
+            var glass=Group(root,"Glass",rooms["U6"].position);
+            Box(glass,"Mask",0,1.54f,0,.33f,.41f,.34f,"A9DCE6",false);
+            Box(glass,"Cloak",0,.7f,0,.46f,1.34f,.38f,"1A2639",false);
+            for(int i=0;i<10;i++)
+            {
+                var facet=Group(glass,"Facet"+i,Vector3.zero);
+                facet.localRotation=Quaternion.Euler(0,36*i,0);
+                Box(facet,"Shard",0,.75f,.29f,.19f,1.13f+(i%3)*.1f,.04f,
+                    i%2==0?"45728C":"273A55",false).transform.localRotation=Quaternion.Euler(-8,0,0);
+            }
+            glass.gameObject.SetActive(false);
             Box(hunter,"Coat",0,.92f,0,.53f,.78f,.36f,"342822",false);
             Box(hunter,"Chest",0,1.1f,.19f,.32f,.22f,.04f,"F1A044",false);
             Box(hunter,"Crown",0,1.58f,0,.39f,.48f,.39f,"896038",false);

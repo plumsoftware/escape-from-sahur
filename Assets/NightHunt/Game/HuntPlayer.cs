@@ -21,8 +21,7 @@ namespace NightHunt
 
         void Enter(Target wardrobe)
         {
-            if(!bell) return;
-            bool witnessed=hunting && phase!=Phase.Stunned && Visible();
+            bool witnessed=bell && hunting && phase!=Phase.Stunned && Visible();
             lastSafe=Feet;
             closet=wardrobe;
             Target.Sound(Feet,4);
@@ -61,6 +60,7 @@ namespace NightHunt
             player.enabled=true;
             hidden=false;
             transition=.4f;
+            Checkpoint();
             view.transform.localRotation=Quaternion.Euler(pitch,0,0);
             view.transform.localPosition=Vector3.up*(crouched?1:1.62f);
             Target.Sound(point,4);
@@ -69,10 +69,11 @@ namespace NightHunt
 
         void Trap(Target lever)
         {
-            if(netUsed || !net || !bell) return;
+            if(netUsed || !net) return;
             netUsed=true;
             net.localPosition=Vector3.up*.05f;
             lever.Emit(12);
+            if(!bell) return;
             var offset=Hunter-Center("G4");
             if(Mathf.Abs(offset.x)<=1 && Mathf.Abs(offset.z)<=1 && Mathf.Abs(offset.y)<1)
             {
@@ -84,7 +85,8 @@ namespace NightHunt
 
         void Capture()
         {
-            if(caught>0 || lost || won) return;
+            if(Ghost || caught>0 || lost || won) return;
+            ResetGlass();
             caught=1.6f;
             lives--;
             CancelBeats();
@@ -118,13 +120,14 @@ namespace NightHunt
             torch.enabled=lit=false;
             player.enabled=false;
             focus=null;
+            Checkpoint();
         }
 
         void ReturnAfterCapture(float dt)
         {
             caught=Mathf.Max(0,caught-dt);
             if(caught>0) return;
-            if(lives<=0) { lost=true; CursorMode(); return; }
+            if(lives<=0) { lost=true; CursorMode(); Checkpoint(); return; }
             float far=-1;
             var spawn=Center("U1")+Vector3.up*.04f;
             foreach(string id in new[]{"U1","G3","U6"})
@@ -132,6 +135,7 @@ namespace NightHunt
                 var p=Center(id)+Vector3.up*.04f;
                 float d=Vector3.Distance(Hunter,p);
                 if(d<=far || !Clear(p)) continue;
+                if(glass && Vector3.Distance(glass.transform.position,p)<5) continue;
                 if(!Physics.Linecast(Hunter+Vector3.up*1.55f,p+Vector3.up*1.5f,LayerMask.GetMask("World"))) continue;
                 far=d;
                 spawn=p;
@@ -146,6 +150,7 @@ namespace NightHunt
             protectedUntil=elapsed+6;
             CursorMode();
             Say("Защита на 6 секунд");
+            Checkpoint();
         }
     }
 }

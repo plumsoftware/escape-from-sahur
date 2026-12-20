@@ -32,19 +32,20 @@ namespace NightHunt
 
         void BeginHunt()
         {
-            normal=System.Array.Find(map.modes,m=>m.id=="normal");
             lives=normal.lives;
             fixtures=GetComponentsInChildren<Target>();
             soundMap=new AcousticMap(map,fixtures);
             huntRandom=new System.Random(seed^943);
             var mesh=GetComponent<PrototypeScreen>().navigation;
             var model=transform.Find("Bell");
+            if(Ghost) { if(model) model.gameObject.SetActive(false); return; }
             if(!mesh || !model)
             {
                 Debug.LogError("Для M2 требуется сцена Manor с навигацией Build Prototype.");
                 return;
             }
             navigation=NavMesh.AddNavMeshData(mesh);
+            glassModel=transform.Find("Glass");
             bell=model.gameObject.AddComponent<NavMeshAgent>();
             bell.radius=.29f;
             bell.height=1.86f;
@@ -81,6 +82,12 @@ namespace NightHunt
 
         void Hear(Vector3 point,float radius)
         {
+            if(normal.id=="easy")
+            {
+                noiseSpot=point;
+                noiseRadius=radius;
+                noiseUntil=elapsed+1.25f;
+            }
             if(!hunting || paused || won || lost || caught>0 || phase==Phase.Chase ||
                 phase==Phase.Strike || phase==Phase.Stunned || phase==Phase.Inspect) return;
             float limit=radius*normal.hearing*(Boost?1.8f:1);
@@ -206,6 +213,18 @@ namespace NightHunt
         void LateUpdate()
         {
             if(!bell || !bell.isOnNavMesh || paused || won || lost || caught>0) return;
+            if(GlassBusy && phase==Phase.Chase && Vector3.Distance(Hunter,Feet)<1.55f)
+            {
+                nextAttack=elapsed+4;
+                Patrol();
+            }
+            TickBell();
+            if(caught<=0) TickGlass();
+            ReserveStairs();
+        }
+
+        void TickBell()
+        {
             float dt=Time.deltaTime;
             if(!leftStart && soundMap.RoomAt(Feet)!="U1") leftStart=true;
             if(!hunting)
@@ -265,7 +284,7 @@ namespace NightHunt
             {
                 case Phase.Chase:
                     danger="Погоня";
-                    if(seen && elapsed>=nextAttack && Vector3.Distance(Hunter,Feet)<=1.35f && Visible())
+                    if(seen && !GlassBusy && elapsed>=nextAttack && Vector3.Distance(Hunter,Feet)<=1.35f && Visible())
                         Change(Phase.Strike,.48f);
                     else Approach(4.2f*normal.speed);
                     break;

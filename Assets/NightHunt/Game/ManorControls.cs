@@ -99,14 +99,15 @@ namespace NightHunt
         {
             if(paused || won || lost)
             {
-                if(Back.Contains(p)) SceneManager.LoadScene("Frontend");
+                if(Back.Contains(p)) { Checkpoint(); started=false; SceneManager.LoadScene("Frontend"); }
                 else if(Main.Contains(p))
                 {
-                    if(won || lost) SceneManager.LoadScene("Manor");
+                    if(won || lost) { started=false; SceneManager.LoadScene("Manor"); }
                     else { paused=false; CursorMode(); }
                 }
                 return;
             }
+            if(journal && Main.Contains(p)) { waterGoal=!waterGoal; Checkpoint(); return; }
             if(tuning)
             {
                 for(int i=0;i<3;i++)
@@ -121,6 +122,7 @@ namespace NightHunt
                     focus.Emit(18);
                     called=true;
                     boat=18;
+                    Checkpoint();
                     tuning=false;
                     Say("Сигнал принят • идите в G6");
                     CursorMode();
@@ -143,6 +145,39 @@ namespace NightHunt
             return nearest.id+"   "+nearest.name;
         }
         GUIStyle style;
+        Vector3 noiseSpot;
+        float noiseRadius,noiseUntil;
+        void EasyCues()
+        {
+            if(normal.id!="easy") return;
+            if(noiseUntil>elapsed)
+            {
+                var offset=player.transform.InverseTransformDirection(noiseSpot-Feet);
+                string side=offset.sqrMagnitude<1?"рядом":Mathf.Abs(offset.x)>Mathf.Abs(offset.z)?
+                    (offset.x<0?"слева":"справа"):(offset.z>0?"впереди":"сзади");
+                Panel(new Rect(12,334,265,54),$"Шум {side} • {noiseRadius:0} м",20,true);
+            }
+            if(!slots[selected] || slots[selected].kind!="can" || dropTime<=0) return;
+            Vector3 start=view.transform.position+view.transform.forward*.62f;
+            Vector3 last=start;
+            for(int i=1;i<=40;i++)
+            {
+                float t=i*.05f;
+                var p=start+view.transform.forward*(6*t)+Physics.gravity*(.5f*t*t);
+                var d=p-last;
+                if(Physics.SphereCast(last,.14f,d.normalized,out var hit,d.magnitude,LayerMask.GetMask("World")))
+                {
+                    var screen=view.WorldToScreenPoint(hit.point);
+                    if(screen.z>0)
+                    {
+                        var mark=Point(screen);
+                        Panel(new Rect(mark.x-18,mark.y-18,36,36),"×",25,true);
+                    }
+                    break;
+                }
+                last=p;
+            }
+        }
         void Panel(Rect rect,string text,int size=23,bool accent=false)
         {
             GUI.color=accent?new Color(.14f,.45f,.48f,.94f):new Color(.034f,.07f,.1f,.86f);
@@ -164,7 +199,7 @@ namespace NightHunt
                 Panel(new Rect(0,0,1280,720),"");
                 if(paused || won || lost)
                 {
-                    Panel(new Rect(280,126,720,122),lost?"Звонарь поймал вас":won?"Побег на лодке":"Пауза",46);
+                    Panel(new Rect(280,126,720,122),lost?"Попытки закончились":won?(waterWin?"Побег через водосброс":"Побег на лодке"):"Пауза",46);
                     Panel(new Rect(280,260,720,184),won || lost?$"Время • {elapsed:F1} с     Поимки • {normal.lives-lives}":
                         "WASD — шаг     Shift — бег     C — присесть\nE — действие     G — сброс / бросок\nF — фонарь     B — батарейка     H — подсказка",26);
                     Panel(Main,won || lost?"Ещё раз":"Продолжить",30,true);
@@ -184,18 +219,21 @@ namespace NightHunt
                 }
                 else
                 {
-                    Panel(new Rect(190,80,900,450),"ЖУРНАЛ   /   ПРИЛИВ\n\n"+
+                    Panel(new Rect(190,60,900,430),waterGoal?
+                        $"ВОДОСБРОС\n\nB4   Рукоять • {(handle?"установлена":"найти")}\nНасос • {turns*25}%   Осушение • {Mathf.CeilToInt(drain)} с\nB6   Прижимы • {bolts}/2\nРешётка • {(grate?"открыта":"закрыта")}\n\nЛестницы   U2 ↔ G2     G5 ↔ B5":
+                        "ЖУРНАЛ   /   ПРИЛИВ\n\n"+
                         "B2   Питание   "+(power?"включено":"нужен предохранитель")+"\n"+
                         "G3   Радио   "+(coil?"катушка установлена":"нужна катушка")+"\n"+
                         "U6   Частота   "+(read?frequency.ToString():"осмотрите табличку")+"\n"+
                         "G6   Причал   "+(called?"лодка вызвана":"нет сигнала")+"\n\n"+
                         "Лестницы   U2 ↔ G2     G5 ↔ B5",29);
+                    Panel(Main,waterGoal?"Цель • лодка":"Цель • водосброс",26,true);
                     Panel(Back,"Закрыть",26,true);
                 }
             }
             else if(caught>0)
             {
-                Panel(new Rect(0,0,1280,720),caught>.5f?"Звонарь поймал вас":"",48);
+                Panel(new Rect(0,0,1280,720),caught>.5f?"Вас поймали":"",48);
             }
             else if(hidden)
             {
@@ -217,7 +255,9 @@ namespace NightHunt
                     if(p.y>100 && p.y<550) Panel(new Rect(p.x-123,p.y-22,246,44),markerTitles[i],21,true);
                 }
                 Panel(new Rect(12,12,315,80),$"Свет {charge:0}%   •   Батареи {batteries}\nБег {stamina:F1} с");
-                Panel(new Rect(345,12,519,80),Location()+"   •   Попытки "+lives+"\n"+(called?(boat>0?$"Лодка через {boat:0} с":"Уйти • G6"):"Вызовите лодку"),23);
+                Panel(new Rect(345,12,519,80),Location()+"   •   Попытки "+(Ghost?"∞":lives.ToString())+"\n"+
+                    (waterGoal?(drain>0?$"Осушение • {Mathf.CeilToInt(drain)} с":"Водосброс • B4 и B6"):
+                    called?(boat>0?$"Лодка через {boat:0} с":"Уйти • G6"):"Вызовите лодку"),23);
                 foreach(var key in Keys)
                 {
                     bool slot=key.key.Length==1 && char.IsDigit(key.key[0]);
@@ -236,11 +276,13 @@ namespace NightHunt
                     Panel(new Rect(origin.x-85,origin.y-85,170,170),"");
                     Panel(new Rect(origin.x+stick.x-38,origin.y+stick.y-38,76,76),"",20,true);
                 }
+                EasyCues();
                 Panel(new Rect(635,355,10,10),"",10,true);
                 if(focus)
                 {
                     Panel(new Rect(342,406,596,72),"E   "+Prompt(),24);
-                    if(progress>0) Panel(new Rect(342,478,596*Mathf.Clamp01(progress/(focus.kind=="radio"?1.3f:1)),9),"",10,true);
+                    float duration=focus.kind=="radio"?1.3f:focus.kind=="lock"?(bolts<2?1.5f:2):1;
+                    if(progress>0) Panel(new Rect(342,478,596*Mathf.Clamp01(progress/duration),9),"",10,true);
                 }
                 if(noticeTime>0) Panel(new Rect(275,114,730,76),notice,25,true);
             }
@@ -248,7 +290,8 @@ namespace NightHunt
             {
                 string alert=danger;
                 if(warning>=0) alert+="   "+(Boost?$"Острый слух • {Mathf.CeilToInt(7-elapsed+warning)} с":$"Удары • {beat}/3");
-                if(!hunting) alert=leftStart?$"До охоты • {Mathf.CeilToInt(normal.grace-elapsed)} с":"В спальне безопасно до первого выхода";
+                if(!hunting) alert=Ghost?"Призрак • без охотников":leftStart?$"До охоты • {Mathf.CeilToInt(normal.grace-elapsed)} с":"В спальне безопасно до первого выхода";
+                if(glassAlert!="") alert+="  "+glassAlert;
                 if(alert.Length>0) Panel(new Rect(345,201,590,60),alert,24,warning>=0);
             }
             GUI.matrix=old;

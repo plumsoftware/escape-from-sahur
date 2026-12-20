@@ -21,33 +21,33 @@ namespace NightHunt
         string notice;
         Vector3 velocity;
         readonly int[] digits = {1,0,0};
-        readonly Target[] markers = new Target[4];
-        readonly string[] markerTitles = {"Щит питания", "Радиостанция", "Частота", "Причал"};
+        readonly Target[] markers = new Target[6];
+        readonly string[] markerTitles = {"Щит питания", "Радиостанция", "Частота", "Причал","Насос","Водосброс"};
         Transform boatModel;
         float falling;
         bool Menu => paused || tuning || won || lost || journal;
-        static string Item(string kind) => kind=="fuse" ? "Предохранитель" : kind=="coil" ? "Катушка" : "Банка";
+        static string Item(string kind) => kind switch {
+            "fuse"=>"Предохранитель","coil"=>"Катушка","handle"=>"Рукоять","wrench"=>"Ключ",_=>"Банка"
+        };
 
         public void Begin(ManorData data)
         {
             map = data.catalog;
             foreach (var target in GetComponentsInChildren<Target>())
             {
-                int index = target.kind switch { "panel"=>0, "radio"=>1, "clue"=>2, "dock"=>3, _=>-1 };
+                int index = target.kind switch { "panel"=>0, "radio"=>1, "clue"=>2, "dock"=>3,"pump"=>4,"lock"=>5, _=>-1 };
                 if (index >= 0) markers[index]=target;
             }
             boatModel=transform.Find("RescueBoat");
             if (boatModel) boatModel.gameObject.SetActive(false);
-            seed = Environment.TickCount;
-            var random = new System.Random(seed);
-            string Pick(string id, string exclude)
-            {
-                var list = map.spawns.First(x=>x.id==id).rooms.Where(x=>x!=exclude).ToArray();
-                return list[random.Next(list.Length)];
-            }
-            fuseRoom = Pick("fuse",null);
-            coilRoom = Pick("coil",fuseRoom);
-            frequency = new System.Random(seed ^ 721).Next(101,990);
+            var snapshot=PrototypeScreen.resume;
+            PrototypeScreen.resume=null;
+            normal=map.modes.First(m=>m.id==PrototypeScreen.modeId);
+            seed=snapshot?.seed ?? Environment.TickCount;
+            layout=snapshot?.layout ?? Distribute();
+            fuseRoom=layout[0];
+            coilRoom=layout[1];
+            frequency=snapshot?.frequency ?? new System.Random(seed ^ 721).Next(101,990);
             Debug.Log($"M1 v1 seed={seed} fuse={fuseRoom} coil={coilRoom}");
             view = Camera.main;
             view.nearClipPlane = .035f;
@@ -72,10 +72,15 @@ namespace NightHunt
             torch.enabled=false;
             Spawn("fuse",fuseRoom,true);
             Spawn("coil",coilRoom,true);
-            foreach(var room in new[]{"U4","U3","B1","G4"}) Spawn("battery",room,false);
+            Spawn("handle",layout[2],true);
+            Spawn("wrench",layout[3],true);
+            foreach(var room in new[]{"U4","U3","B1","G4","B6"}.Take(normal.batteries)) Spawn("battery",room,false);
             foreach(var room in new[]{"U2","G1","B3","G6"}) Spawn("can",room,false);
             BeginHunt();
+            if(snapshot!=null) Restore(snapshot);
             CursorMode();
+            started=true;
+            Checkpoint();
         }
 
         Vector3 Center(string id)
@@ -90,15 +95,17 @@ namespace NightHunt
             o.name=kind;
             o.layer=LayerMask.NameToLayer("Interactable");
             var t=o.AddComponent<Target>();
+            loot.Add(kind+"."+room,t);
             t.kind=kind;
             t.home=Center(room)+(room=="U2" ? new Vector3(-3,.25f,1.9f) :
                 new Vector3(important?-2.5f:2.5f,1.05f,important?1.8f:-1.8f));
             o.transform.position=t.home;
             o.transform.localScale=kind=="fuse"?new Vector3(.38f,.25f,.22f):new Vector3(.28f,.17f,.28f);
             var material=new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            material.color=kind=="coil"?new Color(1,.38f,.12f):kind=="battery"?Color.green:kind=="can"?Color.cyan:Color.yellow;
+            material.color=kind switch { "coil"=>new Color(1,.38f,.12f),"battery"=>Color.green,
+                "can"=>Color.cyan,"wrench"=>Color.white,"handle"=>Color.magenta,_=>Color.yellow };
             material.EnableKeyword("_EMISSION");
-            material.SetColor("_EmissionColor",material.color*.42f);
+            material.SetColor("_EmissionColor",material.color*(normal.id=="easy" && important?1.2f:.42f));
             o.GetComponent<Renderer>().sharedMaterial=material;
             t.body=o.AddComponent<Rigidbody>();
             t.body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
@@ -128,7 +135,7 @@ namespace NightHunt
         }
         void OnApplicationFocus(bool active)
         {
-            if (!active && player && !won && !lost) { paused=true; CursorMode(); }
+            if (!active && player && !won && !lost) { paused=true; CursorMode(); Checkpoint(); }
         }
 
         void Move(float dt)
@@ -179,6 +186,8 @@ namespace NightHunt
             float dt=Time.deltaTime;
             if(caught>0) { ReturnAfterCapture(dt); return; }
             elapsed+=dt;
+            if(elapsed>=nextSave) Checkpoint();
+            if(drain>0 && (drain-=dt)<=0) { drain=0; Say("Водосброс осушен • B6"); Checkpoint(); }
             noticeTime-=dt;
             if(called && boat>0 && (boat-=dt)<=0) Say("Лодка у причала G6");
             if(called && boatModel && boat<6)
@@ -186,7 +195,7 @@ namespace NightHunt
                 boatModel.gameObject.SetActive(true);
                 boatModel.localPosition=new Vector3(20,-.35f,-2-Mathf.Max(boat,0)*2);
             }
-            if(lit)
+            if(lit && !Ghost)
             {
                 float old=charge;
                 charge=Mathf.Max(0,charge-dt);
@@ -198,7 +207,7 @@ namespace NightHunt
             if (!tuning && Pressed("Tab")) { journal=!journal; CursorMode(); return; }
             if (Menu) return;
             if (Pressed("F") && charge>0) torch.enabled=lit=!lit;
-            if (Pressed("B") && batteries>0 && charge<100) { batteries--; charge=Mathf.Min(100,charge+60); }
+            if (Pressed("B") && batteries>0 && charge<100) { batteries--; charge=Mathf.Min(100,charge+60); Checkpoint(); }
             if (Pressed("H") || (reminder+=dt)>90) { Say(Hint()); reminder=0; }
             for(int i=0;i<3;i++) if(Pressed((i+1).ToString())) { selected=i; exchange=null; progress=0; }
             Move(dt);
@@ -220,10 +229,11 @@ namespace NightHunt
             item.gameObject.SetActive(true);
             item.body.linearVelocity=thrown?dir*6:Vector3.down;
             item.airborne=true;
+            Checkpoint();
         }
 
         bool Has(string id) => Array.Exists(slots,x=>x && x.kind==id);
-        string Hint() => !power ? Has("fuse")?"Щит питания • B2":"Предохранитель • "+fuseRoom :
+        string Hint() => waterGoal ? WaterHint() : !power ? Has("fuse")?"Щит питания • B2":"Предохранитель • "+fuseRoom :
             !coil ? Has("coil")?"Радиостанция • G3":"Катушка • "+coilRoom :
             !read?"Табличка частоты • U6":!called?"Вызовите лодку • G3":"Причал • G6";
 
@@ -251,6 +261,7 @@ namespace NightHunt
         }
 
         string Prompt() => focus.kind switch {
+            "pump" or "lock" => WaterPrompt(focus.kind),
             "hide" => "Спрятаться",
             "net" => netUsed?"Сетка использована":"Сбросить сетку",
             "door" => "Дверь • удерживать для тихого хода",
@@ -288,6 +299,7 @@ namespace NightHunt
             if(Pressed("E")) { held=focus; progress=0; }
             if(!held) return;
             var key=held.kind;
+            if(key=="pump" || key=="lock") { WaterAction(key,dt); return; }
             if(key=="door")
             {
                 if(Pressed("E"))
@@ -317,8 +329,7 @@ namespace NightHunt
             else if(key=="dock")
             {
                 if(!called || boat>0) { Say(called?"Дождитесь лодки":Hint()); return; }
-                won=true;
-                CursorMode();
+                Finish(false);
             }
             else if(key=="radio" && coil)
             {
@@ -339,6 +350,7 @@ namespace NightHunt
             }
             else Take(focus);
             reminder=0;
+            Checkpoint();
         }
     }
 }

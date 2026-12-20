@@ -19,6 +19,8 @@ namespace NightHunt
             public bool moving;
         }
         public string runId,mode,mapId="manor",closet;
+        public RoundStats stats;
+        public int attempts;
         public int schema=1,generator=3,revision,seed,frequency,lives,selected,batteries,turns,bolts;
         public string[] layout;
         public int[] digits;

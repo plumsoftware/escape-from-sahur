@@ -77,6 +77,7 @@ namespace NightHunt
             var offset=Hunter-Center("G4");
             if(Mathf.Abs(offset.x)<=1 && Mathf.Abs(offset.z)<=1 && Mathf.Abs(offset.y)<1)
             {
+                if(phase==Phase.Chase) stats.trap=true;
                 CancelBeats();
                 Change(Phase.Stunned,3);
             }
@@ -87,8 +88,13 @@ namespace NightHunt
         {
             if(Ghost || caught>0 || lost || won) return;
             ResetGlass();
+            stats.safeSince=-1;
+            glassSurvive=0;
+            stats.noticed=true;
+            if(lives==1) RoundStats.Mark(stats.rooms,soundMap.RoomAt(Feet));
             caught=1.6f;
             lives--;
+            if(lives==0) Settle();
             CancelBeats();
             Change(Phase.Search,normal.memory);
             tuning=journal=false;

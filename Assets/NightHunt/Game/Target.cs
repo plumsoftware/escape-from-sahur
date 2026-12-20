@@ -39,13 +39,16 @@ namespace NightHunt
         }
 
         public static event System.Action<Vector3,float> Noise;
+        internal static bool CanImpact { get; private set; }
         public static void Sound(Vector3 point,float radius) => Noise?.Invoke(point,radius);
         public void Emit(float radius) => Sound(transform.position, radius);
         void OnCollisionEnter(Collision collision)
         {
             if (!airborne) return;
             airborne = false;
-            Emit(kind == "can" ? 12 : 8);
+            CanImpact=kind=="can";
+            try { Emit(CanImpact?12:8); }
+            finally { CanImpact=false; }
         }
     }
 }

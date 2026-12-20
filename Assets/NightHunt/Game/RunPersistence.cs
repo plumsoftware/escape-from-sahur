@@ -23,6 +23,7 @@ namespace NightHunt
             if(!started) return;
             nextSave=elapsed+20;
             var s=new RunSnapshot {
+                stats=stats,attempts=attempts,
                 runId=runId,mode=normal.id,ended=lost || won || !Ghost && lives<=0,
                 seed=seed,layout=layout,frequency=frequency,digits=digits,lives=lives,selected=selected,
                 batteries=batteries,turns=turns,bolts=bolts,elapsed=elapsed,boat=boat,drain=drain,
@@ -46,6 +47,7 @@ namespace NightHunt
             if(bell) { s.hunter=Hunter; s.hunterYaw=bell.transform.eulerAngles.y; }
             if(glass) { s.glassPos=glassModel.position; s.glassYaw=glassModel.eulerAngles.y; }
             if(!RunStore.Write(s)) Say("Не удалось сохранить партию");
+            else SpendSupplies();
         }
 
         void Restore(RunSnapshot s)

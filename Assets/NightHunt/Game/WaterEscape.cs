@@ -69,7 +69,7 @@ namespace NightHunt
             bool install=pump?!handle:bolts==0;
             int index=Array.FindIndex(slots,x=>x && x.kind==part);
             if(install && index<0) { Say("Нужна деталь • "+Item(part)); held=null; progress=0; return; }
-            float duration=pump?1:bolts<2?1.5f:2;
+            float duration=pump?(install?Install:1):bolts<2?1.5f:2;
             if((progress+=dt)<duration) return;
             progress-=duration;
             if(install) slots[index]=null;
@@ -92,6 +92,7 @@ namespace NightHunt
             if(lost || won || caught>0) return;
             waterWin=water;
             won=true;
+            Settle();
             CursorMode();
             Checkpoint();
         }

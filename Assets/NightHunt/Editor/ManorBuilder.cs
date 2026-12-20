@@ -107,6 +107,8 @@ namespace NightHunt.Editor
                 var c = r.center;
                 var t = rooms[r.id] = Group(root,r.id+" "+r.name,new Vector3(c[0],c[1],c[2]));
                 var tint = r.id[0]=='U' ? "BEA486" : r.id[0]=='G' ? "759B90" : "788496";
+                if(r.id=="U1" || r.id=="G1" || r.id=="G3" || r.id=="B2" || r.id=="B4")
+                    Box(t,"Note",1.62f,1.42f,Mathf.Sign(c[2]-6)*2.83f,.52f,.68f,.05f,"F5E5AD").AddComponent<Target>().kind="note";
                 const string floor = "675445";
                 bool upper = r.id=="U2" || r.id=="G5";
                 bool stairs = upper || r.id=="G2" || r.id=="B5";

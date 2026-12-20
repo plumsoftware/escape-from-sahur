@@ -101,7 +101,7 @@ namespace NightHunt
             closeTime=clear && distance<=1.5f?closeTime+dt:0;
             if(lightTime<.25f) warned=false;
             if(lightTime>=.25f && !warned) { warned=true; scrape.Play(); }
-            mask.SetColor("_EmissionColor",warned?Color.cyan*3:Color.black);
+            mask.SetColor("_EmissionColor",warned && PlayerProfile.P.flashes?Color.cyan*3:Color.black);
             if(warned) glassAlert="Блик • выключите свет";
             if(dashUntil>0 && elapsed>=dashUntil) { ResetGlass(); return; }
             if(!GlassBusy && (beam && lightTime>=.8f || closeTime>=.5f))
@@ -110,6 +110,8 @@ namespace NightHunt
                     phase==Phase.Chase && soundMap.RoomAt(Hunter)==soundMap.RoomAt(pos))
                 { ResetGlass(); return; }
                 dashUntil=elapsed+3;
+                stats.noticed=true;
+                glassSurvive=elapsed+7;
                 source=Feet;
                 glassPath=0;
             }

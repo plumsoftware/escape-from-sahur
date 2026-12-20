@@ -92,7 +92,10 @@ namespace NightHunt
                 phase==Phase.Strike || phase==Phase.Stunned || phase==Phase.Inspect) return;
             float limit=radius*normal.hearing*(Boost?1.8f:1);
             float strength=limit-soundMap.Distance(point,Hunter,limit);
-            if(strength<0 || strength<=score) return;
+            if(strength<0) return;
+            if(Boost) quiet=false;
+            if(strength<=score) return;
+            pendingLure=alarmNoise?"alarm":Target.CanImpact && soundMap.RoomAt(point)=="G4" && soundMap.RoomAt(Hunter)!="G4"?"can":"";
             if(score<0) listenUntil=elapsed+.3f;
             score=strength;
             signal=point;
@@ -115,6 +118,8 @@ namespace NightHunt
 
         void Change(Phase next,float duration=0)
         {
+            if(next==Phase.Chase) { stats.chase=stats.noticed=true; stats.safeSince=-1; }
+            if(phase==Phase.Chase && next==Phase.Listen) stats.safeSince=elapsed;
             phase=next;
             deadline=elapsed+duration;
             pathAt=stuck=0;
@@ -194,12 +199,12 @@ namespace NightHunt
         void Beats()
         {
             if(warning<0 && elapsed>=ready && phase!=Phase.Chase && phase!=Phase.Strike)
-            { warning=elapsed; beat=0; }
+            { warning=elapsed; beat=0; quiet=true; }
             if(warning<0) return;
             float age=elapsed-warning;
             if(beat<3 && age>=beat) { chime.Play(); beat++; }
-            chest.SetColor("_EmissionColor",Color.red*(1+Mathf.Cos(age*Mathf.PI*2)));
-            if(age>=7) CancelBeats();
+            chest.SetColor("_EmissionColor",PlayerProfile.P.flashes?Color.red*(1+Mathf.Cos(age*Mathf.PI*2)):Color.black);
+            if(age>=7) { if(quiet) stats.silence=true; CancelBeats(); }
         }
 
         void CancelBeats()
@@ -279,7 +284,13 @@ namespace NightHunt
                 else { contact=0; unseen+=.125f; }
             }
             if(phase==Phase.Chase && unseen>=.6f) Change(Phase.Listen);
-            if(score>=0 && elapsed>=listenUntil) { known=signal; Change(Phase.Listen); }
+            if(score>=0 && elapsed>=listenUntil)
+            {
+                stats.canLure|=pendingLure=="can";
+                stats.alarmLure|=pendingLure=="alarm";
+                known=signal;
+                Change(Phase.Listen);
+            }
             switch(phase)
             {
                 case Phase.Chase:

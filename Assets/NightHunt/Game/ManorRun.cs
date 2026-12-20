@@ -78,6 +78,8 @@ namespace NightHunt
             foreach(var room in new[]{"U2","G1","B3","G6"}) Spawn("can",room,false);
             BeginHunt();
             if(snapshot!=null) Restore(snapshot);
+            Equip(snapshot);
+            Track(0);
             CursorMode();
             started=true;
             Checkpoint();
@@ -140,6 +142,8 @@ namespace NightHunt
 
         void Move(float dt)
         {
+            look*=PlayerProfile.P.sensitivity*.2f;
+            if(PlayerProfile.P.invert) look.y=-look.y;
             player.transform.Rotate(0,look.x,0);
             pitch=Mathf.Clamp(pitch-look.y,-80,80);
             view.transform.localRotation=Quaternion.Euler(pitch,0,0);
@@ -152,7 +156,8 @@ namespace NightHunt
             }
             bool running=Down("Shift") && !crouched && !tired && move.sqrMagnitude>.01f;
             if (running) { stamina=Mathf.Max(0,stamina-dt); rest=0; if(stamina==0)tired=true; }
-            else if ((rest+=dt)>1.5f) { stamina=Mathf.Min(8,stamina+dt*1.4f); if(stamina>=2)tired=false; }
+            else if ((rest+=dt)>1.5f) { stamina=Mathf.Min(MaxRun,stamina+dt*1.4f*(1+.05f*stats.upgrades[4])); if(stamina>=2)tired=false; }
+            if(running) stats.ran=true;
             float speed=crouched?1.1f:running?4.2f:2.2f;
             var desired=player.transform.TransformDirection(new Vector3(move.x,0,move.y))*speed;
             velocity=Vector3.MoveTowards(velocity,desired,dt*(desired==Vector3.zero?35:speed/.15f));
@@ -164,20 +169,25 @@ namespace NightHunt
             if(stepDistance>=stride)
             {
                 stepDistance-=stride;
-                Target.Sound(Feet,crouched?1:running?12:4);
+                Target.Sound(Feet,crouched?1:running?12:4*(1-.05f*stats.upgrades[1]));
             }
             view.transform.localPosition=Vector3.up*(crouched?1:1.62f);
-            view.fieldOfView=Mathf.MoveTowards(view.fieldOfView,running?69:65,dt*16);
+            view.fieldOfView=Mathf.MoveTowards(view.fieldOfView,running && PlayerProfile.P.motion?69:65,dt*16);
         }
 
         void Update()
         {
             if (DisplayPolicy.Portrait && !paused && !won && !lost) { paused=true; CursorMode(); }
+            if(!Menu && !Application.isMobilePlatform && Touchscreen.current==null &&
+                Cursor.lockState!=CursorLockMode.Locked && Keyboard.current?.escapeKey.wasPressedThisFrame!=true)
+            { paused=true; CursorMode(); }
             Poll();
             if (won || lost || DisplayPolicy.Portrait) return;
             if (Pressed("Esc"))
             {
-                if(tuning || journal) tuning=journal=false;
+                if(pausePage!=0) pausePage=0;
+                else if(paused) paused=false;
+                else if(tuning || journal) { tuning=journal=notesOpen=false; }
                 else paused=!paused;
                 CursorMode();
                 return;
@@ -186,6 +196,7 @@ namespace NightHunt
             float dt=Time.deltaTime;
             if(caught>0) { ReturnAfterCapture(dt); return; }
             elapsed+=dt;
+            Track(dt);
             if(elapsed>=nextSave) Checkpoint();
             if(drain>0 && (drain-=dt)<=0) { drain=0; Say("Водосброс осушен • B6"); Checkpoint(); }
             noticeTime-=dt;
@@ -198,15 +209,16 @@ namespace NightHunt
             if(lit && !Ghost)
             {
                 float old=charge;
-                charge=Mathf.Max(0,charge-dt);
+                charge=Mathf.Max(0,charge-dt*(1-.1f*stats.upgrades[2]));
                 if(old>15 && charge<=15 || old>5 && charge<=5) Say("Низкий заряд фонаря");
                 if(charge==0) torch.enabled=lit=false;
             }
             if(hidden) { HideInput(dt); return; }
             if(transition>0) { transition-=dt; return; }
-            if (!tuning && Pressed("Tab")) { journal=!journal; CursorMode(); return; }
+            if (!tuning && Pressed("Tab")) { journal=!journal; notesOpen=false; CursorMode(); return; }
             if (Menu) return;
             if (Pressed("F") && charge>0) torch.enabled=lit=!lit;
+            stats.light|=lit;
             if (Pressed("B") && batteries>0 && charge<100) { batteries--; charge=Mathf.Min(100,charge+60); Checkpoint(); }
             if (Pressed("H") || (reminder+=dt)>90) { Say(Hint()); reminder=0; }
             for(int i=0;i<3;i++) if(Pressed((i+1).ToString())) { selected=i; exchange=null; progress=0; }
@@ -255,12 +267,14 @@ namespace NightHunt
                 slots[index]=item;
                 selected=index;
             }
+            RoundStats.Mark(stats.items,item.kind);
             item.gameObject.SetActive(false);
             exchange=null;
             reminder=0;
         }
 
         string Prompt() => focus.kind switch {
+            "note"=>"Прочитать записку",
             "pump" or "lock" => WaterPrompt(focus.kind),
             "hide" => "Спрятаться",
             "net" => netUsed?"Сетка использована":"Сбросить сетку",
@@ -319,13 +333,20 @@ namespace NightHunt
                 return;
             }
             float duration=key=="panel" && !power || key=="dock"?1:key=="radio" && !coil?1.3f:0;
+            if(key=="panel" || key=="radio") duration*=Install;
             if(duration>0 && !Down("E")) { held=null; progress=0; return; }
             if((progress+=dt)<duration) return;
             progress=0;
             held=null;
-            if(key=="hide") Enter(focus);
+            if(key=="note")
+            {
+                string room=focus.transform.parent.name.Substring(0,2);
+                RoundStats.Mark(stats.notes,room);
+                Say(Texts.Note(room));
+            }
+            else if(key=="hide") Enter(focus);
             else if(key=="net") Trap(focus);
-            else if(key=="clue") { read=true; Say("Частота • "+frequency); }
+            else if(key=="clue") { read=true; RoundStats.Mark(stats.notes,"U6"); Say("Частота • "+frequency); }
             else if(key=="dock")
             {
                 if(!called || boat>0) { Say(called?"Дождитесь лодки":Hint()); return; }

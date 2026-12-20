@@ -5,6 +5,7 @@ namespace NightHunt
     public sealed class Target : MonoBehaviour
     {
         public string kind;
+        public GameObject indicator;
         public float angle, goal;
         public bool moving;
         public Vector3 home;
@@ -47,6 +48,7 @@ namespace NightHunt
             if (!airborne) return;
             airborne = false;
             CanImpact=kind=="can";
+            SoundStage.Play(CanImpact?"World.can_bounce":"World.item_drop",transform.position);
             try { Emit(CanImpact?12:8); }
             finally { CanImpact=false; }
         }

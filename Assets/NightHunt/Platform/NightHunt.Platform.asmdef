@@ -1,4 +1,4 @@
 {
   "name": "NightHunt.Platform",
-  "references": []
+  "references": ["YandexMobileAds"]
 }

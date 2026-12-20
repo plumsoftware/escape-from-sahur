@@ -70,6 +70,19 @@ namespace NightHunt.Editor
                 {
                     var screen = root.AddComponent<PrototypeScreen>();
                     screen.data = data;
+                    var sounds=new List<AudioClip>();
+                    foreach(var cue in data.catalog.cues)
+                    {
+                        string group=cue.key.Split('.')[0];
+                        for(int i=0;i<int.Parse(cue.fields[1]);i++)
+                        {
+                            var pathAudio=$"Assets/NightHunt/Sound/{group}/{cue.key}_{i}.wav";
+                            var clip=AssetDatabase.LoadAssetAtPath<AudioClip>(pathAudio);
+                            if(!clip) throw new IOException(pathAudio);
+                            sounds.Add(clip);
+                        }
+                    }
+                    root.AddComponent<SoundStage>().clips=sounds.ToArray();
                     screen.showMap = name == "Manor";
                     screen.caption = "Играть";
                     screen.nextScene = SceneKey(screen.showMap ? "Frontend" : "Manor");
@@ -81,6 +94,8 @@ namespace NightHunt.Editor
                     if (screen.showMap)
                     {
                         ManorBuilder.Build(root.transform, data.catalog);
+                        try { ArtBoard.Capture(screen); }
+                        catch(System.Exception e) { Debug.LogWarning("Атлас интерфейса недоступен: "+e.Message); }
                         foreach (var room in data.catalog.rooms)
                         {
                             var anchor = new GameObject("Room." + room.id);

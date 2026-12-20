@@ -78,6 +78,7 @@ namespace NightHunt
             if(stats.signals>0 && elapsed>=stats.alarmAt)
             {
                 alarmNoise=true;
+                SoundStage.Play("World.alarm_ring",stats.alarmPoint);
                 Target.Sound(stats.alarmPoint,20);
                 alarmNoise=false;
                 stats.signals--;

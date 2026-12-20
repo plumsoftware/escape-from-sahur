@@ -12,6 +12,7 @@ namespace NightHunt
         Camera view;
         Light torch;
         Catalog map;
+        Texture2D icons;
         int seed, frequency, selected, batteries;
         string fuseRoom, coilRoom;
         Target focus, held, exchange;
@@ -33,6 +34,7 @@ namespace NightHunt
         public void Begin(ManorData data)
         {
             map = data.catalog;
+            icons=data.art;
             foreach (var target in GetComponentsInChildren<Target>())
             {
                 int index = target.kind switch { "panel"=>0, "radio"=>1, "clue"=>2, "dock"=>3,"pump"=>4,"lock"=>5, _=>-1 };
@@ -66,9 +68,11 @@ namespace NightHunt
             view.transform.localRotation=Quaternion.identity;
             torch=view.gameObject.AddComponent<Light>();
             torch.type=LightType.Spot;
-            torch.range=14;
+            torch.range=9;
+            torch.innerSpotAngle=27;
+            torch.shadows=PlayerProfile.P.eco?LightShadows.None:LightShadows.Soft;
             torch.spotAngle=52;
-            torch.intensity=18;
+            torch.intensity=11;
             torch.enabled=false;
             Spawn("fuse",fuseRoom,true);
             Spawn("coil",coilRoom,true);
@@ -93,7 +97,12 @@ namespace NightHunt
 
         void Spawn(string kind,string room,bool important)
         {
-            var o=GameObject.CreatePrimitive(kind=="fuse" ? PrimitiveType.Cube : PrimitiveType.Cylinder);
+            var o=new GameObject(kind);
+            var design=GetComponent<PrototypeScreen>();
+            int model=kind switch {"fuse"=>0,"coil"=>1,"handle"=>2,"wrench"=>3,"battery"=>4,_=>5};
+            o.AddComponent<MeshFilter>().sharedMesh=design.props[model];
+            o.AddComponent<MeshRenderer>().sharedMaterial=design.finish;
+            o.AddComponent<BoxCollider>().size=design.props[model].bounds.size;
             o.name=kind;
             o.layer=LayerMask.NameToLayer("Interactable");
             var t=o.AddComponent<Target>();
@@ -102,13 +111,12 @@ namespace NightHunt
             t.home=Center(room)+(room=="U2" ? new Vector3(-3,.25f,1.9f) :
                 new Vector3(important?-2.5f:2.5f,1.05f,important?1.8f:-1.8f));
             o.transform.position=t.home;
-            o.transform.localScale=kind=="fuse"?new Vector3(.38f,.25f,.22f):new Vector3(.28f,.17f,.28f);
-            var material=new Material(Shader.Find("Universal Render Pipeline/Lit"));
-            material.color=kind switch { "coil"=>new Color(1,.38f,.12f),"battery"=>Color.green,
-                "can"=>Color.cyan,"wrench"=>Color.white,"handle"=>Color.magenta,_=>Color.yellow };
-            material.EnableKeyword("_EMISSION");
-            material.SetColor("_EmissionColor",material.color*(normal.id=="easy" && important?1.2f:.42f));
-            o.GetComponent<Renderer>().sharedMaterial=material;
+            if(important && normal.id=="easy")
+            {
+                var material=o.GetComponent<Renderer>().material;
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor",new Color(.25f,.18f,.06f));
+            }
             t.body=o.AddComponent<Rigidbody>();
             t.body.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
         }
@@ -129,7 +137,6 @@ namespace NightHunt
         {
             Target.Noise-=Hear;
             if(navigation.valid) navigation.Remove();
-            if(chime && chime.clip) Destroy(chime.clip);
             Time.timeScale=1;
             AudioListener.pause=false;
             Cursor.lockState=CursorLockMode.None;
@@ -169,6 +176,7 @@ namespace NightHunt
             if(stepDistance>=stride)
             {
                 stepDistance-=stride;
+                SoundStage.Play(Feet.y< -1?"Player.step_metal":Feet.y>1?"Player.step_wood":"Player.step_stone");
                 Target.Sound(Feet,crouched?1:running?12:4*(1-.05f*stats.upgrades[1]));
             }
             view.transform.localPosition=Vector3.up*(crouched?1:1.62f);
@@ -177,6 +185,7 @@ namespace NightHunt
 
         void Update()
         {
+            if(ScreenTransition.Busy) return;
             if (DisplayPolicy.Portrait && !paused && !won && !lost) { paused=true; CursorMode(); }
             if(!Menu && !Application.isMobilePlatform && Touchscreen.current==null &&
                 Cursor.lockState!=CursorLockMode.Locked && Keyboard.current?.escapeKey.wasPressedThisFrame!=true)
@@ -197,10 +206,11 @@ namespace NightHunt
             if(caught>0) { ReturnAfterCapture(dt); return; }
             elapsed+=dt;
             Track(dt);
+            Atmosphere(dt);
             if(elapsed>=nextSave) Checkpoint();
-            if(drain>0 && (drain-=dt)<=0) { drain=0; Say("Водосброс осушен • B6"); Checkpoint(); }
+            if(drain>0 && (drain-=dt)<=0) { drain=0; SoundStage.Play("World.drain_done",Center("B4")); Say("Водосброс осушен • B6"); Checkpoint(); }
             noticeTime-=dt;
-            if(called && boat>0 && (boat-=dt)<=0) Say("Лодка у причала G6");
+            if(called && boat>0 && (boat-=dt)<=0) { SoundStage.Play("World.boat_arrive",Center("G6")); Say("Лодка у причала G6"); }
             if(called && boatModel && boat<6)
             {
                 boatModel.gameObject.SetActive(true);
@@ -210,16 +220,16 @@ namespace NightHunt
             {
                 float old=charge;
                 charge=Mathf.Max(0,charge-dt*(1-.1f*stats.upgrades[2]));
-                if(old>15 && charge<=15 || old>5 && charge<=5) Say("Низкий заряд фонаря");
+                if(old>15 && charge<=15 || old>5 && charge<=5) { SoundStage.Play("World.lamp_low",Feet); Say("Низкий заряд фонаря"); }
                 if(charge==0) torch.enabled=lit=false;
             }
             if(hidden) { HideInput(dt); return; }
             if(transition>0) { transition-=dt; return; }
             if (!tuning && Pressed("Tab")) { journal=!journal; notesOpen=false; CursorMode(); return; }
             if (Menu) return;
-            if (Pressed("F") && charge>0) torch.enabled=lit=!lit;
+            if (Pressed("F") && charge>0) { torch.enabled=lit=!lit; SoundStage.Play("World.switch_click",Feet); }
             stats.light|=lit;
-            if (Pressed("B") && batteries>0 && charge<100) { batteries--; charge=Mathf.Min(100,charge+60); Checkpoint(); }
+            if (Pressed("B") && batteries>0 && charge<100) { batteries--; charge=Mathf.Min(100,charge+60); SoundStage.Play("World.cell_insert",Feet); Checkpoint(); }
             if (Pressed("H") || (reminder+=dt)>90) { Say(Hint()); reminder=0; }
             for(int i=0;i<3;i++) if(Pressed((i+1).ToString())) { selected=i; exchange=null; progress=0; }
             Move(dt);
@@ -268,6 +278,7 @@ namespace NightHunt
                 selected=index;
             }
             RoundStats.Mark(stats.items,item.kind);
+            SoundStage.Play("World.item_pick",item.transform.position);
             item.gameObject.SetActive(false);
             exchange=null;
             reminder=0;
@@ -325,8 +336,8 @@ namespace NightHunt
                 if(Down("E") && (progress+=dt)>=.3f) held.Swing(dt,true);
                 if(Released("E"))
                 {
-                    if(progress<.3f) { held.moving=true; held.Emit(5); }
-                    else held.Emit(2);
+                    if(progress<.3f) { held.moving=true; held.Emit(5); SoundStage.Play(held.goal==0?"World.door_close":"World.door_open",held.transform.position); }
+                    else { held.Emit(2); SoundStage.Play("World.door_slow",held.transform.position); }
                     held=null;
                     progress=0;
                 }
@@ -341,6 +352,7 @@ namespace NightHunt
             if(key=="note")
             {
                 string room=focus.transform.parent.name.Substring(0,2);
+                SoundStage.Play("World.page_turn",focus.transform.position);
                 RoundStats.Mark(stats.notes,room);
                 Say(Texts.Note(room));
             }
@@ -366,6 +378,7 @@ namespace NightHunt
                 slots[index]=null;
                 if(key=="panel") power=true; else coil=true;
                 focus.Emit(key=="panel"?12:4);
+                SoundStage.Play(key=="panel"?"World.power_on":"World.coil_in",focus.transform.position);
                 focus.GetComponent<Renderer>().material.color=Color.green;
                 Say(Hint());
             }

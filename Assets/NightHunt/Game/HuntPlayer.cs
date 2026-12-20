@@ -31,6 +31,7 @@ namespace NightHunt
                 else Investigate(wardrobe);
             }
             hidden=true;
+            SoundStage.Play("Player.hide_enter");
             transition=.45f;
             hideYaw=0;
             pitch=0;
@@ -60,6 +61,7 @@ namespace NightHunt
             player.enabled=true;
             hidden=false;
             transition=.4f;
+            SoundStage.Play("Player.hide_exit");
             Checkpoint();
             view.transform.localRotation=Quaternion.Euler(pitch,0,0);
             view.transform.localPosition=Vector3.up*(crouched?1:1.62f);
@@ -73,6 +75,7 @@ namespace NightHunt
             netUsed=true;
             net.localPosition=Vector3.up*.05f;
             lever.Emit(12);
+            SoundStage.Play("World.net_drop",net.position);
             if(!bell) return;
             var offset=Hunter-Center("G4");
             if(Mathf.Abs(offset.x)<=1 && Mathf.Abs(offset.z)<=1 && Mathf.Abs(offset.y)<1)
@@ -84,9 +87,10 @@ namespace NightHunt
             else Say("Сетка упала мимо");
         }
 
-        void Capture()
+        void Capture(bool byGlass=false)
         {
             if(Ghost || caught>0 || lost || won) return;
+            Grab(byGlass);
             ResetGlass();
             stats.safeSince=-1;
             glassSurvive=0;
@@ -132,8 +136,9 @@ namespace NightHunt
         void ReturnAfterCapture(float dt)
         {
             caught=Mathf.Max(0,caught-dt);
+            CaptureFrame();
             if(caught>0) return;
-            if(lives<=0) { lost=true; CursorMode(); Checkpoint(); return; }
+            if(lives<=0) { lost=true; SoundStage.Music("defeat",false); SoundStage.Play("UI.lose"); CursorMode(); Checkpoint(); return; }
             float far=-1;
             var spawn=Center("U1")+Vector3.up*.04f;
             foreach(string id in new[]{"U1","G3","U6"})

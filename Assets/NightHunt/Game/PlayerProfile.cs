@@ -14,6 +14,7 @@ namespace NightHunt
         public int revision,shards=300,xp,games,rankedGames,wins,exits,icon,skin,gift,day,lastGift;
         public bool english,configured,subtitles=true,flashes=true,invert,left,large,eco,motion=true;
         public int volume=8,sensitivity=5,brightness=5,alpha=8;
+        public int music=7,effects=9,threat=9;
         public string nickname="Player",spent="";
         public int[] stock=new int[5],levels=new int[5],tasks=new int[3],progress=new int[3];
         public bool[] skins={true,false,false};

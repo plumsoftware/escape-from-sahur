@@ -73,6 +73,8 @@ namespace NightHunt
             if((progress+=dt)<duration) return;
             progress-=duration;
             if(install) slots[index]=null;
+            SoundStage.Play(pump?(install?"World.handle_in":"World.pump_turn"):
+                bolts<2?"World.wrench_turn":"World.grate_lift",focus.transform.position);
             if(pump && !handle) { handle=true; Say("Рукоять установлена"); }
             else if(pump)
             {
@@ -91,6 +93,8 @@ namespace NightHunt
         {
             if(lost || won || caught>0) return;
             waterWin=water;
+            SoundStage.Music(water?"ending_B":"ending_A",false);
+            SoundStage.Play("UI.win");
             won=true;
             Settle();
             CursorMode();

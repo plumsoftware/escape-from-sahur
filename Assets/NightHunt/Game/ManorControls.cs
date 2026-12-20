@@ -135,7 +135,7 @@ namespace NightHunt
                     {
                         started=false;
                         PrototypeScreen.resume=null;
-                        SceneManager.LoadScene("Manor");
+                        ScreenTransition.Open(gameObject,"Manor",true,false,()=>started=true);
                     }
                     if(pausePage==2)
                     {
@@ -153,10 +153,10 @@ namespace NightHunt
                     return;
                 }
                 if(paused) for(int i=0;i<3;i++) if(Side(i).Contains(p)) { pausePage=i+1; return; }
-                if(Back.Contains(p)) { Checkpoint(); started=false; SceneManager.LoadScene("Frontend"); }
+                if(Back.Contains(p)) { Checkpoint(); started=false; ScreenTransition.Open(gameObject,"Frontend",false,false,()=>started=true); }
                 else if(Main.Contains(p))
                 {
-                    if(won || lost) { started=false; PrototypeScreen.prepare=true; SceneManager.LoadScene("Frontend"); }
+                    if(won || lost) { started=false; PrototypeScreen.prepare=true; ScreenTransition.Open(gameObject,"Frontend",false,false,()=>started=true); }
                     else { paused=false; CursorMode(); }
                 }
                 return;
@@ -173,8 +173,9 @@ namespace NightHunt
                 if(Main.Contains(p))
                 {
                     if(digits[0]*100+digits[1]*10+digits[2]!=frequency)
-                    { focus.Emit(9); Say("Помехи • проверьте частоту"); return; }
+                    { focus.Emit(9); SoundStage.Play("World.code_error",focus.transform.position); Say("Помехи • проверьте частоту"); return; }
                     focus.Emit(18);
+                    SoundStage.Play("World.radio_call",focus.transform.position);
                     called=true;
                     boat=18;
                     Checkpoint();
@@ -235,7 +236,7 @@ namespace NightHunt
         }
         void Panel(Rect rect,string text,int size=23,bool accent=false)
         {
-            GUI.color=accent?new Color(.14f,.45f,.48f,.94f):new Color(.034f,.07f,.1f,Menu? .92f:P.alpha*.1f);
+            GUI.color=accent?(Color)new Color32(141,35,40,245):new Color(.034f,.07f,.1f,Menu? .92f:P.alpha*.1f);
             GUI.DrawTexture(rect,Texture2D.whiteTexture);
             GUI.color=Color.white;
             style.fontSize=size;
@@ -315,7 +316,10 @@ namespace NightHunt
             }
             else if(caught>0)
             {
-                Panel(new Rect(0,0,1280,720),caught>.5f?"Вас поймали":"",48);
+                GUI.color=new Color(0,0,0,caught<.5f ? 1 : (P.motion && P.flashes ? .15f : .78f));
+                GUI.DrawTexture(new Rect(-1280,-720,3840,2160),Texture2D.whiteTexture);
+                GUI.color=Color.white;
+                if(caught>.5f) Panel(new Rect(330,535,620,92),"Вас поймали",38);
             }
             else if(hidden)
             {
@@ -352,6 +356,13 @@ namespace NightHunt
                         if(slots[i]) title+="\n"+Item(slots[i].kind);
                     }
                     Panel(Control(key.box),title,(slot?19:23)+(P.large?2:0),highlight);
+                    if(slot && icons && slots[key.key[0]-'1'])
+                    {
+                        var item=slots[key.key[0]-'1'];
+                        int icon=item.kind switch { "fuse"=>0,"coil"=>1,"handle"=>2,"wrench"=>3,_=>5 };
+                        Rect rect=Control(key.box);
+                        GUI.DrawTextureWithTexCoords(new Rect(rect.x+7,rect.y+3,49,49),icons,new Rect(icon*.125f,1052f/2048,.125f,.0625f));
+                    }
                 }
                 if(stats.Has(1)) Panel(Control(Belt),"Q • "+Texts.Product(1));
                 if(stats.Has(2)) Panel(Control(MapButton),"M • "+Texts.Product(2));
@@ -375,6 +386,7 @@ namespace NightHunt
             if(!paused && !won && !lost && caught<=0)
             {
                 string alert=danger;
+                if(subtitle!="" && P.subtitles && elapsed<captionUntil) Panel(new Rect(345,270,590,54),subtitle,22);
                 if(warning>=0) alert+="   "+(Boost?$"Острый слух • {Mathf.CeilToInt(7-elapsed+warning)} с":$"Удары • {beat}/3");
                 if(!hunting) alert=Ghost?"Призрак • без охотников":leftStart?$"До охоты • {Mathf.CeilToInt(normal.grace-elapsed)} с":"В спальне безопасно до первого выхода";
                 if(glassAlert!="") alert+="  "+glassAlert;

@@ -8,7 +8,6 @@ namespace NightHunt
     {
         Transform glassModel;
         NavMeshAgent glass;
-        AudioSource scrape;
         Material mask;
         string glassAlert="";
         readonly string[] watch={"U6","U3","G3","G6","B3"};
@@ -38,10 +37,8 @@ namespace NightHunt
             capsule.isTrigger=true;
             mask=glassModel.Find("Mask").GetComponent<Renderer>().material;
             mask.EnableKeyword("_EMISSION");
-            scrape=glassModel.gameObject.AddComponent<AudioSource>();
-            scrape.clip=chime.clip;
-            scrape.pitch=2.7f;
-            scrape.volume=.35f;
+            glassPose=new Performance(glassModel,true);
+            SoundStage.Play("Threat.glass_awake");
             Say("Стекло ожило");
         }
 
@@ -89,7 +86,7 @@ namespace NightHunt
                 glassAlert="Стекольщик • отойдите!";
                 if(elapsed>=hitAt)
                 {
-                    if(clear && distance<=1.2f) Capture();
+                    if(clear && distance<=1.2f) Capture(true);
                     else ResetGlass();
                 }
                 return;
@@ -100,7 +97,7 @@ namespace NightHunt
             if(beam) { flashes.Enqueue((elapsed,dt)); lightTime+=dt; }
             closeTime=clear && distance<=1.5f?closeTime+dt:0;
             if(lightTime<.25f) warned=false;
-            if(lightTime>=.25f && !warned) { warned=true; scrape.Play(); }
+            if(lightTime>=.25f && !warned) { warned=true; SoundStage.Play("Threat.glass_glint",pos+Vector3.up); }
             mask.SetColor("_EmissionColor",warned && PlayerProfile.P.flashes?Color.cyan*3:Color.black);
             if(warned) glassAlert="Блик • выключите свет";
             if(dashUntil>0 && elapsed>=dashUntil) { ResetGlass(); return; }
@@ -109,6 +106,7 @@ namespace NightHunt
                 if(phase==Phase.Strike || phase==Phase.Inspect && deadline>0 ||
                     phase==Phase.Chase && soundMap.RoomAt(Hunter)==soundMap.RoomAt(pos))
                 { ResetGlass(); return; }
+                SoundStage.Play("Threat.glass_dash",pos+Vector3.up);
                 dashUntil=elapsed+3;
                 stats.noticed=true;
                 glassSurvive=elapsed+7;

@@ -11,6 +11,8 @@ namespace NightHunt
     public sealed class PrototypeScreen : MonoBehaviour
     {
         public ManorData data;
+        public Mesh[] props;
+        public Material finish;
         public UnityEngine.AI.NavMeshData navigation;
         public string nextScene,caption;
         public bool showMap;
@@ -28,7 +30,6 @@ namespace NightHunt
         TouchScreenKeyboard keyboard;
         string status="";
         float cooldown;
-        AsyncOperation load;
         readonly List<(Rect box,Action click)> actions=new();
         GUIStyle style;
         int Selected=>Array.IndexOf(Modes,modeId);
@@ -96,13 +97,12 @@ namespace NightHunt
             resume=continuing?saved:null;
             if(continuing) modeId=saved.mode;
             if(Restricted || continuing) supplies=0;
-            try
-            {
-                load=SceneManager.LoadSceneAsync(nextScene);
-                loading=load!=null;
-            }
-            catch(Exception e) { Debug.LogWarning(e.Message); }
-            if(!loading) { resume=null; status=T("Ошибка загрузки. Повторите запуск.","Load failed. Try again."); }
+            loading=true;
+            ScreenTransition.Open(gameObject,nextScene,true,continuing,()=>{
+                loading=false;
+                resume=null;
+                status=T("Ошибка загрузки. Повторите запуск.","Load failed. Try again.");
+            });
         }
         void Update()
         {
@@ -130,6 +130,7 @@ namespace NightHunt
                 if(actions[i].box.Contains(point))
                 {
                     cooldown=Time.unscaledTime+.21f;
+                    SoundStage.Play("UI.press");
                     actions[i].click();
                     return;
                 }
@@ -144,9 +145,10 @@ namespace NightHunt
         {
             var r=new Rect(x,y,w,h);
             if(click!=null) actions.Add((r,click));
-            Fill(r,active?new Color(.12f,.4f,.42f):click!=null?new Color(.1f,.19f,.24f):new Color(.025f,.055f,.09f,.82f));
+            Fill(r,active?(Color)new Color32(141,35,40,255):click!=null?new Color(.19f,.18f,.2f):(Color)new Color32(16,17,20,244));
             if(active) Fill(new Rect(x,y,5,h),new Color(1,.74f,.35f));
             style.fontSize=size;
+            style.normal.textColor=active?Color.white:y==12 && x==400?(Color)new Color32(184,149,255,255):(Color)new Color32(229,223,211,255);
             GUI.Label(r,title,style);
         }
         void OnGUI()
@@ -158,10 +160,9 @@ namespace NightHunt
             GUI.matrix=Matrix4x4.TRS(new Vector3(area.center.x-640*scale,Screen.height-area.center.y-360*scale,0),
                 Quaternion.identity,Vector3.one*scale);
             style??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true};
-            style.normal.textColor=new Color(.97f,.94f,.84f);
+            style.normal.textColor=new Color32(229,223,211,255);
             actions.Clear();
-            if(loading) Box(200,280,880,140,T("Загрузка дома","Loading manor")+$"   {load.progress:P0}");
-            else
+            if(!loading)
             {
                 Box(18,12,370,78,"◆●▲■★✦"[P.icon]+"   "+P.nickname+"   •   LV "+P.Level,()=>Go(Page.Profile),false,21);
                 Box(400,12,462,78,T("Осколки","Shards")+"   "+P.shards);
@@ -235,10 +236,16 @@ namespace NightHunt
                 Fill(new Rect(1204,223,6,27),new Color(.17f,.34f,.52f));
             }
             float best=0;
+            if(data.art && modeId!="ghost")
+            {
+                GUI.DrawTextureWithTexCoords(new Rect(27,195,70,70),data.art,new Rect(0,0,.5f,.25f));
+                if(m.glass) GUI.DrawTextureWithTexCoords(new Rect(1180,195,70,70),data.art,new Rect(.5f,0,.5f,.25f));
+            }
             for(int j=Selected*4;j<Selected*4+4;j++) if(P.best[j]>0 && (best==0 || P.best[j]<best)) best=P.best[j];
             Box(18,276,620,72,T("Прилив • выходы","Tide • exits")+$" {(P.exits==3?2:P.exits==0?0:1)}/2   •   "+T("План","Plan")+
                 "\n"+T("Записки ","Notes ")+P.notes.Count+"/6   •   "+T("Рекорд ","Best ")+(best>0?best.ToString("F1")+" s":"—"),()=>Go(Page.Plan),false,21);
             Box(650,276,612,72,T("Школа / Музей • скоро","School / Museum • coming soon"));
+            if(data.art) GUI.DrawTextureWithTexCoords(new Rect(20,278,122,68),data.art,new Rect(0,.25f,960f/1024,540f/2048));
             Box(18,358,1244,62,Restricted?T("Припасы отключены","Supplies disabled"):T("Выберите до двух разных припасов","Choose up to two different supplies"));
             for(int i=0;i<5;i++)
             {
@@ -269,6 +276,9 @@ namespace NightHunt
             Option(10,P.eco?"30 FPS":"60 FPS",()=>P.eco=!P.eco);
             Option(11,T("Движение камеры ","Camera motion ")+On(P.motion),()=>P.motion=!P.motion);
             Option(12,T("Сброс управления","Reset controls"),()=>{ P.alpha=8; P.left=P.large=P.invert=false; P.sensitivity=5; });
+            Box(435,540,262,96,T("Музыка ","Music ")+P.music,()=>{P.music=(P.music+1)%11;P.Save();});
+            Box(711,540,262,96,T("Эффекты ","Effects ")+P.effects,()=>{P.effects=(P.effects+1)%11;P.Save();});
+            Box(987,540,262,96,T("Угрозы ","Threats ")+P.threat,()=>{P.threat=(P.threat+1)%11;P.Save();});
         }
 
         void Library()

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace NightHunt.Editor
 {
-    internal static class ManorBuilder
+    internal static partial class ManorBuilder
     {
         const string Folder = "Assets/NightHunt/Generated/Materials";
         static readonly Dictionary<string, Material> palette = new();
@@ -101,6 +101,8 @@ namespace NightHunt.Editor
             Directory.CreateDirectory(Folder);
             AssetDatabase.Refresh();
             palette.Clear();
+            Scenery.Palette();
+            Scenery.Items(root.GetComponent<PrototypeScreen>());
             var rooms = new Dictionary<string,Transform>();
             foreach (var r in catalog.rooms)
             {
@@ -137,7 +139,9 @@ namespace NightHunt.Editor
                 if (c[0]!=12) Wall(t,new Vector3(c[0]<12?-4:4,0,0),true,6,null,tint);
                 var lamp = Group(t,"Lamp",new Vector3(stairs?-2.9f:0,2.72f,0)).gameObject.AddComponent<Light>();
                 lamp.type = LightType.Point;
-                lamp.range = 6;
+                lamp.range = 4.8f;
+                lamp.shadows=LightShadows.None;
+                lamp.lightmapBakeType=LightmapBakeType.Mixed;
                 lamp.intensity = 4;
                 lamp.color = r.id=="G3" ? new Color(.45f,.8f,1) : new Color(1,.79f,.54f);
                 if (stairs) continue;
@@ -184,6 +188,7 @@ namespace NightHunt.Editor
             Box(boat,"Cabin",.45f,.86f,0,1.7f,1.1f,1.2f,"E7CF98",false);
             Box(boat,"Windshield",.45f,1, .61f,1.42f,.52f,.05f,"294A5E",false);
             Box(boat,"Beacon",.45f,1.55f,0,.24f,.28f,.24f,"FFB126",false);
+            Dress(root,rooms);
             BuildHunt(root,rooms);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.65f,.68f,.73f);
@@ -202,29 +207,9 @@ namespace NightHunt.Editor
             }
             var hunter=Group(root,"Bell",rooms["B1"].position);
             var glass=Group(root,"Glass",rooms["U6"].position);
-            Box(glass,"Mask",0,1.54f,0,.33f,.41f,.34f,"A9DCE6",false);
-            Box(glass,"Cloak",0,.7f,0,.46f,1.34f,.38f,"1A2639",false);
-            for(int i=0;i<10;i++)
-            {
-                var facet=Group(glass,"Facet"+i,Vector3.zero);
-                facet.localRotation=Quaternion.Euler(0,36*i,0);
-                Box(facet,"Shard",0,.75f,.29f,.19f,1.13f+(i%3)*.1f,.04f,
-                    i%2==0?"45728C":"273A55",false).transform.localRotation=Quaternion.Euler(-8,0,0);
-            }
+            Scenery.Hunter(hunter,false);
+            Scenery.Hunter(glass,true);
             glass.gameObject.SetActive(false);
-            Box(hunter,"Coat",0,.92f,0,.53f,.78f,.36f,"342822",false);
-            Box(hunter,"Chest",0,1.1f,.19f,.32f,.22f,.04f,"F1A044",false);
-            Box(hunter,"Crown",0,1.58f,0,.39f,.48f,.39f,"896038",false);
-            Box(hunter,"Rim",0,1.39f,0,.64f,.11f,.54f,"C59852",false);
-            Box(hunter,"Slit",0,1.56f,.2f,.34f,.09f,.04f,"201913",false);
-            foreach(int side in new[]{-1,1})
-            {
-                var arm=Group(hunter,"Arm"+side,new Vector3(.34f*side,1.26f,0));
-                Box(arm,"Wood",0,-.34f,0,.135f,.73f,.16f,"815330",false);
-                for(int i=-1;i<=1;i++) Box(arm,"Finger",i*.045f,-.79f,.04f,.035f,.25f,.055f,"C59852",false);
-                var leg=Group(hunter,"Leg"+side,new Vector3(.15f*side,.61f,0));
-                Box(leg,"Boot",0,-.3f,0,.18f,.6f,.22f,"271F1C",false);
-            }
             var sources=new List<UnityEngine.AI.NavMeshBuildSource>();
             foreach(var box in root.GetComponentsInChildren<BoxCollider>())
             {
@@ -237,7 +222,7 @@ namespace NightHunt.Editor
             }
             var settings=UnityEngine.AI.NavMesh.GetSettingsByIndex(0);
             settings.agentRadius=.29f;
-            settings.agentHeight=1.86f;
+            settings.agentHeight=2.3f;
             settings.agentClimb=.25f;
             settings.overrideVoxelSize=true;
             settings.voxelSize=.065f;

@@ -6,6 +6,6 @@ namespace NightHunt
     public sealed class Bootstrap : MonoBehaviour
     {
         public string frontend;
-        void Start() => SceneManager.LoadSceneAsync(frontend);
+        void Start() => ScreenTransition.Open(gameObject,frontend);
     }
 }

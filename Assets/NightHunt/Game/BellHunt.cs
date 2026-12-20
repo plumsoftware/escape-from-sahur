@@ -13,9 +13,8 @@ namespace NightHunt
         Target[] fixtures;
         NavMeshDataInstance navigation;
         NavMeshAgent bell;
-        Transform arm,leftLeg,rightLeg,net;
+        Transform net;
         Material chest;
-        AudioSource chime;
         System.Random huntRandom;
         readonly string[] route={"B1","B2","B5","G5","G4","G1","G2","U2","U3","U6","U5","U2"};
         readonly Dictionary<Target,float> inspected=new();
@@ -48,34 +47,22 @@ namespace NightHunt
             glassModel=transform.Find("Glass");
             bell=model.gameObject.AddComponent<NavMeshAgent>();
             bell.radius=.29f;
-            bell.height=1.86f;
+            bell.height=2.3f;
             bell.angularSpeed=180;
             bell.acceleration=12;
             bell.stoppingDistance=.18f;
             bell.autoBraking=true;
             model.gameObject.layer=LayerMask.NameToLayer("Enemy");
             var capsule=model.gameObject.AddComponent<CapsuleCollider>();
-            capsule.center=Vector3.up*.92f;
+            capsule.center=Vector3.up*1.14f;
             capsule.radius=.28f;
-            capsule.height=1.84f;
+            capsule.height=2.28f;
             capsule.isTrigger=true;
-            arm=model.Find("Arm1");
-            leftLeg=model.Find("Leg-1");
-            rightLeg=model.Find("Leg1");
+            bellPose=new Performance(model,false);
             chest=model.Find("Chest").GetComponent<Renderer>().material;
             chest.EnableKeyword("_EMISSION");
             var lever=System.Array.Find(fixtures,t=>t.kind=="net");
             if(lever) net=lever.transform.parent.Find("Net");
-            chime=model.gameObject.AddComponent<AudioSource>();
-            const int rate=22050;
-            var samples=new float[rate];
-            for(int i=0;i<rate;i++)
-            {
-                float t=(float)i/rate;
-                samples[i]=.34f*Mathf.Exp(-5*t)*(Mathf.Sin(1106*t)+.55f*Mathf.Sin(2500*t)+.25f*Mathf.Sin(4150*t));
-            }
-            chime.clip=AudioClip.Create("Bell",rate,1,rate,false);
-            chime.clip.SetData(samples,0);
             ready=normal.cooldown;
             Target.Noise+=Hear;
         }
@@ -104,7 +91,7 @@ namespace NightHunt
         bool Visible()
         {
             if(hidden || elapsed<protectedUntil || soundMap.RoomAt(Feet)=="U1" && !leftStart) return false;
-            var eye=Hunter+Vector3.up*1.55f;
+            var eye=Hunter+Vector3.up*2.01f;
             for(int i=0;i<2;i++)
             {
                 var ray=Feet+Vector3.up*(i==0?view.transform.localPosition.y:player.height*.61f)-eye;
@@ -120,6 +107,12 @@ namespace NightHunt
         {
             if(next==Phase.Chase) { stats.chase=stats.noticed=true; stats.safeSince=-1; }
             if(phase==Phase.Chase && next==Phase.Listen) stats.safeSince=elapsed;
+            string cue=next switch {
+                Phase.Chase=>"notice",Phase.Listen when phase==Phase.Chase=>"lost",
+                Phase.Search=>"search",Phase.Stunned=>"net_stun",Phase.Strike=>"swing",
+                Phase.Inspect when duration>0=>"hide_check",_=>null
+            };
+            if(cue!=null) SoundStage.Play("Threat."+cue,Hunter+Vector3.up);
             phase=next;
             deadline=elapsed+duration;
             pathAt=stuck=0;
@@ -202,7 +195,7 @@ namespace NightHunt
             { warning=elapsed; beat=0; quiet=true; }
             if(warning<0) return;
             float age=elapsed-warning;
-            if(beat<3 && age>=beat) { chime.Play(); beat++; }
+            if(beat<3 && age>=beat) { beat++; SoundStage.Play("Threat.strike_"+beat); }
             chest.SetColor("_EmissionColor",PlayerProfile.P.flashes?Color.red*(1+Mathf.Cos(age*Mathf.PI*2)):Color.black);
             if(age>=7) { if(quiet) stats.silence=true; CancelBeats(); }
         }
@@ -212,7 +205,6 @@ namespace NightHunt
             warning=-1;
             ready=elapsed+normal.cooldown;
             chest.SetColor("_EmissionColor",Color.black);
-            chime.Stop();
         }
 
         void LateUpdate()
@@ -226,6 +218,7 @@ namespace NightHunt
             TickBell();
             if(caught<=0) TickGlass();
             ReserveStairs();
+            Perform();
         }
 
         void TickBell()
@@ -236,13 +229,9 @@ namespace NightHunt
             {
                 if(elapsed<normal.grace || !leftStart) return;
                 hunting=true;
-                chime.Play();
+                SoundStage.Play("Threat.strike_1");
                 Patrol();
             }
-            walk+=bell.velocity.magnitude*dt*5;
-            leftLeg.localRotation=Quaternion.Euler(Mathf.Sin(walk)*26,0,0);
-            rightLeg.localRotation=Quaternion.Inverse(leftLeg.localRotation);
-            arm.localRotation=Quaternion.Euler(phase==Phase.Strike?122:Mathf.Sin(walk)*18,0,0);
             danger="";
             if(phase==Phase.Stunned)
             {

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{{{ PRODUCT_NAME }}}</title>
+<style>
+body { margin:0; background:#0b141c; color:#f8eed3; font: 600 5vw system-ui; }
+canvas, aside { position:fixed; inset:0; width:100%; height:100%; }
+aside { display:none; background:#0b141c; text-align:center; place-content:center; }
+@media (orientation:portrait) { aside { display:grid; } }
+</style>
+<canvas id="game" tabindex="0"></canvas>
+<aside>Поверните устройство<br>горизонтально</aside>
+<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+createUnityInstance(document.getElementById("game"), {
+  arguments: [],
+#if PROGRESSIVE_ASSET_LOADING
+  primaryDataUrls: {{{ JSON.stringify(PRIMARY_DATA_FILES) }}},
+  secondaryDataUrls: {{{ JSON.stringify(SECONDARY_DATA_FILES) }}},
+#else
+  dataUrl: "Build/{{{ DATA_FILENAME }}}",
+#endif
+  frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+  codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+  streamingAssetsUrl: "StreamingAssets",
+  companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+  productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+  productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}}
+}).catch(message => alert(message));
+</script>
+</html>

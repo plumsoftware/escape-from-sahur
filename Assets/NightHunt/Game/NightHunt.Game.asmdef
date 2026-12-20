@@ -1,0 +1,8 @@
+{
+  "name": "NightHunt.Game",
+  "references": [
+    "NightHunt.Core",
+    "NightHunt.Platform",
+    "Unity.InputSystem"
+  ]
+}

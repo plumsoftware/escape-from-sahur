@@ -1,0 +1,10 @@
+{
+  "name": "NightHunt.Editor",
+  "references": [
+    "NightHunt.Core",
+    "NightHunt.Game"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

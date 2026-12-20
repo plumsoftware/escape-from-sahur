@@ -1,0 +1,72 @@
+[
+  {
+    "id": "ghost",
+    "lives": 0,
+    "speed": 0,
+    "hearing": 0,
+    "vision": 0,
+    "memory": 0,
+    "checkChance": 0,
+    "cooldown": 0,
+    "batteries": 0,
+    "reward": 0.2,
+    "glass": false,
+    "grace": 0
+  },
+  {
+    "id": "easy",
+    "lives": 5,
+    "speed": 0.65,
+    "hearing": 0.5,
+    "vision": 8,
+    "memory": 3,
+    "checkChance": 0.05,
+    "cooldown": 110,
+    "batteries": 5,
+    "reward": 0.7,
+    "glass": false,
+    "grace": 35
+  },
+  {
+    "id": "normal",
+    "lives": 3,
+    "speed": 0.85,
+    "hearing": 1,
+    "vision": 11,
+    "memory": 6,
+    "checkChance": 0.2,
+    "cooldown": 85,
+    "batteries": 4,
+    "reward": 1,
+    "glass": false,
+    "grace": 20
+  },
+  {
+    "id": "hard",
+    "lives": 2,
+    "speed": 1,
+    "hearing": 1.25,
+    "vision": 13,
+    "memory": 9,
+    "checkChance": 0.35,
+    "cooldown": 70,
+    "batteries": 3,
+    "reward": 1.5,
+    "glass": true,
+    "grace": 12
+  },
+  {
+    "id": "nightmare",
+    "lives": 1,
+    "speed": 1.1,
+    "hearing": 1.5,
+    "vision": 15,
+    "memory": 12,
+    "checkChance": 0.55,
+    "cooldown": 55,
+    "batteries": 2,
+    "reward": 2,
+    "glass": true,
+    "grace": 8
+  }
+]

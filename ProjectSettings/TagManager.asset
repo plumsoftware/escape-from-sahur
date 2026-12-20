@@ -13,12 +13,12 @@ TagManager:
   - UI
   - 
   - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
+  - Player
+  - World
+  - Enemy
+  - Interactable
+  - Hide
+  - Trigger
   - 
   - 
   - 

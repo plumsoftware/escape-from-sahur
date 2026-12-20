@@ -23,6 +23,17 @@ namespace EscapeFromSahur.Editor
                 Debug.LogWarning("Выйдите из Play и режима редактирования префаба.");
                 return;
             }
+            // Unity cannot add scenes while an open scene has no saved path.
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var openScene = SceneManager.GetSceneAt(i);
+                if (!string.IsNullOrEmpty(openScene.path)) continue;
+                if (!EditorSceneManager.SaveScene(openScene))
+                {
+                    Debug.LogWarning("Создание прототипа отменено. Сохраните сцену Untitled и повторите Build Prototype.");
+                    return;
+                }
+            }
             var paths = Names.Select(PathFor).ToArray();
             foreach (var path in paths)
                 if (File.Exists(path) && AssetDatabase.LoadAssetAtPath<SceneAsset>(path) == null)
@@ -55,8 +66,10 @@ namespace EscapeFromSahur.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
             try
             {
-                if (!SceneManager.SetActiveScene(scene)) throw new IOException(path);
+                if (!scene.IsValid() || !scene.isLoaded)
+                    throw new IOException("Unity не загрузила новую сцену: " + path);
                 var root = new GameObject("EscapeFromSahur." + name);
+                SceneManager.MoveGameObjectToScene(root, scene);
                 var camera = new GameObject("Main Camera", typeof(Camera)).GetComponent<Camera>();
                 camera.tag = "MainCamera";
                 camera.transform.SetParent(root.transform, false);

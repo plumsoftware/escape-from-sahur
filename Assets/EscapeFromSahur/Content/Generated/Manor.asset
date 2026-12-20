@@ -1,0 +1,1303 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aaa681a2cb5843c287273b990af63434, type: 3}
+  m_Name: Manor
+  m_EditorClassIdentifier: EscapeFromSahur.Game::EscapeFromSahur.ManorData
+  catalog:
+    schema: 1
+    rooms:
+    - id: B1
+      name: "\u041A\u043E\u0442\u0435\u043B\u044C\u043D\u0430\u044F"
+      center:
+      - 4
+      - -3.4
+      - 9
+    - id: B2
+      name: "\u0429\u0438\u0442\u043E\u0432\u0430\u044F"
+      center:
+      - 12
+      - -3.4
+      - 9
+    - id: B3
+      name: "\u041C\u0430\u0441\u0442\u0435\u0440\u0441\u043A\u0430\u044F"
+      center:
+      - 20
+      - -3.4
+      - 9
+    - id: B4
+      name: "\u041D\u0430\u0441\u043E\u0441\u043D\u0430\u044F"
+      center:
+      - 4
+      - -3.4
+      - 3
+    - id: B5
+      name: "\u041A\u043E\u043B\u043B\u0435\u043A\u0442\u043E\u0440"
+      center:
+      - 12
+      - -3.4
+      - 3
+    - id: B6
+      name: "\u0428\u043B\u044E\u0437"
+      center:
+      - 20
+      - -3.4
+      - 3
+    - id: G1
+      name: "\u041A\u0443\u0445\u043D\u044F"
+      center:
+      - 4
+      - 0
+      - 9
+    - id: G2
+      name: "\u0412\u0435\u0441\u0442\u0438\u0431\u044E\u043B\u044C"
+      center:
+      - 12
+      - 0
+      - 9
+    - id: G3
+      name: "\u0420\u0430\u0434\u0438\u043E\u0440\u0443\u0431\u043A\u0430"
+      center:
+      - 20
+      - 0
+      - 9
+    - id: G4
+      name: "\u0421\u0442\u043E\u043B\u043E\u0432\u0430\u044F"
+      center:
+      - 4
+      - 0
+      - 3
+    - id: G5
+      name: "\u0425\u043E\u043B\u043B"
+      center:
+      - 12
+      - 0
+      - 3
+    - id: G6
+      name: "\u0412\u0435\u0440\u0430\u043D\u0434\u0430"
+      center:
+      - 20
+      - 0
+      - 3
+    - id: U1
+      name: "\u0421\u043F\u0430\u043B\u044C\u043D\u044F"
+      center:
+      - 4
+      - 3.4
+      - 9
+    - id: U2
+      name: "\u041F\u043B\u043E\u0449\u0430\u0434\u043A\u0430"
+      center:
+      - 12
+      - 3.4
+      - 9
+    - id: U3
+      name: "\u041A\u0430\u0431\u0438\u043D\u0435\u0442"
+      center:
+      - 20
+      - 3.4
+      - 9
+    - id: U4
+      name: "\u0414\u0435\u0442\u0441\u043A\u0430\u044F"
+      center:
+      - 4
+      - 3.4
+      - 3
+    - id: U5
+      name: "\u0413\u0430\u043B\u0435\u0440\u0435\u044F"
+      center:
+      - 12
+      - 3.4
+      - 3
+    - id: U6
+      name: "\u0410\u0440\u0445\u0438\u0432"
+      center:
+      - 20
+      - 3.4
+      - 3
+    edges:
+    - U1:U2
+    - U2:U3
+    - U1:U4
+    - U4:U5
+    - U5:U6
+    - U3:U6
+    - U2:U5
+    - G1:G2
+    - G2:G3
+    - G1:G4
+    - G4:G5
+    - G5:G6
+    - G3:G6
+    - G2:G5
+    - B1:B2
+    - B2:B3
+    - B1:B4
+    - B4:B5
+    - B5:B6
+    - B3:B6
+    - B2:B5
+    - U2:G2
+    - G5:B5
+    hides:
+    - U1
+    - U3
+    - U4
+    - U6
+    - G1
+    - G3
+    - G4
+    - G6
+    - B1
+    - B3
+    - B4
+    spawns:
+    - id: coil
+      rooms:
+      - U3
+      - G4
+      - U6
+    - id: fuse
+      rooms:
+      - U4
+      - G1
+      - B1
+    - id: handle
+      rooms:
+      - G6
+      - B3
+      - G1
+    - id: wrench
+      rooms:
+      - B1
+      - U4
+      - B3
+    sites:
+    - id: clue
+      rooms:
+      - U6
+    - id: dock
+      rooms:
+      - G6
+    - id: lock
+      rooms:
+      - B6
+    - id: panel
+      rooms:
+      - B2
+    - id: pump
+      rooms:
+      - B4
+    - id: radio
+      rooms:
+      - G3
+    modes:
+    - id: ghost
+      lives: 0
+      batteries: 0
+      speed: 0
+      hearing: 0
+      vision: 0
+      memory: 0
+      checkChance: 0
+      cooldown: 0
+      reward: 0.2
+      grace: 0
+      glass: 0
+    - id: easy
+      lives: 5
+      batteries: 5
+      speed: 0.65
+      hearing: 0.5
+      vision: 8
+      memory: 3
+      checkChance: 0.05
+      cooldown: 110
+      reward: 0.7
+      grace: 35
+      glass: 0
+    - id: normal
+      lives: 3
+      batteries: 4
+      speed: 0.85
+      hearing: 1
+      vision: 11
+      memory: 6
+      checkChance: 0.2
+      cooldown: 85
+      reward: 1
+      grace: 20
+      glass: 0
+    - id: hard
+      lives: 2
+      batteries: 3
+      speed: 1
+      hearing: 1.25
+      vision: 13
+      memory: 9
+      checkChance: 0.35
+      cooldown: 70
+      reward: 1.5
+      grace: 12
+      glass: 1
+    - id: nightmare
+      lives: 1
+      batteries: 2
+      speed: 1.1
+      hearing: 1.5
+      vision: 15
+      memory: 12
+      checkChance: 0.55
+      cooldown: 55
+      reward: 2
+      grace: 8
+      glass: 1
+    achievements:
+    - key: ach01
+      fields:
+      - ach01
+      - "\u041F\u0435\u0440\u0432\u044B\u0439 \u043A\u043E\u043D\u0442\u0430\u043A\u0442"
+      - "\u0412\u043F\u0435\u0440\u0432\u044B\u0435 \u043F\u043E\u043F\u0430\u0441\u0442\u044C \u0432 \u043F\u0440\u044F\u043C\u0443\u044E \u043F\u043E\u0433\u043E\u043D\u044E"
+      - 50
+      - 0
+    - key: ach02
+      fields:
+      - ach02
+      - "\u0421\u0432\u043E\u0431\u043E\u0434\u0430"
+      - "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u044C"
+      - 200
+      - 0
+    - key: ach03
+      fields:
+      - ach03
+      - "\u0412\u0442\u043E\u0440\u043E\u0439 \u0448\u0430\u043D\u0441"
+      - "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u044C \u043F\u043E\u0441\u043B\u0435 \u043F\u043E\u0438\u043C\u043A\u0438 \u043D\u0430 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439 \u043F\u043E\u043F\u044B\u0442\u043A\u0435"
+      - 150
+      - 0
+    - key: ach04
+      fields:
+      - ach04
+      - "\u041D\u0435\u0432\u0438\u0434\u0438\u043C\u043A\u0430"
+      - "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u044C \u0431\u0435\u0437 \u043E\u0431\u043D\u0430\u0440\u0443\u0436\u0435\u043D\u0438\u044F \u043E\u0431\u043E\u0438\u043C\u0438 \u0442\u0438\u043F\u0430\u043C\u0438 \u0432\u0440\u0430\u0433\u043E\u0432"
+      - 500
+      - 0
+    - key: ach05
+      fields:
+      - ach05
+      - "\u0411\u0435\u0441\u0441\u0442\u0440\u0430\u0448\u043D\u044B\u0439"
+      - "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u044C \u043D\u0430 hard"
+      - 300
+      - 0
+    - key: ach06
+      fields:
+      - ach06
+      - "\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0437\u0432\u043E\u043D"
+      - "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u044C \u043D\u0430 nightmare"
+      - 500
+      - 0
+    - key: ach07
+      fields:
+      - ach07
+      - "\u041F\u044F\u0442\u044C \u043C\u0438\u043D\u0443\u0442"
+      - "\u0427\u0438\u0441\u0442\u0430\u044F \u043F\u043E\u0431\u0435\u0434\u0430 \u043C\u0435\u043D\u044C\u0448\u0435 \u0447\u0435\u043C \u0437\u0430 300 \u0441\u0435\u043A\u0443\u043D\u0434"
+      - 300
+      - 0
+    - key: ach08
+      fields:
+      - ach08
+      - "\u0414\u0432\u0430 \u0431\u0435\u0440\u0435\u0433\u0430"
+      - "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u043E\u0431\u0435 \u043A\u043E\u043D\u0446\u043E\u0432\u043A\u0438 \u0432 \u043F\u0440\u043E\u0444\u0438\u043B\u0435"
+      - 400
+      - 0
+    - key: ach09
+      fields:
+      - ach09
+      - "\u0422\u0438\u0445\u0438\u0439 \u0447\u0430\u0441"
+      - "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u044C \u0431\u0435\u0437 \u0431\u0435\u0433\u0430"
+      - 200
+      - 0
+    - key: ach10
+      fields:
+      - ach10
+      - "\u0411\u0435\u0437 \u043B\u0443\u0447\u0430"
+      - "\u041F\u043E\u0431\u0435\u0434\u0438\u0442\u044C \u0431\u0435\u0437 \u0432\u043A\u043B\u044E\u0447\u0435\u043D\u0438\u044F \u0444\u043E\u043D\u0430\u0440\u044F"
+      - 250
+      - 0
+    - key: ach11
+      fields:
+      - ach11
+      - "\u042F \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u044E"
+      - "\u041F\u0440\u043E\u0432\u0435\u0441\u0442\u0438 \u0432 \u0448\u043A\u0430\u0444\u0443 180 \u0441\u0435\u043A\u0443\u043D\u0434 \u043F\u043E\u0434\u0440\u044F\u0434"
+      - 50
+      - 1
+    - key: ach12
+      fields:
+      - ach12
+      - "\u042D\u043B\u0435\u043A\u0442\u0440\u0438\u043A"
+      - "\u0412\u043A\u043B\u044E\u0447\u0438\u0442\u044C \u0449\u0438\u0442"
+      - 50
+      - 0
+    - key: ach13
+      fields:
+      - ach13
+      - "\u0412\u043E\u0434\u043E\u043B\u0430\u0437"
+      - "\u041E\u0441\u0443\u0448\u0438\u0442\u044C \u043A\u0430\u043D\u0430\u043B"
+      - 50
+      - 0
+    - key: ach14
+      fields:
+      - ach14
+      - "\u0427\u0443\u0436\u043E\u0439 \u0448\u0443\u043C"
+      - "\u041E\u0442\u0432\u043B\u0435\u0447\u044C \u0432\u0440\u0430\u0433\u0430 \u0431\u0443\u0434\u0438\u043B\u044C\u043D\u0438\u043A\u043E\u043C"
+      - 75
+      - 0
+    - key: ach15
+      fields:
+      - ach15
+      - "\u0410\u0440\u0445\u0438\u0432\u0430\u0440\u0438\u0443\u0441"
+      - "\u0421\u043E\u0431\u0440\u0430\u0442\u044C \u0448\u0435\u0441\u0442\u044C \u0440\u0430\u0437\u043D\u044B\u0445 \u0437\u0430\u043F\u0438\u0441\u043E\u043A \u043F\u0440\u043E\u0444\u0438\u043B\u0435\u043C"
+      - 300
+      - 0
+    - key: ach16
+      fields:
+      - ach16
+      - "\u0414\u0435\u0436\u0430\u0432\u044E"
+      - "\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u0434\u0435\u0441\u044F\u0442\u044C \u043F\u0430\u0440\u0442\u0438\u0439"
+      - 150
+      - 0
+    - key: ach17
+      fields:
+      - ach17
+      - "\u0422\u0438\u0448\u0438\u043D\u0430"
+      - "\u041F\u0435\u0440\u0435\u0436\u0438\u0442\u044C \u0432\u0441\u0435 \u043F\u044F\u0442\u044C \u0441\u0435\u043A\u0443\u043D\u0434 \u0443\u0441\u0438\u043B\u0435\u043D\u043D\u043E\u0433\u043E \u0441\u043B\u0443\u0445\u0430 \u0431\u0435\u0437 \u0441\u043B\u044B\u0448\u0438\u043C\u043E\u0433\u043E \u0438\u043C\u043F\u0443\u043B\u044C\u0441\u0430"
+      - 100
+      - 0
+    - key: ach18
+      fields:
+      - ach18
+      - "\u041E\u0441\u043A\u043E\u043B\u043E\u043A"
+      - "\u041F\u0435\u0440\u0435\u0436\u0438\u0442\u044C \u0440\u044B\u0432\u043E\u043A \u0421\u0442\u0435\u043A\u043E\u043B\u044C\u0449\u0438\u043A\u0430 \u0434\u043E \u043A\u043E\u043D\u0446\u0430 \u0435\u0433\u043E \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F"
+      - 100
+      - 1
+    - key: ach19
+      fields:
+      - ach19
+      - "\u041D\u0430 \u0432\u043E\u043B\u043E\u0441\u043A\u0435"
+      - "\u041E\u0433\u043B\u0443\u0448\u0438\u0442\u044C \u0417\u0432\u043E\u043D\u0430\u0440\u044F \u0441\u0435\u0442\u043A\u043E\u0439 \u0432 \u043F\u043E\u0433\u043E\u043D\u0435"
+      - 100
+      - 1
+    - key: ach20
+      fields:
+      - ach20
+      - "\u042D\u043A\u0441\u043A\u0443\u0440\u0441\u0438\u044F"
+      - "\u041F\u043E\u0441\u0435\u0442\u0438\u0442\u044C 18 \u043A\u043E\u043C\u043D\u0430\u0442 \u0437\u0430 \u0440\u0430\u0443\u043D\u0434"
+      - 150
+      - 0
+    - key: ach21
+      fields:
+      - ach21
+      - "\u0421\u0438\u0433\u043D\u0430\u043B"
+      - "\u041F\u0435\u0440\u0432\u044B\u0439 \u0432\u044B\u0437\u043E\u0432 \u043B\u043E\u0434\u043A\u0438"
+      - 75
+      - 0
+    - key: ach22
+      fields:
+      - ach22
+      - "\u041B\u043E\u0436\u043D\u0430\u044F \u0442\u0440\u0435\u0432\u043E\u0433\u0430"
+      - "\u041F\u043E\u043F\u0430\u0441\u0442\u044C \u0431\u0430\u043D\u043A\u043E\u0439 \u0432 G4 \u0438 \u043F\u0440\u0438\u0432\u043B\u0435\u0447\u044C \u0442\u0443\u0434\u0430 \u0417\u0432\u043E\u043D\u0430\u0440\u044F \u0438\u0437 \u0434\u0440\u0443\u0433\u043E\u0439 \u043A\u043E\u043C\u043D\u0430\u0442\u044B"
+      - 75
+      - 1
+    clips:
+    - key: Bell.idle
+      fields:
+      - Bell
+      - idle
+      - 3
+      - 1
+      - 
+    - key: Bell.walk
+      fields:
+      - Bell
+      - walk
+      - 1.1
+      - 1
+      - 
+    - key: Bell.run
+      fields:
+      - Bell
+      - run
+      - 0.74
+      - 1
+      - 
+    - key: Bell.listen
+      fields:
+      - Bell
+      - listen
+      - 1.5
+      - 1
+      - 
+    - key: Bell.notice
+      fields:
+      - Bell
+      - notice
+      - 0.35
+      - 0
+      - 
+    - key: Bell.search
+      fields:
+      - Bell
+      - search
+      - 1.6
+      - 1
+      - 
+    - key: Bell.open
+      fields:
+      - Bell
+      - open
+      - 0.7
+      - 0
+      - 0.32
+    - key: Bell.check
+      fields:
+      - Bell
+      - check
+      - 1.25
+      - 0
+      - 0.8
+    - key: Bell.strike
+      fields:
+      - Bell
+      - strike
+      - 2.8
+      - 0
+      - 0+1+2
+    - key: Bell.attack
+      fields:
+      - Bell
+      - attack
+      - 1.2
+      - 0
+      - 0.48
+    - key: Bell.stunned
+      fields:
+      - Bell
+      - stunned
+      - 3
+      - 0
+      - 
+    - key: Bell.capture
+      fields:
+      - Bell
+      - capture
+      - 1.1
+      - 0
+      - 0.32
+    - key: Glass.sleep
+      fields:
+      - Glass
+      - sleep
+      - 3
+      - 1
+      - 
+    - key: Glass.wake
+      fields:
+      - Glass
+      - wake
+      - 1.4
+      - 0
+      - 
+    - key: Glass.patrol
+      fields:
+      - Glass
+      - patrol
+      - 1.5
+      - 1
+      - 
+    - key: Glass.glint
+      fields:
+      - Glass
+      - glint
+      - 0.55
+      - 0
+      - 0
+    - key: Glass.dash
+      fields:
+      - Glass
+      - dash
+      - 0.6
+      - 1
+      - 
+    - key: Glass.stop
+      fields:
+      - Glass
+      - stop
+      - 4
+      - 0
+      - 
+    - key: Glass.attack
+      fields:
+      - Glass
+      - attack
+      - 1.3
+      - 0
+      - 0.55
+    - key: Glass.capture
+      fields:
+      - Glass
+      - capture
+      - 1.1
+      - 0
+      - 0.3
+    - key: Prop.door
+      fields:
+      - Prop
+      - door
+      - 0.55
+      - 0
+      - 0
+    - key: Prop.doorQuiet
+      fields:
+      - Prop
+      - doorQuiet
+      - 1.6
+      - 0
+      - 0
+    - key: Prop.drawer
+      fields:
+      - Prop
+      - drawer
+      - 0.42
+      - 0
+      - 0
+    - key: Prop.cabinet
+      fields:
+      - Prop
+      - cabinet
+      - 0.45
+      - 0
+      - 0
+    - key: Prop.net
+      fields:
+      - Prop
+      - net
+      - 0.38
+      - 0
+      - 0.2
+    - key: Prop.pump
+      fields:
+      - Prop
+      - pump
+      - 1
+      - 0
+      - 1
+    - key: Prop.dial
+      fields:
+      - Prop
+      - dial
+      - 0.14
+      - 0
+      - 0
+    - key: Prop.grate
+      fields:
+      - Prop
+      - grate
+      - 2
+      - 0
+      - 2
+    - key: Prop.boat
+      fields:
+      - Prop
+      - boat
+      - 18
+      - 0
+      - 18
+    - key: Camera.hideIn
+      fields:
+      - Camera
+      - hideIn
+      - 0.45
+      - 0
+      - 
+    - key: Camera.hideOut
+      fields:
+      - Camera
+      - hideOut
+      - 0.4
+      - 0
+      - 
+    - key: Camera.crouch
+      fields:
+      - Camera
+      - crouch
+      - 0.2
+      - 0
+      - 
+    - key: Camera.catch
+      fields:
+      - Camera
+      - catch
+      - 1.1
+      - 0
+      - 
+    cues:
+    - key: Amb.rain
+      fields:
+      - Amb.rain
+      - 1
+      - 0
+      - 1
+      - -23
+    - key: Amb.wind
+      fields:
+      - Amb.wind
+      - 1
+      - 0
+      - 1
+      - -23
+    - key: Amb.cellar_water
+      fields:
+      - Amb.cellar_water
+      - 1
+      - 0
+      - 1
+      - -23
+    - key: Amb.indoor_tone
+      fields:
+      - Amb.indoor_tone
+      - 1
+      - 0
+      - 1
+      - -23
+    - key: Amb.thunder
+      fields:
+      - Amb.thunder
+      - 3
+      - 14
+      - 0
+      - -23
+    - key: Amb.timber_creak
+      fields:
+      - Amb.timber_creak
+      - 3
+      - 14
+      - 0
+      - -23
+    - key: Amb.pipe_tick
+      fields:
+      - Amb.pipe_tick
+      - 3
+      - 14
+      - 0
+      - -23
+    - key: Amb.thunder_window
+      fields:
+      - Amb.thunder_window
+      - 3
+      - 14
+      - 0
+      - -23
+    - key: Amb.glass_rattle
+      fields:
+      - Amb.glass_rattle
+      - 3
+      - 14
+      - 0
+      - -23
+    - key: Amb.clock_tick
+      fields:
+      - Amb.clock_tick
+      - 3
+      - 14
+      - 1
+      - -23
+    - key: Amb.lamp_buzz
+      fields:
+      - Amb.lamp_buzz
+      - 3
+      - 14
+      - 1
+      - -23
+    - key: Amb.loose_shutter
+      fields:
+      - Amb.loose_shutter
+      - 3
+      - 14
+      - 0
+      - -23
+    - key: Amb.portrait_fall
+      fields:
+      - Amb.portrait_fall
+      - 3
+      - 14
+      - 0
+      - -23
+    - key: Amb.radio_whisper
+      fields:
+      - Amb.radio_whisper
+      - 3
+      - 14
+      - 0
+      - -23
+    - key: Amb.phone_ring
+      fields:
+      - Amb.phone_ring
+      - 3
+      - 14
+      - 0
+      - -23
+    - key: Threat.bell_step
+      fields:
+      - Threat.bell_step
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.bell_sprint
+      fields:
+      - Threat.bell_sprint
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.chain_drag
+      fields:
+      - Threat.chain_drag
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.wood_joint
+      fields:
+      - Threat.wood_joint
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.notice
+      fields:
+      - Threat.notice
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.lost
+      fields:
+      - Threat.lost
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.search
+      fields:
+      - Threat.search
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.hide_check
+      fields:
+      - Threat.hide_check
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.swing
+      fields:
+      - Threat.swing
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.miss
+      fields:
+      - Threat.miss
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.net_stun
+      fields:
+      - Threat.net_stun
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.capture_bell
+      fields:
+      - Threat.capture_bell
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.glass_step
+      fields:
+      - Threat.glass_step
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.glass_glint
+      fields:
+      - Threat.glass_glint
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.glass_dash
+      fields:
+      - Threat.glass_dash
+      - 4
+      - 19
+      - 1
+      - -9
+    - key: Threat.glass_stop
+      fields:
+      - Threat.glass_stop
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.capture_glass
+      fields:
+      - Threat.capture_glass
+      - 4
+      - 19
+      - 0
+      - -9
+    - key: Threat.strike_1
+      fields:
+      - Threat.strike_1
+      - 1
+      - 0
+      - 0
+      - -9
+    - key: Threat.strike_2
+      fields:
+      - Threat.strike_2
+      - 1
+      - 0
+      - 0
+      - -9
+    - key: Threat.strike_3
+      fields:
+      - Threat.strike_3
+      - 1
+      - 0
+      - 0
+      - -9
+    - key: Threat.sense_end
+      fields:
+      - Threat.sense_end
+      - 1
+      - 0
+      - 0
+      - -9
+    - key: Threat.glass_awake
+      fields:
+      - Threat.glass_awake
+      - 1
+      - 0
+      - 0
+      - -9
+    - key: Player.step_wood
+      fields:
+      - Player.step_wood
+      - 4
+      - 0
+      - 0
+      - -16
+    - key: Player.step_rug
+      fields:
+      - Player.step_rug
+      - 4
+      - 0
+      - 0
+      - -16
+    - key: Player.step_metal
+      fields:
+      - Player.step_metal
+      - 4
+      - 0
+      - 0
+      - -16
+    - key: Player.step_stone
+      fields:
+      - Player.step_stone
+      - 4
+      - 0
+      - 0
+      - -16
+    - key: Player.breath_walk
+      fields:
+      - Player.breath_walk
+      - 4
+      - 0
+      - 1
+      - -16
+    - key: Player.breath_sprint
+      fields:
+      - Player.breath_sprint
+      - 4
+      - 0
+      - 1
+      - -16
+    - key: Player.pulse
+      fields:
+      - Player.pulse
+      - 4
+      - 0
+      - 1
+      - -16
+    - key: Player.hide_enter
+      fields:
+      - Player.hide_enter
+      - 4
+      - 0
+      - 0
+      - -16
+    - key: Player.hide_exit
+      fields:
+      - Player.hide_exit
+      - 4
+      - 0
+      - 0
+      - -16
+    - key: World.door_open
+      fields:
+      - World.door_open
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.door_slow
+      fields:
+      - World.door_slow
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.door_close
+      fields:
+      - World.door_close
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.door_block
+      fields:
+      - World.door_block
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.drawer
+      fields:
+      - World.drawer
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.latch
+      fields:
+      - World.latch
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.wardrobe
+      fields:
+      - World.wardrobe
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.can_bounce
+      fields:
+      - World.can_bounce
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.item_drop
+      fields:
+      - World.item_drop
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.item_pick
+      fields:
+      - World.item_pick
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.alarm_ring
+      fields:
+      - World.alarm_ring
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.net_drop
+      fields:
+      - World.net_drop
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.page_turn
+      fields:
+      - World.page_turn
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.switch_click
+      fields:
+      - World.switch_click
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.cell_insert
+      fields:
+      - World.cell_insert
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.lamp_low
+      fields:
+      - World.lamp_low
+      - 3
+      - 12
+      - 0
+      - -14
+    - key: World.fuse_in
+      fields:
+      - World.fuse_in
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.power_on
+      fields:
+      - World.power_on
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.coil_in
+      fields:
+      - World.coil_in
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.dial_turn
+      fields:
+      - World.dial_turn
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.code_error
+      fields:
+      - World.code_error
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.radio_call
+      fields:
+      - World.radio_call
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.boat_arrive
+      fields:
+      - World.boat_arrive
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.handle_in
+      fields:
+      - World.handle_in
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.pump_turn
+      fields:
+      - World.pump_turn
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.drain_done
+      fields:
+      - World.drain_done
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.wrench_turn
+      fields:
+      - World.wrench_turn
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.bolt_free
+      fields:
+      - World.bolt_free
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.grate_lift
+      fields:
+      - World.grate_lift
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: World.water_exit
+      fields:
+      - World.water_exit
+      - 1
+      - 20
+      - 0
+      - -14
+    - key: UI.focus
+      fields:
+      - UI.focus
+      - 2
+      - 0
+      - 0
+      - -17
+    - key: UI.press
+      fields:
+      - UI.press
+      - 2
+      - 0
+      - 0
+      - -17
+    - key: UI.back
+      fields:
+      - UI.back
+      - 2
+      - 0
+      - 0
+      - -17
+    - key: UI.fail
+      fields:
+      - UI.fail
+      - 2
+      - 0
+      - 0
+      - -17
+    - key: UI.inventory
+      fields:
+      - UI.inventory
+      - 2
+      - 0
+      - 0
+      - -17
+    - key: UI.journal
+      fields:
+      - UI.journal
+      - 2
+      - 0
+      - 0
+      - -17
+    - key: UI.reward
+      fields:
+      - UI.reward
+      - 2
+      - 0
+      - 0
+      - -17
+    - key: UI.badge
+      fields:
+      - UI.badge
+      - 2
+      - 0
+      - 0
+      - -17
+    - key: UI.win
+      fields:
+      - UI.win
+      - 2
+      - 0
+      - 0
+      - -17
+    - key: UI.lose
+      fields:
+      - UI.lose
+      - 2
+      - 0
+      - 0
+      - -17
+    - key: Music.menu
+      fields:
+      - Music.menu
+      - 1
+      - 0
+      - 1
+      - -21
+    - key: Music.explore
+      fields:
+      - Music.explore
+      - 1
+      - 0
+      - 1
+      - -21
+    - key: Music.near
+      fields:
+      - Music.near
+      - 1
+      - 0
+      - 1
+      - -21
+    - key: Music.chase
+      fields:
+      - Music.chase
+      - 1
+      - 0
+      - 1
+      - -21
+    - key: Music.ending_A
+      fields:
+      - Music.ending_A
+      - 1
+      - 0
+      - 0
+      - -21
+    - key: Music.ending_B
+      fields:
+      - Music.ending_B
+      - 1
+      - 0
+      - 0
+      - -21
+    - key: Music.defeat
+      fields:
+      - Music.defeat
+      - 1
+      - 0
+      - 0
+      - -21
+  art: {fileID: 2800000, guid: 1af500c4f840af74ba8c140dd0aaf019, type: 2}
+  importedHash: 4c67a550a431046059715d8aeec654c1

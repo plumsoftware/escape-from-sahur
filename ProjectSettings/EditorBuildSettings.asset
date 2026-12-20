@@ -6,6 +6,18 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/EscapeFromSahur/Generated/Scenes/Boot.unity
+    guid: f81433af7e4ec084f92609c61c304326
+  - enabled: 1
+    path: Assets/EscapeFromSahur/Generated/Scenes/Frontend.unity
+    guid: 4f2f14f09b372a24093cd36afb017198
+  - enabled: 1
+    path: Assets/EscapeFromSahur/Generated/Scenes/Manor.unity
+    guid: 40980704656fba840a291aca1540f3a2
+  - enabled: 1
+    path: Assets/EscapeFromSahur/Generated/Scenes/Results.unity
+    guid: 2e337d4e31a41c24c81a3acad5f67a40
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:

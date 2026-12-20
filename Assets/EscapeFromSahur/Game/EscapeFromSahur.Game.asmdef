@@ -1,0 +1,8 @@
+{
+  "name": "EscapeFromSahur.Game",
+  "references": [
+    "EscapeFromSahur.Core",
+    "EscapeFromSahur.Platform",
+    "Unity.InputSystem"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "EscapeFromSahur.Editor",
+  "references": [
+    "EscapeFromSahur.Core",
+    "EscapeFromSahur.Game"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

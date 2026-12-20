@@ -1,7 +1,7 @@
 // Original additive and filtered-noise score. Run from the project root using Node.
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
-const base='Assets/NightHunt/Sound', rate=48000, tau=2*Math.PI;
+const base='Assets/EscapeFromSahur/Sound', rate=48000, tau=2*Math.PI;
 const guid=p=>createHash('sha256').update('tide-v1/'+p).digest('hex').slice(0,32);
 function folder(path){
   fs.mkdirSync(path,{recursive:true});
@@ -79,7 +79,7 @@ function render(name,index,loop){
   for(let i=0;i<samples.length;i++) wav.writeInt16LE(Math.round(samples[i]*24400/peak),44+i*2);
   return wav;
 }
-for(const row of fs.readFileSync('NightHunt/data/cues.csv','utf8').trim().split(/\r?\n/).slice(1)){
+for(const row of fs.readFileSync('EscapeFromSahur/data/cues.csv','utf8').trim().split(/\r?\n/).slice(1)){
   const [name,count,,repeat]=row.split(',');
   const dir=base+'/'+name.split('.')[0];
   folder(dir);

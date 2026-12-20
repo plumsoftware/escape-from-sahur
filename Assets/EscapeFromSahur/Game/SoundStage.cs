@@ -1,0 +1,114 @@
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace EscapeFromSahur
+{
+    public sealed class SoundStage : MonoBehaviour
+    {
+        public AudioClip[] clips;
+        sealed class Cue
+        {
+            public float distance,gain;
+            public bool repeat;
+            public int index;
+            public readonly List<AudioClip> variants=new();
+        }
+        sealed class Voice
+        {
+            public AudioSource src;
+            public AudioLowPassFilter filter;
+            public float gain;
+            public string key;
+        }
+        readonly Dictionary<string,Cue> bank=new();
+        readonly Voice[] voices=new Voice[24];
+        int next=5,alarm=20;
+        float duck=1;
+        string song;
+        Transform listener;
+        static SoundStage stage;
+        public static void Play(string key,Vector3 position=default)
+        {
+            if(stage) stage.Trigger(key,position);
+        }
+        public static void Music(string key,bool danger)
+        {
+            if(!stage) return;
+            stage.duck=Mathf.MoveTowards(stage.duck,danger?.5f:1,Time.unscaledDeltaTime*(danger?3.34f:.5f));
+            if(stage.song==key) return;
+            stage.song=key;
+            stage.Trigger("Music."+key,Vector3.zero,0);
+        }
+
+        void Awake()
+        {
+            stage=this;
+            var config=GetComponent<PrototypeScreen>();
+            listener=Camera.main.transform;
+            foreach(var r in config.data.catalog.cues)
+                bank[r.key]=new Cue {distance=float.Parse(r.fields[2],CultureInfo.InvariantCulture),
+                    gain=Mathf.Pow(10,float.Parse(r.fields[4],CultureInfo.InvariantCulture)/20f),repeat=r.fields[3]=="1"};
+            foreach(var clip in clips)
+            {
+                if(!clip) continue;
+                int suffix=clip.name.LastIndexOf('_');
+                if(suffix>0 && bank.TryGetValue(clip.name.Substring(0,suffix),out var cue)) cue.variants.Add(clip);
+            }
+            for(int i=0;i<voices.Length;i++)
+            {
+                var obj=new GameObject("Voice"+i);
+                obj.transform.SetParent(transform,false);
+                var voice=voices[i]=new Voice {src=obj.AddComponent<AudioSource>(),filter=obj.AddComponent<AudioLowPassFilter>()};
+                voice.src.playOnAwake=false;
+                voice.src.rolloffMode=AudioRolloffMode.Linear;
+                voice.src.priority=i>=20?16:128;
+                voice.filter.enabled=false;
+            }
+            Music(config.showMap?"explore":"menu",false);
+            Trigger("Amb.rain",default,1);
+            Trigger("Amb.wind",default,2);
+            if(config.showMap) Trigger("Amb.indoor_tone",default,3);
+        }
+
+        void Trigger(string key,Vector3 position,int channel=-1)
+        {
+            if(!bank.TryGetValue(key,out var cue) || cue.variants.Count==0) return;
+            bool threat=key.StartsWith("Threat.");
+            if(channel<0)
+            {
+                if(threat) { channel=alarm++; if(alarm==24) alarm=20; }
+                else { channel=next++; if(next==20) next=5; }
+            }
+            var v=voices[channel];
+            v.key=key;
+            var src=v.src;
+            src.Stop();
+            src.transform.position=position;
+            src.ignoreListenerPause=key.StartsWith("UI.");
+            src.spatialBlend=cue.distance==0?0:1;
+            src.maxDistance=Mathf.Max(2,cue.distance);
+            src.dopplerLevel=0;
+            src.loop=channel<5 && cue.repeat;
+            src.clip=cue.variants[cue.index++%cue.variants.Count];
+            bool blocked=cue.distance>0 && Physics.Linecast(listener.position,position,LayerMask.GetMask("World"));
+            v.filter.enabled=blocked;
+            if(blocked) v.filter.cutoffFrequency=1400;
+            v.gain=cue.gain*(blocked?.47f:1);
+            if(key.StartsWith("Threat.capture") && (!PlayerProfile.P.flashes || !PlayerProfile.P.motion)) v.gain*=.36f;
+            src.volume=v.gain;
+            src.Play();
+        }
+        void Update()
+        {
+            for(int i=0;i<voices.Length;i++)
+            {
+                var v=voices[i];
+                if(v.key==null) continue;
+                float group=i==0?PlayerProfile.P.music:i>=20?PlayerProfile.P.threat:PlayerProfile.P.effects;
+                v.src.volume=v.gain*group*.1f*(i<5?duck:1);
+            }
+        }
+        void OnDestroy() { if(stage==this) stage=null; }
+    }
+}

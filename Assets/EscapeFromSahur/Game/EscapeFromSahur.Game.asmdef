@@ -3,6 +3,7 @@
   "references": [
     "EscapeFromSahur.Core",
     "EscapeFromSahur.Platform",
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "UnityEngine.UI"
   ]
 }

@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+
+namespace EscapeFromSahur
+{
+    internal static class MenuVisuals
+    {
+        internal static readonly Color Ink=new Color32(9,17,22,248);
+        internal static readonly Color Paper=new Color32(229,219,196,255);
+        internal static readonly Color Gold=new Color32(186,151,98,255);
+        internal static readonly Color Muted=new Color32(144,160,161,255);
+        static readonly Dictionary<int,Sprite> sprites=new();
+        static Texture2D ui,inventory;
+        static Font body,title;
+        internal static Font Body=>body?body:body=Resources.Load<Font>("MenuArt/Manrope")??Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        internal static Font Title=>title?title:title=Resources.Load<Font>("MenuArt/Oswald")??Body;
+        internal static Sprite Art(int index,bool item=false)
+        {
+            int key=index+(item?100:0);
+            if(sprites.TryGetValue(key,out var sprite) && sprite) return sprite;
+            var texture=item?(inventory?inventory:inventory=Resources.Load<Texture2D>("MenuArt/Inventory")):
+                (ui?ui:ui=Resources.Load<Texture2D>("MenuArt/Interface"));
+            if(!texture) return null;
+            int rows=item?3:4;
+            float w=texture.width/4f,h=(float)texture.height/rows;
+            Rect rect=new Rect(index%4*w,texture.height-(index/4+1)*h,w,h);
+            Vector4 border=Vector4.zero;
+            if(!item && index<2)
+            {
+                rect.y+=h*.28f;
+                rect.height=h*.44f;
+                border=new Vector4(w*.16f,h*.12f,w*.16f,h*.12f);
+            }
+            if(!item && index==2) border=Vector4.one*w*.18f;
+            sprite=Sprite.Create(texture,rect,new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect,border);
+            sprite.name=(item?"Item":"Interface")+index;
+            return sprites[key]=sprite;
+        }
+        internal static RectTransform Node(Transform parent,string name)
+        {
+            var rect=new GameObject(name,typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.SetParent(parent,false);
+            return rect;
+        }
+        internal static void Stretch(RectTransform r,float l=0,float top=0,float right=0,float bottom=0)
+        {
+            r.anchorMin=Vector2.zero; r.anchorMax=Vector2.one;
+            r.offsetMin=new Vector2(l,bottom); r.offsetMax=new Vector2(-right,-top);
+        }
+        internal static RectTransform At(Transform parent,string name,float x,float y,float w,float h)
+        {
+            var r=Node(parent,name);
+            r.anchorMin=r.anchorMax=new Vector2(0,1);
+            r.pivot=new Vector2(0,1); r.anchoredPosition=new Vector2(x,-y); r.sizeDelta=new Vector2(w,h);
+            return r;
+        }
+        internal static Image Paint(RectTransform r,Color color,Sprite sprite=null,bool hit=false)
+        {
+            var i=r.gameObject.AddComponent<Image>(); i.color=color; i.sprite=sprite;
+            if(sprite && sprite.border!=Vector4.zero) i.type=Image.Type.Sliced;
+            i.raycastTarget=hit;
+            return i;
+        }
+        internal static Text Text(Transform parent,string value,int size=24,Color? color=null,bool heading=false,TextAnchor align=TextAnchor.MiddleLeft)
+        {
+            var r=Node(parent,"Text");
+            Stretch(r);
+            var text=r.gameObject.AddComponent<Text>();
+            text.font=heading?Title:Body;
+            text.text=value; text.fontSize=size; text.color=color??Paper;
+            text.alignment=align; text.raycastTarget=false;
+            text.supportRichText=false;
+            text.horizontalOverflow=HorizontalWrapMode.Wrap;
+            text.verticalOverflow=VerticalWrapMode.Truncate;
+            return text;
+        }
+        internal static void Label(Transform parent,string value,float x,float y,float w,float h,int size=24,Color? color=null,bool heading=false)
+            =>Text(At(parent,"Label",x,y,w,h),value,size,color,heading);
+
+        internal static void Icon(Transform parent,int index,float x,float y,float size,bool item=false)
+        {
+            var image=Paint(At(parent,"Icon",x,y,size,size),Color.white,Art(index,item));
+            image.preserveAspect=true;
+        }
+        internal static Button Button(Transform parent,string caption,Action action,float x,float y,float w,float h,
+            bool primary=false,int icon=-1,bool enabled=true)
+        {
+            var r=At(parent,"Button "+caption,x,y,w,h);
+            var image=Paint(r,Color.white,Art(primary?0:1),true);
+            var b=r.gameObject.AddComponent<Button>();
+            b.targetGraphic=image;
+            var colors=b.colors;
+            colors.normalColor=Color.white; colors.highlightedColor=new Color(1.13f,1.08f,1);
+            colors.pressedColor=new Color(.68f,.61f,.52f); colors.disabledColor=new Color(.42f,.44f,.45f,.68f);
+            colors.fadeDuration=.12f; b.colors=colors; b.interactable=enabled;
+            b.onClick.AddListener(()=>{SoundStage.Play("UI.press"); action?.Invoke();});
+            var label=Text(r,caption,primary?30:24,null,true,TextAnchor.MiddleCenter);
+            Stretch(label.rectTransform,icon<0?22:64,7,22,7);
+            if(icon>=0) Icon(r,icon,caption.Length==0?(w-40)/2:18,(h-40)/2,40);
+            label.resizeTextForBestFit=true;
+            label.resizeTextMinSize=17;
+            label.resizeTextMaxSize=primary?30:24;
+            r.gameObject.AddComponent<MenuButtonMotion>();
+            return b;
+        }
+        internal static Canvas CreateCanvas(string name,int order)
+        {
+            var canvas=new GameObject(name,typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster)).GetComponent<Canvas>();
+            canvas.renderMode=RenderMode.ScreenSpaceOverlay; canvas.sortingOrder=order;
+            var scaler=canvas.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution=new Vector2(1600,900);
+            scaler.screenMatchMode=CanvasScaler.ScreenMatchMode.Expand;
+            if(!EventSystem.current)
+            {
+                var events=new GameObject("Menu Event System",typeof(EventSystem),typeof(InputSystemUIInputModule));
+                UnityEngine.Object.DontDestroyOnLoad(events);
+            }
+            return canvas;
+        }
+        internal static RawImage Background(Transform parent)
+        {
+            var rect=Node(parent,"Sanatorium illustration");
+            Stretch(rect);
+            var image=rect.gameObject.AddComponent<RawImage>();
+            image.texture=Resources.Load<Texture2D>("MenuArt/River");
+            image.raycastTarget=false;
+            rect.gameObject.AddComponent<MenuBackgroundFit>();
+            return image;
+        }
+    }
+
+}

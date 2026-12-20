@@ -22,6 +22,8 @@
 
 Откройте сцену `Assets/EscapeFromSahur/Generated/Scenes/Boot.unity` и нажмите **Play**.
 
+Для отдельного просмотра обновлённого меню откройте `Assets/EscapeFromSahur/Generated/Scenes/Frontend.unity`. Перегенерация дома не нужна. [Структура меню и графические ресурсы](Docs/MenuRedesign.md).
+
 Сцены уже включены в репозиторий. Если они отсутствуют, выполните **Escape From Sahur → Build Prototype**. Если редактор попросит сохранить Untitled, сохраните её как `Assets/Scenes/Workspace.unity`. Генератор сохраняет существующие сцены без перезаписи.
 
 ## Запуск на Android

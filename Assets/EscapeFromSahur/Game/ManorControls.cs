@@ -18,17 +18,35 @@ namespace EscapeFromSahur
         }
         static Rect Side(int i)=>new Rect(25,164+i*107,238,93);
         static Rect Option(int i)=>new Rect(304+(i%2)*365,130+(i/2)*94,350,84);
-        string JournalNotes()
+        int leaf;
+        static readonly Rect Earlier=new(342,390,145,78),Later=new(966,390,145,78);
+        int LeafCount=>Mathf.Max(1,stats.notes.Count+(stats.Has(2)?1:0));
+        void Notebook()
         {
-            string lines="";
-            foreach(var id in stats.notes) lines+=id+"   "+Texts.Note(id)+(id=="U6"?" "+frequency:"")+"\n";
-            if(stats.Has(2))
+            leaf=Mathf.Clamp(leaf,0,LeafCount-1);
+            string heading=T("ЗАПИСКИ","NOTES"),body=T("Записок пока нет","No notes yet");
+            int index=0;
+            foreach(var id in stats.notes)
+            {
+                if(index++!=leaf) continue;
+                heading+="   /   "+id;
+                body=Texts.Note(id)+(id=="U6"?"   "+frequency:"");
+                break;
+            }
+            if(stats.Has(2) && leaf==stats.notes.Count)
             {
                 string floor=soundMap.RoomAt(Feet).Substring(0,1);
+                heading=Texts.Product(2);
+                body="";
                 foreach(var room in map.rooms)
-                    if(room.id.StartsWith(floor)) lines+=room.id+" "+room.name+(room.id.EndsWith("3")?"\n":"   ");
+                    if(room.id.StartsWith(floor)) body+=room.id+" "+room.name+(room.id.EndsWith("3")?"\n":"     ");
             }
-            return lines==""?T("Записок пока нет","No notes yet"):lines;
+            Glyph(new Rect(671,60,106,106),1,Color.white);
+            Letter(new Rect(301,171,846,60),heading,34,MenuVisuals.Gold);
+            Letter(new Rect(301,237,846,137),body,26,MenuVisuals.Paper);
+            if(leaf>0) Panel(Earlier,"‹",38);
+            Letter(new Rect(516,390,416,78),(leaf+1)+"   /   "+LeafCount,26,MenuVisuals.Gold);
+            if(leaf+1<LeafCount) Panel(Later,"›",38);
         }
         readonly Dictionary<int,string> fingers=new();
         readonly HashSet<string> current=new(), previous=new();
@@ -126,6 +144,11 @@ namespace EscapeFromSahur
         static readonly Rect Main=new(396,510,488,90), Back=new(396,612,488,90);
         void MenuClick(Vector2 p)
         {
+            if((paused && pausePage==1) || (!paused && journal && notesOpen))
+            {
+                if(Earlier.Contains(p) && leaf>0) { leaf--;return; }
+                if(Later.Contains(p) && leaf+1<LeafCount) { leaf++;return; }
+            }
             if(paused || won || lost)
             {
                 if(paused && pausePage!=0)
@@ -227,7 +250,7 @@ namespace EscapeFromSahur
                     if(screen.z>0)
                     {
                         var mark=Point(screen);
-                        Panel(new Rect(mark.x-18,mark.y-18,36,36),"×",25,true);
+                        Glyph(new Rect(mark.x-18,mark.y-18,36,36),14,Color.red);
                     }
                     break;
                 }
@@ -236,15 +259,31 @@ namespace EscapeFromSahur
         }
         void Panel(Rect rect,string text,int size=23,bool accent=false)
         {
-            GUI.color=accent?(Color)new Color32(141,35,40,245):new Color(.034f,.07f,.1f,Menu? .92f:P.alpha*.1f);
-            GUI.DrawTexture(rect,Texture2D.whiteTexture);
-            GUI.color=Color.white;
-            style.fontSize=size;
-            GUI.Label(rect,LocalText.Render(text),style);
+            if(rect.width==1280 && rect.height==720)
+            {
+                GUI.color=new Color(.01f,.018f,.024f,.85f);
+                GUI.DrawTexture(new Rect(-1280,-720,3840,2160),Texture2D.whiteTexture);
+                GUI.color=Color.white;
+                Plaque(new Rect(8,4,1264,712),2,1);
+                return;
+            }
+            if(rect.height>135 || (Menu && rect.height>100))
+            {
+                if(hidden && !Menu)
+                {
+                    GUI.color=new Color(.01f,.018f,.024f,.91f);
+                    GUI.DrawTexture(new Rect(-1280,rect.y,3840,rect.height),Texture2D.whiteTexture);
+                    GUI.color=Color.white;
+                }
+                if(text.Length>0) Letter(rect,text,size,size>34?MenuVisuals.Gold:MenuVisuals.Paper);
+                return;
+            }
+            Plaque(rect,accent?0:1,Menu?1:P.alpha*.1f);
+            Letter(new Rect(rect.x+9,rect.y,rect.width-18,rect.height),text,size,MenuVisuals.Paper);
         }
         void OnGUI()
         {
-            if(!player || DisplayPolicy.Portrait || Event.current.type!=EventType.Repaint) return;
+            if(ScreenTransition.Busy || !player || DisplayPolicy.Portrait || Event.current.type!=EventType.Repaint) return;
             style ??= new GUIStyle(GUI.skin.label) { alignment=TextAnchor.MiddleCenter,wordWrap=true };
             style.normal.textColor=Color.white;
             var old=GUI.matrix;
@@ -255,7 +294,7 @@ namespace EscapeFromSahur
                 Panel(new Rect(0,0,1280,720),"");
                 if(paused && pausePage!=0)
                 {
-                    if(pausePage==1) Panel(new Rect(190,72,900,500),JournalNotes(),22);
+                    if(pausePage==1) Notebook();
                     if(pausePage==2)
                     {
                         string State(bool b)=>b?" +":" −";
@@ -283,12 +322,14 @@ namespace EscapeFromSahur
                     }
                     Panel(new Rect(280,126,720,122),lost?"Попытки закончились":won?(waterWin?"Побег через водосброс":"Побег на лодке"):"Пауза",46);
                     Panel(new Rect(280,260,720,225),won || lost?result:
+                        Application.isMobilePlatform?T("Слева — движение, справа — обзор.\nЛадонь — действие. Удерживайте для монтажа.\nКнига открывает журнал.","Move on the left, look on the right.\nTap the hand to interact, hold to install.\nOpen the book to view objectives."):
                         "WASD — шаг     Shift — бег     C — присесть\nE — действие     G — сброс / бросок\nF — фонарь     B — батарейка     H — подсказка",26);
                     Panel(Main,won || lost?"Ещё раз":"Продолжить",30,true);
                     Panel(Back,paused?T("Сохранить и выйти","Save and exit"):T("Домой","Home"));
                 }
                 else if(tuning)
                 {
+                    Letter(new Rect(340,35,600,52),T("РАДИОРУБКА    /    G3","RADIO ROOM    /    G3"),25,MenuVisuals.Gold);
                     Panel(new Rect(340,90,600,94),noticeTime>0?notice:"Частота • "+frequency,30);
                     for(int i=0;i<3;i++)
                     {
@@ -302,7 +343,8 @@ namespace EscapeFromSahur
                 else
                 {
                     Panel(Side(0),notesOpen?T("Цели","Objectives"):T("Записки","Notes"));
-                    Panel(new Rect(274,60,920,430),notesOpen?JournalNotes():waterGoal?
+                    if(notesOpen) Notebook();
+                    else Panel(new Rect(274,60,920,430),waterGoal?
                         $"ВОДОСБРОС\n\nB4   Рукоять • {(handle?"установлена":"найти")}\nНасос • {turns*25}%   Осушение • {Mathf.CeilToInt(drain)} с\nB6   Прижимы • {bolts}/2\nРешётка • {(grate?"открыта":"закрыта")}\n\nЛестницы   U2 ↔ G2     G5 ↔ B5":
                         "ЖУРНАЛ   /   ПРИЛИВ\n\n"+
                         "B2   Питание   "+(power?"включено":"нужен предохранитель")+"\n"+
@@ -325,8 +367,8 @@ namespace EscapeFromSahur
             {
                 Panel(new Rect(0,0,1280,210),"В шкафу   •   "+danger,32);
                 Panel(new Rect(0,510,1280,210),noticeTime>0?notice:"");
-                Panel(Control(new Rect(1060,432,205,126)),"E   Выйти",26,true);
-                Panel(Control(new Rect(1160,12,105,90)),"II");
+                ActionKey(Control(Keys[6].box),6,T("Выйти","Exit"),true);
+                ActionKey(Control(Keys[0].box),0,"",false);
             }
             else
             {
@@ -340,12 +382,23 @@ namespace EscapeFromSahur
                     var p=Point(view.WorldToScreenPoint(target+Vector3.up*.71f));
                     if(p.y>100 && p.y<550) Panel(new Rect(p.x-123,p.y-22,246,44),markerTitles[i],21,true);
                 }
-                Panel(Control(new Rect(12,12,315,80)),$"Свет {charge:0}%   •   Батареи {batteries}\nБег {stamina:F1} с");
+                var vitals=Control(new Rect(12,12,315,80));
+                Plaque(vitals,1,P.alpha*.1f);
+                Letter(new Rect(vitals.x,vitals.y+5,vitals.width,35),$"Свет {charge:0}%   •   Батареи {batteries}",20,MenuVisuals.Paper);
+                Meter(new Rect(vitals.x+34,vitals.y+42,247,5),charge/100,charge<20?Color.red:MenuVisuals.Gold);
+                Meter(new Rect(vitals.x+34,vitals.y+55,247,5),stamina/MaxRun,new Color(.42f,.77f,.73f));
                 Panel(Control(new Rect(345,12,519,80)),Location()+"   •   Попытки "+(Ghost?"∞":lives.ToString())+"\n"+
                     (waterGoal?(drain>0?$"Осушение • {Mathf.CeilToInt(drain)} с":"Водосброс • B4 и B6"):
                     called?(boat>0?$"Лодка через {boat:0} с":"Уйти • G6"):"Вызовите лодку"),23);
-                foreach(var key in Keys)
+                for(int k=0;k<Keys.Length;k++)
                 {
+                    var key=Keys[k];
+                    if(k<9)
+                    {
+                        bool active=Down(key.key) || k==5 && crouched || k==8 && lit || k==6 && focus;
+                        ActionKey(Control(key.box),k,k<3?"":key.title,active);
+                        continue;
+                    }
                     bool slot=key.key.Length==1 && char.IsDigit(key.key[0]);
                     string title=key.title;
                     bool highlight=Down(key.key);
@@ -364,22 +417,23 @@ namespace EscapeFromSahur
                         GUI.DrawTextureWithTexCoords(new Rect(rect.x+7,rect.y+3,49,49),icons,new Rect(icon*.125f,1052f/2048,.125f,.0625f));
                     }
                 }
-                if(stats.Has(1)) Panel(Control(Belt),"Q • "+Texts.Product(1));
-                if(stats.Has(2)) Panel(Control(MapButton),"M • "+Texts.Product(2));
-                if(stats.Has(3)) Panel(Control(HintButton),"R • "+Texts.Product(3));
-                if(fingers.ContainsValue("move"))
-                {
-                    Panel(new Rect(origin.x-85,origin.y-85,170,170),"");
-                    Panel(new Rect(origin.x+stick.x-38,origin.y+stick.y-38,76,76),"",20,true);
-                }
+                if(stats.Has(1)) ActionKey(Control(Belt),9,Texts.Product(1),Down("Alarm"));
+                if(stats.Has(2)) ActionKey(Control(MapButton),10,Texts.Product(2),Down("Map"));
+                if(stats.Has(3)) ActionKey(Control(HintButton),11,Texts.Product(3),Down("Guide"));
+                bool dragging=fingers.ContainsValue("move");
+                Vector2 pad=dragging?origin:Control(new Rect(110,435,205,205)).center;
+                Vector2 thumb=dragging?origin+stick:pad;
+                var tint=new Color(1,1,1,(dragging?.1f:.052f)*P.alpha);
+                Glyph(new Rect(pad.x-116,pad.y-116,232,232),12,tint);
+                Glyph(new Rect(thumb.x-42,thumb.y-42,84,84),13,tint);
                 EasyCues();
-                Panel(new Rect(635,355,10,10),"",10,true);
+                Glyph(new Rect(622,342,36,36),14,focus?Color.white:MenuVisuals.Gold);
                 if(focus)
                 {
                     Panel(new Rect(342,406,596,72),"E   "+Prompt(),24);
                     float duration=focus.kind=="radio"?1.3f*Install:focus.kind=="lock"?(bolts<2?1.5f:2):
                         focus.kind=="panel" || focus.kind=="pump" && !handle?Install:1;
-                    if(progress>0) Panel(new Rect(342,478,596*Mathf.Clamp01(progress/duration),9),"",10,true);
+                    if(progress>0) Meter(new Rect(360,477,560,7),progress/duration,MenuVisuals.Gold);
                 }
                 if(noticeTime>0) Panel(new Rect(275,114,730,76),notice,25,true);
             }

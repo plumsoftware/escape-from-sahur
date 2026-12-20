@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using static EscapeFromSahur.PlayerProfile;
 using static EscapeFromSahur.Texts;
+using static EscapeFromSahur.MenuVisuals;
 
 namespace EscapeFromSahur
 {
-    public sealed class PrototypeScreen : MonoBehaviour
+    public sealed partial class PrototypeScreen : MonoBehaviour
     {
         public ManorData data;
         public Mesh[] props;
@@ -20,20 +21,25 @@ namespace EscapeFromSahur
         internal static RunSnapshot resume;
         internal static bool prepare,noUpgrades;
         internal static int supplies;
-        RunSnapshot saved;
-        enum Page { Home,Setup,Store,Notes,Badges,Daily,Profile,Settings,Plan }
+        enum Page { Home,Hub,Setup,Loadout,Store,Notes,Badges,Daily,Profile,Settings,Plan }
         Page page;
-        int offset,buy=-1;
-        bool confirm,loading;
-        bool editing;
-        string draft;
-        TouchScreenKeyboard keyboard;
-        string status="";
-        float cooldown;
-        readonly List<(Rect box,Action click)> actions=new();
-        GUIStyle style;
-        int Selected=>Array.IndexOf(Modes,modeId);
+        readonly Stack<Page> history=new();
+        RunSnapshot saved;
+        Canvas menu;
+        RectTransform safe,screen,dialog,viewport;
+        CanvasGroup fade;
+        Text wallet,statusText;
+        int tab,floor,listPage,rowCount;
+        Text pageCounter;
+        Button previousPage,nextPage;
+        bool loading;
+        Rect lastSafe;
+        float statusUntil;
+        int Selected=>Mathf.Max(0,Array.IndexOf(Modes,modeId));
         bool Restricted=>modeId=="ghost" || modeId=="nightmare";
+        float Width=>safe.rect.width;
+        float Height=>safe.rect.height;
+        float ContentWidth=>viewport.rect.width;
 
         void Start()
         {
@@ -47,299 +53,233 @@ namespace EscapeFromSahur
             P.Calendar();
             saved=RunStore.Read();
             if(saved!=null && P.settled.Contains(saved.runId)) saved=null;
-            page=!P.configured?Page.Settings:prepare?Page.Setup:Page.Home;
-            prepare=false;
-            supplies=0;
-            status=RunStore.message;
+            page=prepare?Page.Setup:Page.Home;
+            prepare=false; supplies=0;
+            menu=MenuVisuals.CreateCanvas("Frontend • Manor",20);
+            menu.transform.SetParent(transform,false);
+            var curtain=Background(menu.transform);
+            gameObject.AddComponent<ManorPortrait>().Open(curtain);
+            var atmosphere=Node(menu.transform,"Rain and drifting river fog");Stretch(atmosphere);
+            atmosphere.gameObject.AddComponent<MenuAtmosphere>();
+            safe=Node(menu.transform,"Safe area");
+            ApplySafe();
+            Canvas.ForceUpdateCanvases();
+            Render();
+
         }
-        void Go(Page target)
+        void ApplySafe()
         {
-            if(editing) EndName();
-            page=target;
-            offset=0;
-            buy=-1;
-            confirm=false;
-            status="";
-            actions.Clear();
-        }
-        void EditName()
-        {
-            if(editing) { EndName(); return; }
-            draft=P.nickname;
-            editing=true;
-            if(TouchScreenKeyboard.isSupported)
-                keyboard=TouchScreenKeyboard.Open(draft,TouchScreenKeyboardType.Default,false,false,false,false,"",16);
-            else if(Keyboard.current!=null) Keyboard.current.onTextInput+=TypeName;
-        }
-        void TypeName(char c)
-        {
-            if(c=='\b' && draft.Length>0) draft=draft.Substring(0,draft.Length-1);
-            else if(!char.IsControl(c) && draft.Length<16) draft+=c;
-        }
-        void EndName()
-        {
-            if(Keyboard.current!=null) Keyboard.current.onTextInput-=TypeName;
-            if(keyboard!=null) keyboard.active=false;
-            keyboard=null;
-            editing=false;
-            if(!string.IsNullOrWhiteSpace(draft)) { P.nickname=draft.Trim(); P.Save(); }
-        }
-        void OnDisable() { if(editing) EndName(); }
-        void Back()
-        {
-            if(page==Page.Settings) { P.configured=true; P.Apply(); P.Save(); }
-            Go(page==Page.Plan?Page.Setup:Page.Home);
-        }
-        void Launch(bool continuing)
-        {
-            if(loading) return;
-            if(!continuing && saved!=null && !confirm) { confirm=true; return; }
-            resume=continuing?saved:null;
-            if(continuing) modeId=saved.mode;
-            if(Restricted || continuing) supplies=0;
-            loading=true;
-            ScreenTransition.Open(gameObject,nextScene,true,continuing,()=>{
-                loading=false;
-                resume=null;
-                status=T("Ошибка загрузки. Повторите запуск.","Load failed. Try again.");
-            });
+            lastSafe=Screen.safeArea;
+            safe.anchorMin=new Vector2(lastSafe.xMin/Screen.width,lastSafe.yMin/Screen.height);
+            safe.anchorMax=new Vector2(lastSafe.xMax/Screen.width,lastSafe.yMax/Screen.height);
+            safe.offsetMin=safe.offsetMax=Vector2.zero;
         }
         void Update()
         {
-            if(editing)
-            {
-                if(keyboard!=null)
-                {
-                    if(keyboard.status==TouchScreenKeyboard.Status.Canceled) draft=P.nickname;
-                    else draft=keyboard.text;
-                    if(keyboard.status!=TouchScreenKeyboard.Status.Visible) EndName();
-                }
-                else if(Keyboard.current?.enterKey.wasPressedThisFrame==true) EndName();
-            }
-            if(loading || DisplayPolicy.Portrait || Time.unscaledTime<cooldown) return;
-            if(Keyboard.current?.escapeKey.wasPressedThisFrame==true) { Back(); return; }
-            var touch=Touchscreen.current?.primaryTouch;
-            var mouse=Mouse.current;
-            Vector2 point;
-            if(touch!=null && touch.press.wasPressedThisFrame) point=touch.position.ReadValue();
-            else if(mouse!=null && mouse.leftButton.wasPressedThisFrame) point=mouse.position.ReadValue();
-            else return;
-            var area=Screen.safeArea;
-            point=new Vector2(640,360)+Vector2.Scale(point-area.center,new Vector2(1,-1))/Mathf.Min(area.width/1280,area.height/720);
-            for(int i=actions.Count-1;i>=0;i--)
-                if(actions[i].box.Contains(point))
-                {
-                    cooldown=Time.unscaledTime+.21f;
-                    SoundStage.Play("UI.press");
-                    actions[i].click();
-                    return;
-                }
+            if(!menu) return;
+            if(Screen.safeArea!=lastSafe) { ApplySafe(); Canvas.ForceUpdateCanvases(); Render(); }
+            if(fade) fade.alpha=Mathf.MoveTowards(fade.alpha,1,Time.unscaledDeltaTime*5);
+            if(wallet) wallet.text=P.shards.ToString("N0");
+            if(statusText && Time.unscaledTime>statusUntil) statusText.text="";
+            if(!loading && Keyboard.current?.escapeKey.wasPressedThisFrame==true) Back();
+            if(DisplayPolicy.Portrait) menu.enabled=false; else menu.enabled=true;
         }
-        static void Fill(Rect r,Color color)
+        void OnDestroy() { if(menu) Destroy(menu.gameObject); }
+        void Go(Page target)
         {
-            GUI.color=color;
-            GUI.DrawTexture(r,Texture2D.whiteTexture);
-            GUI.color=Color.white;
+            history.Push(page); page=target; tab=0; listPage=0; Render();
         }
-        void Box(float x,float y,float w,float h,string title,Action click=null,bool active=false,int size=24)
+        void Back()
         {
-            var r=new Rect(x,y,w,h);
-            if(click!=null) actions.Add((r,click));
-            Fill(r,active?(Color)new Color32(141,35,40,255):click!=null?new Color(.19f,.18f,.2f):(Color)new Color32(16,17,20,244));
-            if(active) Fill(new Rect(x,y,5,h),new Color(1,.74f,.35f));
-            style.fontSize=size;
-            style.normal.textColor=active?Color.white:y==12 && x==400?(Color)new Color32(184,149,255,255):(Color)new Color32(229,223,211,255);
-            GUI.Label(r,title,style);
+            if(dialog) { CloseDialog(); return; }
+            if(page==Page.Settings) { P.configured=true; P.Apply(); P.Save(); }
+            page=history.Count>0?history.Pop():Page.Home;
+            listPage=0; Render();
         }
-        void OnGUI()
+        void Toast(string message)
         {
-            if(DisplayPolicy.Portrait || Event.current.type!=EventType.Repaint) return;
-            var area=Screen.safeArea;
-            float scale=Mathf.Min(area.width/1280,area.height/720);
-            var prior=GUI.matrix;
-            GUI.matrix=Matrix4x4.TRS(new Vector3(area.center.x-640*scale,Screen.height-area.center.y-360*scale,0),
-                Quaternion.identity,Vector3.one*scale);
-            style??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true};
-            style.normal.textColor=new Color32(229,223,211,255);
-            actions.Clear();
-            if(!loading)
-            {
-                Box(18,12,370,78,"◆●▲■★✦"[P.icon]+"   "+P.nickname+"   •   LV "+P.Level,()=>Go(Page.Profile),false,21);
-                Box(400,12,462,78,T("Осколки","Shards")+"   "+P.shards);
-                Box(874,12,388,78,page==Page.Home?T("Настройки","Settings"):page==Page.Settings?T("Готово","Done"):T("Назад","Back"),
-                    ()=>{ if(page==Page.Home) Go(Page.Settings); else Back(); });
-                switch(page)
-                {
-                    case Page.Home: Home(); break;
-                    case Page.Setup: Setup(); break;
-                    case Page.Settings: Settings(); break;
-                    default: Library(); break;
-                }
-                Box(18,659,1244,52,error?T("Ошибка записи","Save failed"):status!=""?LocalText.Render(status):
-                    "v"+Application.version+"    /    "+T("Локальный профиль","Local profile"),null,false,20);
-            }
-            GUI.matrix=prior;
+            if(statusText) statusText.text=message;
+            statusUntil=Time.unscaledTime+4;
         }
-        void Home()
+        void Render()
         {
-            Box(18,106,354,81,saved==null?T("Нет партии","No saved game"):T("Продолжить","Continue"),
-                saved==null?(Action)null:()=>Launch(true),saved!=null);
-            Box(18,197,354,81,T("Играть","Play"),()=>Go(Page.Setup),true);
-            Box(18,288,354,81,T("Снаряжение","Equipment"),()=>Go(Page.Store));
-            Box(18,379,354,81,T("Коллекция","Collection")+$"   {P.notes.Count}/6",()=>Go(Page.Notes));
-            Box(18,470,354,81,T("Достижения","Achievements")+$"   {P.awards.Count}/22",()=>Go(Page.Badges));
-            Box(18,561,354,81,T("Задания","Missions"),()=>Go(Page.Daily));
-            Box(388,106,874,94,T("ПОБЕГ ОТ САХУРА","ESCAPE FROM SAHUR"),null,false,40);
-            Fill(new Rect(388,200,874,335),new Color(.055f,.12f,.17f));
-            Fill(new Rect(1060,219,80,80),new Color(.82f,.81f,.63f));
-            float time=P.eco?0:Time.unscaledTime;
-            for(int i=0;i<9;i++)
+            pageCounter=null;rowCount=0;
+            if(screen) {screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
+            screen=Node(safe,"Screen "+page); Stretch(screen,42,24,42,22);
+            fade=screen.gameObject.AddComponent<CanvasGroup>(); fade.alpha=.2f;
+            float w=Width-84,h=Height-46;
+            if(page==Page.Home) { Home(w,h); return; }
+            var shade=Node(screen,"Scrim");Stretch(shade,-180,-160,-180,-160);
+            Paint(shade,new Color(.01f,.025f,.035f,.77f));
+            Icon(screen,13,0,0,66);
+            Button(screen,P.nickname+"   /   "+T("Ур. ","Lv. ")+P.Level,()=>Go(Page.Profile),64,0,258,64);
+            Icon(screen,7,w-424,6,46);
+            wallet=Text(At(screen,"Wallet",w-371,0,150,64),P.shards.ToString("N0"),25,Paper,true,TextAnchor.MiddleRight);
+            Button(screen,T("Назад","Back"),Back,w-202,0,202,64,false,5);
+            statusText=Text(At(screen,"Status",0,h-34,w-180,30),"",18,Muted);
+            Label(screen,"PLUM SOFTWARE  /  "+Application.version,w-280,h-32,280,28,15,Muted);
+            string title=page switch {
+                Page.Hub=>T("ДОСЬЕ ПАНСИОНАТА","SANATORIUM DOSSIER"),
+                Page.Setup=>T("01    /    ВЫБОР СЛОЖНОСТИ","01    /    DIFFICULTY"),Page.Loadout=>T("02    /    ПРИПАСЫ","02    /    LOADOUT"),
+                Page.Store=>T("СНАРЯЖЕНИЕ","EQUIPMENT"),Page.Notes=>T("АРХИВ ПАНСИОНАТА","SANATORIUM ARCHIVE"),
+                Page.Badges=>T("ДОСТИЖЕНИЯ","ACHIEVEMENTS"),Page.Daily=>T("ЗАДАНИЯ НОЧИ","NIGHT MISSIONS"),
+                Page.Profile=>T("ДОСЬЕ ИГРОКА","PLAYER DOSSIER"),Page.Settings=>T("НАСТРОЙКИ","SETTINGS"),
+                _=>T("ПЛАН ПАНСИОНАТА","SANATORIUM MAP")};
+            Label(screen,title,6,92,w-12,66,42,Paper,true);
+            var sheet=At(screen,"Content panel",0,169,w,h-216);
+            Paint(sheet,new Color(.04f,.075f,.09f,.95f));
+            var line=At(sheet,"Brass rule",0,0,w,2);Paint(line,Gold);
+            viewport=Node(sheet,"Content"); Stretch(viewport,26,22,26,22);
+            Canvas.ForceUpdateCanvases();
+            switch(page)
             {
-                float height=i==4?268:i%4==0?218:178;
-                float x=504+i*72;
-                Fill(new Rect(x,535-height,74,height),new Color(.025f,.047f,.067f));
-                for(int j=0;j<3;j++)
-                {
-                    var r=new Rect(x+19,483-j*53,32,36);
-                    Fill(r,(i+j*2)%4==0?new Color(.87f,.59f,.27f):new Color(.09f,.17f,.19f));
-                    if(i==4 && j==2 && time%18>15) Fill(new Rect(r.x+(time%18-15)*8,r.y+8,8,28),Color.black);
-                }
+                case Page.Hub: HubPage();break;
+                case Page.Setup: SetupPage();break;
+                case Page.Loadout: LoadoutPage();break;
+                case Page.Settings: SettingsPage();break;
+                case Page.Store: StorePage();break;
+                case Page.Notes: NotesPage();break;
+                case Page.Badges: BadgesPage();break;
+                case Page.Daily: DailyPage();break;
+                case Page.Profile: ProfilePage();break;
+                case Page.Plan: PlanPage();break;
             }
-            if(!P.eco) for(int i=0;i<110;i++)
-                Fill(new Rect(390+(i*137)%864,201+(i*83+time*360)%316,1,16),new Color(.72f,.89f,1,.22f));
-            Box(388,550,874,92,P.lastGift>=Today || Today<P.day?T("Подарок получен","Gift claimed"):
-                T("● Подарок дня","● Daily gift")+"   +"+Gifts[P.gift],()=>P.Claim(),P.lastGift<Today && Today>=P.day);
+            if(pageCounter)
+            {
+                int pages=Mathf.Max(1,Mathf.CeilToInt(rowCount/2f));
+                pageCounter.text=(listPage+1)+" / "+pages;
+                previousPage.interactable=listPage>0;
+                nextPage.interactable=listPage+1<pages;
+            }
         }
-        void Setup()
+        void Home(float w,float h)
         {
-            for(int i=0;i<5;i++)
+            float left=Mathf.Min(490,w*.43f);
+            float top=(h-590)*.5f;
+            if(!P.english)
             {
-                int n=i;
-                Box(18+i*250,104,242,80,ModeName(i),()=>{ modeId=Modes[n]; confirm=false; if(Restricted) supplies=0; },Selected==i);
+                var logo=At(screen,"Game title artwork",0,top,left,320).gameObject.AddComponent<RawImage>();
+                logo.texture=Resources.Load<Texture2D>("MenuArt/Logo");
+                logo.raycastTarget=false;
+                float ratio=(float)logo.texture.width/logo.texture.height;
+                float width=Mathf.Min(left,320*ratio);
+                logo.rectTransform.sizeDelta=new Vector2(width,width/ratio);
+                logo.rectTransform.anchoredPosition=new Vector2((left-width)/2,-top-(320-width/ratio)/2);
             }
-            var m=Array.Find(data.catalog.modes,x=>x.id==modeId);
-            string info=m.id=="ghost"?T("Без охотников • без рекордов","No hunters • no records"):
-                T("Звонарь","Bell")+$" {m.grace} s   /   "+T("Слух","Hearing")+$" ×{m.hearing}   /   "+T("Попытки","Lives")+$" {m.lives}   /   ×{m.reward}";
-            if(m.glass) info+=T("   •   Стекольщик ","   •   Glass ")+(modeId=="hard"?T("деталь или 120 с","part or 120 s"):"8 s");
-            Box(18,194,1244,72,info,null,false,21);
-            if(modeId!="ghost")
-            {
-                var bronze=new Color(.78f,.51f,.25f);
-                Fill(new Rect(47,207,32,31),bronze);
-                Fill(new Rect(40,238,46,9),bronze);
-                Fill(new Rect(50,219,26,6),Color.black);
-            }
-            if(m.glass)
-            {
-                Fill(new Rect(1190,207,34,41),new Color(.44f,.72f,.81f));
-                Fill(new Rect(1196,218,22,6),Color.black);
-                Fill(new Rect(1204,223,6,27),new Color(.17f,.34f,.52f));
-            }
-            float best=0;
-            if(data.art && modeId!="ghost")
-            {
-                GUI.DrawTextureWithTexCoords(new Rect(27,195,70,70),data.art,new Rect(0,0,.5f,.25f));
-                if(m.glass) GUI.DrawTextureWithTexCoords(new Rect(1180,195,70,70),data.art,new Rect(.5f,0,.5f,.25f));
-            }
-            for(int j=Selected*4;j<Selected*4+4;j++) if(P.best[j]>0 && (best==0 || P.best[j]<best)) best=P.best[j];
-            Box(18,276,620,72,T("Прилив • выходы","Tide • exits")+$" {(P.exits==3?2:P.exits==0?0:1)}/2   •   "+T("План","Plan")+
-                "\n"+T("Записки ","Notes ")+P.notes.Count+"/6   •   "+T("Рекорд ","Best ")+(best>0?best.ToString("F1")+" s":"—"),()=>Go(Page.Plan),false,21);
-            Box(650,276,612,72,T("Школа / Музей • скоро","School / Museum • coming soon"));
-            if(data.art) GUI.DrawTextureWithTexCoords(new Rect(20,278,122,68),data.art,new Rect(0,.25f,960f/1024,540f/2048));
-            Box(18,358,1244,62,Restricted?T("Припасы отключены","Supplies disabled"):T("Выберите до двух разных припасов","Choose up to two different supplies"));
-            for(int i=0;i<5;i++)
-            {
-                int bit=1<<i;
-                Box(18+i*250,430,242,85,Product(i)+"  ×"+P.stock[i],Restricted || P.stock[i]==0?(Action)null:()=>{
-                    if((supplies&bit)!=0) supplies^=bit;
-                    else if((supplies&(supplies-1))==0) supplies|=bit;
-                },(supplies&bit)!=0,21);
-            }
-            Box(18,535,470,104,noUpgrades?T("Без улучшений","No upgrades"):T("С улучшениями","Upgrades enabled"),()=>noUpgrades=!noUpgrades,noUpgrades);
-            Box(500,535,762,104,confirm?T("Заменить сохранение? Нажмите ещё раз","Replace save? Press again"):T("Начать","Start"),()=>Launch(false),true);
+            else Label(screen,"ESCAPE\nFROM SAHUR",0,top,left,295,76,Paper,true);
+            Button(screen,T("ИГРАТЬ","PLAY"),PlayEntry,0,top+350,left,100,true,4);
+            Button(screen,T("ДОСЬЕ","DOSSIER"),()=>Go(Page.Hub),0,top+468,left,94,false,9);
+            Button(screen,"",()=>Go(Page.Settings),w-90,0,90,84,false,6);
         }
-
-        void Settings()
+        void PlayEntry()
         {
-            string On(bool v)=>v?T("Вкл","On"):T("Выкл","Off");
-            void Option(int i,string title,Action change)=>Box(18+i%3*417,108+i/3*108,410,96,title,()=>{change();P.Apply();P.Save();});
-            Option(0,"Русский / English",()=>P.english=!P.english);
-            Option(1,T("Громкость ","Volume ")+P.volume,()=>P.volume=(P.volume+1)%11);
-            Option(2,T("Субтитры ","Subtitles ")+On(P.subtitles),()=>P.subtitles=!P.subtitles);
-            Option(3,T("Вспышки ","Flashes ")+On(P.flashes),()=>P.flashes=!P.flashes);
-            Option(4,T("Чувствительность ","Sensitivity ")+P.sensitivity,()=>P.sensitivity=P.sensitivity%10+1);
-            Option(5,T("Инверсия Y ","Invert Y ")+On(P.invert),()=>P.invert=!P.invert);
-            Option(6,T("Левша ","Left handed ")+On(P.left),()=>P.left=!P.left);
-            Option(7,T("Крупные кнопки ","Large buttons ")+On(P.large),()=>P.large=!P.large);
-            Option(8,T("Видимость кнопок ","Opacity ")+P.alpha,()=>P.alpha=P.alpha>=10?4:P.alpha+1);
-            Option(9,T("Яркость ","Brightness ")+P.brightness,()=>P.brightness=P.brightness%10+1);
-            Option(10,P.eco?"30 FPS":"60 FPS",()=>P.eco=!P.eco);
-            Option(11,T("Движение камеры ","Camera motion ")+On(P.motion),()=>P.motion=!P.motion);
-            Option(12,T("Сброс управления","Reset controls"),()=>{ P.alpha=8; P.left=P.large=P.invert=false; P.sensitivity=5; });
-            Box(435,540,262,96,T("Музыка ","Music ")+P.music,()=>{P.music=(P.music+1)%11;P.Save();});
-            Box(711,540,262,96,T("Эффекты ","Effects ")+P.effects,()=>{P.effects=(P.effects+1)%11;P.Save();});
-            Box(987,540,262,96,T("Угрозы ","Threats ")+P.threat,()=>{P.threat=(P.threat+1)%11;P.Save();});
+            if(saved==null) { Go(Page.Setup); return; }
+            Modal(T("ПРОДОЛЖИТЬ НОЧЬ?","CONTINUE THE NIGHT?"),
+                T("В пансионате осталась незавершённая партия.","You have an unfinished run at the sanatorium."),
+                T("Продолжить","Continue"),()=>Launch(true));
+            var card=dialog.GetChild(0);
+            Button(card,T("Новая игра","New game"),()=>{CloseDialog();Go(Page.Setup);},62,300,614,62);
         }
-
-        void Library()
+        void HubPage()
         {
-            if(page==Page.Profile)
+            float w=ContentWidth;
+            var tiles=new[]{T("Снаряжение","Equipment"),T("Коллекция","Collection"),T("Достижения","Achievements"),
+                T("Задания","Missions"),T("Профиль","Profile"),T("Подарок дня","Daily gift")};
+            var pages=new[]{Page.Store,Page.Notes,Page.Badges,Page.Daily,Page.Profile};
+            float cell=(w-20)/2;
+            for(int i=0;i<6;i++)
             {
-                Box(18,108,611,90,editing?draft+"   ✓":T("Имя • ","Name • ")+P.nickname,EditName,editing);
-                Box(640,108,622,90,T("Значок ","Badge ")+(P.icon+1),()=>{P.icon=(P.icon+1)%6;P.Save();});
-                Box(18,210,1244,76,$"XP {P.xp}   •   "+T("Игры ","Games ")+P.games+T("   Победы ","   Wins ")+P.wins);
-                Box(18,296,1244,55,T("Время в секундах • А / Б без помощи   |   А / Б с помощью","Seconds • A / B unassisted   |   A / B assisted"));
-                for(int i=1;i<5;i++)
-                {
-                    string Best(int j)=>P.best[i*4+j]>0?P.best[i*4+j].ToString("F1"):"—";
-                    Box(18,360+(i-1)*70,1244,64,$"{ModeName(i)}    {Best(0)} / {Best(1)}     |     {Best(2)} / {Best(3)}");
-                }
+                int n=i;float x=i%2*(cell+20),y=i/2*144;
+                var card=At(viewport,"Dossier "+i,x,y,cell,130);
+                Paint(card,new Color(.08f,.13f,.145f,.96f));
+                Icon(card,i<4?8+i:i==4?13:12,18,16,96);
+                Button(card,tiles[i],()=>{if(n==5)Gift();else Go(pages[n]);},125,26,cell-149,78);
+                if(i==5 && P.lastGift<Today)Label(card,"+"+Gifts[P.gift],23,100,95,24,17,Gold);
+            }
+        }
+        void Gift()
+        {
+            bool available=P.lastGift<Today && Today>=P.day;
+            Modal(T("ПОДАРОК ДНЯ","DAILY GIFT"),available?
+                T("Небольшой запас на следующую ночь.\nСегодня: ","A little help for the next night.\nToday: ")+"+"+Gifts[P.gift]:
+                T("Вы уже забрали подарок. Возвращайтесь завтра.","You have claimed today's gift. Come back tomorrow."),
+                available?T("Забрать","Claim"):T("Закрыть","Close"),()=>{if(available)P.Claim();Render();},12);
+        }
+        void Launch(bool continuing)
+        {
+            if(loading || continuing && saved==null) return;
+            if(!continuing && saved!=null)
+            {
+                Modal(T("НОВАЯ НОЧЬ","A NEW NIGHT"),T("Текущая партия будет заменена. Начать заново?","The current run will be replaced. Start over?"),
+                    T("Начать заново","Start over"),()=>Load(false),14);
                 return;
             }
-            if(page==Page.Plan)
-            {
-                for(int i=0;i<3;i++)
-                {
-                    int n=i;
-                    Box(18+417*i,110,407,86,T("Подвал|Первый этаж|Второй этаж","Basement|Ground floor|Upper floor").Split('|')[i],()=>offset=n,offset==i);
-                }
-                foreach(var room in data.catalog.rooms)
-                    if(room.id[0]=="BGU"[offset]) Box(28+(room.center[0]-4)*51,220+(9-room.center[2])*34,396,194,room.id+"  "+LocalText.Render(room.name));
-                return;
-            }
-            if(page==Page.Daily)
-            {
-                P.Calendar();
-                for(int i=0;i<3;i++) Box(18,126+126*i,1244,112,TaskName(P.tasks[i])+$"   {P.progress[i]}/{Goals[P.tasks[i]]}    +{50*(i+1)}");
-                Box(18,520,1244,100,T("Все три задания +100 • автоматическая выдача • UTC","All three +100 • automatic payout • UTC"));
-                return;
-            }
-            int count=page==Page.Store?12:page==Page.Notes?6:data.catalog.achievements.Length;
-            for(int i=offset;i<Math.Min(count,offset+5);i++)
-            {
-                int n=i,y=105+(i-offset)*91;
-                if(page==Page.Store)
-                {
-                    int price=P.Price(i);
-                    string owned=i<5?"×"+P.stock[i]:i<10?P.levels[i-5]+"/3":P.skin==i-9?"✓":"";
-                    string tag=price>0?price.ToString():i<10?"MAX":T("Выбрать","Equip");
-                    Box(18,y,1244,83,Product(i)+"   "+owned+"    •    "+(buy==i?T("Подтвердить ","Confirm "):"")+tag,()=>{
-                        if(P.Price(n)>P.shards) {status=T("Мало осколков","Not enough shards");return;}
-                        if(buy!=n) {buy=n;return;}
-                        if(P.Buy(n)) status=T("Готово","Done");
-                        buy=-1;
-                    },buy==i);
-                }
-                if(page==Page.Notes) Box(18,y,1244,83,NoteIds[i]+"    "+(P.notes.Contains(NoteIds[i])?Note(NoteIds[i]):"???"));
-                if(page==Page.Badges)
-                {
-                    var row=data.catalog.achievements[i];
-                    Box(18,y,1244,83,(P.awards.Contains(row.key)?"✓  ":"")+Achievement(row)+"    +"+row.fields[3],null,false,22);
-                }
-            }
-            Box(18,566,390,77,"<",()=>{offset=Math.Max(0,offset-5);buy=-1;});
-            Box(420,566,440,77,$"{offset/5+1} / {(count+4)/5}");
-            Box(872,566,390,77,">",()=>{if(offset+5<count) offset+=5;buy=-1;});
+            Load(continuing);
+        }
+        void Load(bool continuing)
+        {
+            resume=continuing?saved:null;
+            if(continuing)modeId=saved.mode;
+            if(Restricted || continuing)supplies=0;
+            loading=true; screen.GetComponent<CanvasGroup>().interactable=false;
+            ScreenTransition.Open(gameObject,nextScene,true,continuing,()=>{
+                loading=false; resume=null; Render();Toast(T("Не удалось открыть уровень. Повторите попытку.","Unable to open the level. Please try again."));
+            });
+        }
+        void Modal(string title,string description,string accept,Action action,int icon=-1)
+        {
+            CloseDialog();
+            dialog=Node(safe,"Modal input blocker"); Stretch(dialog);
+            Paint(dialog,new Color(0,0,0,.78f),null,true);
+            var card=Node(dialog,"Dialog");
+            card.anchorMin=card.anchorMax=card.pivot=Vector2.one*.5f;
+            card.sizeDelta=new Vector2(740,500);
+            Paint(card,Color.white,Art(2),true);
+            if(icon>=0)Icon(card,icon,320,36,100);
+            Label(card,title,70,icon>=0?148:74,600,64,35,Paper,true);
+            Label(card,description,70,icon>=0?212:160,600,130,24,Muted);
+            Button(card,accept,()=>{CloseDialog();action();},62,370,350,78,true);
+            Button(card,T("Назад","Back"),CloseDialog,426,370,250,78);
+        }
+        void CloseDialog() {if(dialog){dialog.gameObject.SetActive(false);Destroy(dialog.gameObject);dialog=null;}}
+        RectTransform Scroll(float top=0)
+        {
+            rowCount=0;
+            pageCounter=null;
+            var root=Node(viewport,"Paged content");Stretch(root,0,top,0,70);
+            var controls=At(viewport,"Pagination",0,viewport.rect.height-66,ContentWidth,66);
+            previousPage=Button(controls,"‹",()=>{listPage=Mathf.Max(0,listPage-1);Render();},0,0,160,64);
+            pageCounter=Text(At(controls,"Page count",180,0,ContentWidth-360,64),"",22,Gold,true,TextAnchor.MiddleCenter);
+            nextPage=Button(controls,"›",()=>{listPage++;Render();},ContentWidth-160,0,160,64);
+            Paint(root,new Color(0,0,0,.001f),null,true);
+            var mask=Node(root,"Viewport");Stretch(mask,0,0,12,0); mask.gameObject.AddComponent<RectMask2D>();
+            var content=Node(mask,"List");content.anchorMin=new Vector2(0,1);content.anchorMax=Vector2.one;content.pivot=new Vector2(.5f,1);
+            content.offsetMin=content.offsetMax=Vector2.zero;
+            var layout=content.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing=12;layout.childControlWidth=true;layout.childControlHeight=true;
+            layout.childForceExpandWidth=true;layout.childForceExpandHeight=false;
+            content.gameObject.AddComponent<ContentSizeFitter>().verticalFit=ContentSizeFitter.FitMode.PreferredSize;
+            var scroll=root.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport=mask;scroll.content=content;scroll.horizontal=false;scroll.scrollSensitivity=35;
+            scroll.movementType=ScrollRect.MovementType.Clamped;
+            var track=Node(root,"Scrollbar");track.anchorMin=new Vector2(1,0);track.anchorMax=Vector2.one;
+            track.pivot=new Vector2(1,.5f);track.sizeDelta=new Vector2(5,0);
+            Paint(track,new Color(1,1,1,.06f));
+            var handle=Node(track,"Handle");Stretch(handle);
+            var handleImage=Paint(handle,Gold);
+            var bar=track.gameObject.AddComponent<Scrollbar>();bar.handleRect=handle;bar.targetGraphic=handleImage;bar.direction=Scrollbar.Direction.BottomToTop;
+            scroll.verticalScrollbar=bar;
+            return content;
+        }
+        RectTransform Row(Transform list,string name,float height=115)
+        {
+            var r=Node(list,name);
+            int index=rowCount++;
+            if(index/2!=listPage)r.gameObject.SetActive(false);
+            r.gameObject.AddComponent<LayoutElement>().preferredHeight=height;
+            Paint(r,new Color(.085f,.13f,.145f,.96f));
+            Paint(At(r,"Brass spine",0,9,3,height-18),Gold);
+            return r;
         }
     }
 }

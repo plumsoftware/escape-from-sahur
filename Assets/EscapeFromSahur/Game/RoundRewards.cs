@@ -17,9 +17,9 @@ namespace EscapeFromSahur
         float glassSurvive;
         bool quiet,alarmNoise;
         string pendingLure="";
-        static readonly Rect Belt=new(12,420,258,84);
-        static readonly Rect MapButton=new(12,515,258,84);
-        static readonly Rect HintButton=new(12,610,258,84);
+        static readonly Rect Belt=new(12,420,94,84);
+        static readonly Rect MapButton=new(12,515,94,84);
+        static readonly Rect HintButton=new(12,610,94,84);
 
         void Equip(RunSnapshot s)
         {

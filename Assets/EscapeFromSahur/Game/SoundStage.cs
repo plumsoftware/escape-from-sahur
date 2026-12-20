@@ -43,8 +43,9 @@ namespace EscapeFromSahur
 
         void Awake()
         {
-            stage=this;
             var config=GetComponent<PrototypeScreen>();
+            if(config.showMap && ManorPortrait.Loading) { enabled=false; return; }
+            stage=this;
             listener=Camera.main.transform;
             foreach(var r in config.data.catalog.cues)
                 bank[r.key]=new Cue {distance=float.Parse(r.fields[2],CultureInfo.InvariantCulture),

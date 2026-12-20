@@ -1,18 +1,26 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using static EscapeFromSahur.PlayerProfile;
+using static EscapeFromSahur.MenuVisuals;
 
 namespace EscapeFromSahur
 {
     public sealed class ScreenTransition : MonoBehaviour
     {
         public static bool Busy { get; private set; }
-        string title;
         AsyncOperation load;
         bool previousPause;
         float previousVolume;
+        Canvas overlay;
+        Text title,detail;
+        RectTransform spinner,fill;
+        Image backdrop;
+        bool error,leaving;
+        float began;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetState()=>Busy=false;
 
@@ -23,12 +31,31 @@ namespace EscapeFromSahur
             var flow=host.AddComponent<ScreenTransition>();
             flow.previousPause=AudioListener.pause;
             flow.previousVolume=AudioListener.volume;
+            flow.began=Time.unscaledTime;
+            flow.Build();
             flow.StartCoroutine(flow.Transfer(scene,level,continuing,failed));
         }
-
+        void Build()
+        {
+            overlay=CreateCanvas("Transition • Please wait",200);
+            overlay.transform.SetParent(transform,false);
+            Background(overlay.transform);
+            var dim=Node(overlay.transform,"Input blocker");Stretch(dim);
+            backdrop=Paint(dim,new Color(.015f,.025f,.035f,.8f),null,true);
+            var card=Node(dim,"Loading dialog");
+            card.anchorMin=card.anchorMax=card.pivot=Vector2.one*.5f;
+            card.sizeDelta=new Vector2(740,470);
+            Paint(card,Color.white,Art(2),true);
+            Icon(card,15,327,38,86);
+            spinner=(RectTransform)card.GetChild(card.childCount-1);
+            title=Text(At(card,"Title",70,146,600,63),T("ПОДГОТОВКА","PREPARING"),34,Paper,true,TextAnchor.MiddleCenter);
+            detail=Text(At(card,"Details",70,220,600,70),T("Подождите немного","Please wait a moment"),22,Muted,false,TextAnchor.MiddleCenter);
+            Paint(At(card,"Progress rail",100,320,540,5),new Color(.25f,.28f,.28f));
+            fill=At(card,"Progress",100,320,60,5);Paint(fill,Gold);
+            Label(card,T("Найдите укрытие раньше, чем оно понадобится.","Find a hiding place before you need one."),76,362,588,60,20,Muted);
+        }
         IEnumerator Transfer(string scene,bool level,bool continuing,Action failed)
         {
-            title=T("Подготовка","Preparing");
             AudioListener.volume=0;
             AudioListener.pause=true;
             yield return null;
@@ -36,54 +63,64 @@ namespace EscapeFromSahur
             {
                 if(level && LevelInterstitial.Eligible(P.games,continuing))
                 {
-                    title=T("Загрузка рекламы","Loading ad");
+                    title.text=T("ЗАГРУЗКА РЕКЛАМЫ","LOADING AD");
+                    detail.text=T("Объявление появится перед началом ночи.","An advertisement will appear before the night begins.");
                     yield return null;
                     var ads=gameObject.AddComponent<LevelInterstitial>();
-                    yield return ads.Present(()=>title=T("Реклама","Advertisement"));
+                    yield return ads.Present(()=>{
+                        title.text=T("РЕКЛАМА","ADVERTISEMENT");
+                        detail.text=T("Игра продолжится после закрытия объявления.","The game will continue after the advertisement.");
+                    });
                     Destroy(ads);
                     while(!Application.isFocused) yield return null;
                 }
-                title=level?T("Загрузка пансионата","Loading manor"):T("Загрузка меню","Loading menu");
+                title.text=level?T("ВОЗВРАЩАЕМСЯ В «ПРИЛИВ»","RETURNING TO TIDE"):T("ВОЗВРАЩАЕМСЯ В МЕНЮ","RETURNING TO THE MENU");
+                detail.text=T("Загружаем сцену и готовим окружение.","Loading the scene and preparing the environment.");
                 yield return null;
                 try { load=SceneManager.LoadSceneAsync(System.IO.Path.GetFileNameWithoutExtension(scene)); }
-                catch(Exception e) { Debug.LogWarning(e.Message); }
-                if(load!=null) yield break;
+                catch(Exception e) {Debug.LogWarning(e.Message);}
+                if(load!=null)
+                {
+                    load.allowSceneActivation=false;
+                    while(load.progress<.9f) yield return null;
+                    fill.sizeDelta=new Vector2(540,5);
+                    detail.text=T("Всё готово","Ready");
+                    yield return null;
+                    leaving=true;
+                    load.allowSceneActivation=true;
+                    yield break;
+                }
             }
-            title=T("Сцена недоступна. Повторите переход.","Scene unavailable. Try again.");
-            yield return new WaitForSecondsRealtime(2);
-            failed?.Invoke();
-            Destroy(this);
+            error=true;
+            title.text=T("НЕ УДАЛОСЬ ОТКРЫТЬ СЦЕНУ","UNABLE TO OPEN THE SCENE");
+            detail.text=T("Закройте окно и повторите попытку.","Close this window and try again.");
+            spinner.gameObject.SetActive(false);fill.gameObject.SetActive(false);
+            var close=Button(title.transform.parent,T("Вернуться","Go back"),()=>{
+                failed?.Invoke();Destroy(this);
+            },195,300,350,78,true);
+            close.transform.SetAsLastSibling();
         }
-
+        void Update()
+        {
+            if(error || !spinner)return;
+            spinner.localRotation=Quaternion.Euler(0,0,-Time.unscaledTime*95);
+            if(load==null)
+            {
+                fill.anchoredPosition=new Vector2(100+Mathf.PingPong((Time.unscaledTime-began)*180,440),-320);
+                fill.sizeDelta=new Vector2(100,5);
+            }
+            else
+            {
+                fill.anchoredPosition=new Vector2(100,-320);
+                fill.sizeDelta=new Vector2(540*Mathf.Clamp01(load.progress/.9f),5);
+            }
+        }
         void OnDestroy()
         {
             Busy=false;
+            if(overlay)Destroy(overlay.gameObject);
             AudioListener.volume=previousVolume;
-            AudioListener.pause=load==null && previousPause;
-        }
-
-        void OnGUI()
-        {
-            if(Event.current.type!=EventType.Repaint) return;
-            int previousDepth=GUI.depth;
-            GUI.depth=-100;
-            float w=Screen.width,h=Screen.height,s=Mathf.Min(w/1280,h/720);
-            s=Mathf.Max(s,.01f);
-            void Bar(float x,float y,float width,float height,Color32 color)
-            {
-                GUI.color=color;
-                GUI.DrawTexture(new Rect(w/2+x*s,h/2+y*s,width*s,height*s),Texture2D.whiteTexture);
-            }
-            Bar(-w/(2*s),-h/(2*s),w/s,h/s,new Color32(4,6,9,230));
-            Bar(-320,-95,640,190,new Color32(28,29,34,255));
-            Bar(-275,38,550,6,new Color32(74,70,72,255));
-            float offset=load==null?Mathf.PingPong(Time.unscaledTime*340,440):0;
-            Bar(-275+offset,38,load==null?110:550*Mathf.Clamp01(load.progress/.9f),6,new Color32(212,73,71,255));
-            GUI.color=Color.white;
-            var style=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,fontSize=Mathf.RoundToInt(28*s),wordWrap=true};
-            style.normal.textColor=Color.white;
-            GUI.Label(new Rect(w/2-300*s,h/2-80*s,600*s,105*s),title,style);
-            GUI.depth=previousDepth;
+            AudioListener.pause=!leaving && previousPause;
         }
     }
 }

@@ -89,22 +89,25 @@ namespace EscapeFromSahur
         void StorePage()
         {
             Tabs(new[]{T("Припасы","Supplies"),T("Улучшения","Upgrades"),T("Фонари","Flashlights")},i=>{tab=i;listPage=0;Render();});
-            var list=Scroll(84);float w=ContentWidth;
-            int first=tab==0?0:tab==1?5:10,last=tab==2?12:first+5;
-            for(int i=first;i<last;i++)
-            {
-                int n=i;int price=P.Price(n);
-                var r=Row(list,Product(i),154);
-                Icon(r,i,16,16,120,true);
-                Label(r,Product(i),157,12,w-440,44,28,Paper,true);
-                string info=i<5?T("Расходуется на одну партию. В запасе: ","Used for one run. In stock: ")+P.stock[i]:
-                    i<10?T("Постоянное улучшение. Уровень ","Permanent upgrade. Level ")+P.levels[i-5]+"/3":
-                    T("Косметический корпус. Характеристики не меняются.","Cosmetic body. Identical performance.");
-                Label(r,info,157,60,w-445,74,21,Muted);
-                bool max=i>=5 && i<10 && price==0;
-                string buy=price>0?price+"  "+T("оск.","shards"):i<10?"MAX":T("Выбрать","Equip");
-                Button(r,buy,()=>Purchase(n),w-248,43,222,72,true,7,!max);
-            }
+            float w=ContentWidth,h=viewport.rect.height;
+            int start=tab*5,count=tab==2?2:5;
+            int i=start+listPage,price=P.Price(i);
+            bool max=i>=5 && i<10 && price==0;
+            bool equipped=i>=10 && P.skin==i-9;
+            float size=Mathf.Min(h-218,w*.31f);
+            Icon(viewport,i,(w*.38f-size)/2,90,size,true);
+            float left=w*.39f;
+            Label(viewport,Product(i),left,84,w-left,85,51,Color.white,true);
+            string description=i<5?T("На одну игру. В запасе: ","Single use. In stock: ")+P.stock[i]:
+                i<10?T("Постоянное улучшение. Уровень ","Permanent upgrade. Level ")+P.levels[i-5]+"/3":
+                T("Меняет только внешний вид фонаря.","Changes the appearance of the flashlight.");
+            Label(viewport,description,left,170,w-left,110,34,Paper);
+            string buy=max?T("Максимальный уровень","Maximum level"):equipped?T("Выбрано","Equipped"):
+                price==0?T("Выбрать","Equip"):T("Купить за ","Buy for ")+price+T(" осколков"," shards");
+            Button(viewport,buy,()=>Purchase(i),left,295,w-left-14,108,true,-1,!max && !equipped);
+            Button(viewport,T("‹  Предыдущий","‹  Previous"),()=>{listPage--;Render();},0,h-101,w*.34f,98,false,-1,listPage>0);
+            Text(At(viewport,"Item number",w*.34f,h-101,w*.32f,98),(listPage+1)+" / "+count,41,Paper,true,TextAnchor.MiddleCenter);
+            Button(viewport,T("Следующий  ›","Next  ›"),()=>{listPage++;Render();},w*.66f,h-101,w*.34f,98,false,-1,listPage+1<count);
         }
         void Purchase(int n)
         {
@@ -117,7 +120,7 @@ namespace EscapeFromSahur
             }
             Modal(Product(n),T("Стоимость: ","Price: ")+P.Price(n)+T(" осколков. Подтвердить покупку?"," shards. Confirm purchase?"),
                 P.Price(n)>0?T("Купить","Buy"):T("Выбрать","Equip"),()=>{
-                    if(P.Buy(n)){Render();Toast(T("Готово. Предмет доступен в снаряжении.","Done. Available in equipment."));}
+                    if(P.Buy(n)){Render();Toast(T("Готово.","Done."));}
                     else Toast(T("Покупка не выполнена.","Purchase failed."));
                 },8);
         }

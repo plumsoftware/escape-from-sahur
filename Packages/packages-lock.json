@@ -1,11 +1,13 @@
 {
   "dependencies": {
-    "com.google.external-dependency-manager": {
-      "version": "1.2.190",
+    "com.unity.external-dependency-manager": {
+      "version": "2.2.0",
       "depth": 0,
       "source": "registry",
-      "dependencies": {},
-      "url": "https://package.openupm.com"
+      "dependencies": {
+        "com.unity.modules.uielements": "1.0.0"
+      },
+      "url": "https://packages.unity.com"
     },
     "com.yandex.mobileads": {
       "version": "8.8.0",

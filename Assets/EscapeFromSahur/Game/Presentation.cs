@@ -40,7 +40,10 @@ namespace EscapeFromSahur
             }
         }
 
-        Performance bellPose,glassPose;
+        Performance glassPose;
+        SahurRig bellPose;
+        const float SwingTime=.62f;
+        float recovery;
         float musicUntil,ambientAt=45,captionUntil;
         int incidents;
         string subtitle="";
@@ -66,8 +69,11 @@ namespace EscapeFromSahur
         {
             if(!bell || caught>0) return;
             float dt=Time.deltaTime;
-            if(bellPose.Pose(bell.velocity.magnitude,dt,phase==Phase.Strike?1-(deadline-elapsed)/.48f:-1,
-                warning>=0 && elapsed-warning<2.8f?elapsed-warning:-1,phase==Phase.Chase,phase==Phase.Stunned))
+            float swing=phase==Phase.Strike ? Mathf.Clamp01(1-(deadline-elapsed)/SwingTime) :
+                phase==Phase.Inspect && hidden && inspection==closet && deadline>0 && deadline-elapsed<SwingTime ?
+                    Mathf.Clamp01(1-(deadline-elapsed)/SwingTime) : -1;
+            if(recovery>0) recovery=Mathf.Max(0,recovery-dt);
+            if(bellPose.Pose(bell.velocity.magnitude,dt,swing,phase==Phase.Stunned,recovery:recovery/.34f))
             {
                 SoundStage.Play(phase==Phase.Chase?"Threat.bell_sprint":"Threat.bell_step",Hunter+Vector3.up);
                 Caption(T("Шаги Звонаря","Bell footsteps"),Hunter);
@@ -110,6 +116,11 @@ namespace EscapeFromSahur
 
         void Grab(bool byGlass)
         {
+            if(!byGlass)
+            {
+                bellPose.Pose(0,0,1);
+                recovery=.34f;
+            }
             var owner=byGlass?glassModel:bell.transform;
             grabTarget=owner.Find("Eyes").position;
             grabOrigin=view.transform.position;
@@ -119,6 +130,11 @@ namespace EscapeFromSahur
 
         void CaptureFrame()
         {
+            if(recovery>0)
+            {
+                recovery=Mathf.Max(0,recovery-Time.deltaTime);
+                bellPose.Pose(0,Time.deltaTime,-1,recovery:recovery/.34f);
+            }
             if(!P.motion || !P.flashes) return;
             float alpha=Mathf.SmoothStep(0,1,(1.6f-caught)/.34f);
             var toward=grabTarget-grabOrigin;
@@ -127,6 +143,10 @@ namespace EscapeFromSahur
             if(!Physics.Linecast(grabOrigin,destination,LayerMask.GetMask("World")))
                 view.transform.position=Vector3.Lerp(grabOrigin,destination,alpha);
             view.transform.rotation=Quaternion.Slerp(grabRotation,Quaternion.LookRotation(toward),alpha);
+            float impact=Mathf.Clamp01((1.6f-caught)/.33f);
+            float kick=Mathf.Sin(Mathf.PI*impact);
+            view.transform.rotation*=Quaternion.Euler(-9*kick,0,7*kick);
         }
     }
 }
+

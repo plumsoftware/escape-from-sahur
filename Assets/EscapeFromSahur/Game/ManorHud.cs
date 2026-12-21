@@ -15,27 +15,14 @@ namespace EscapeFromSahur
             GUI.color=Color.white;
         }
 
-        // Draw the same atlas artwork as the frontend, keeping the engraved corners intact.
         void Plaque(Rect box,int id,float opacity)
         {
-            var art=MenuVisuals.Art(id);
-            if(!art) return;
-            var src=art.rect;
-            var tex=art.texture;
-            float dx=Mathf.Min(box.width*.24f,id==2?54:24);
-            float dy=Mathf.Min(box.height*.3f,id==2?54:17);
-            var border=art.border;
-            GUI.color=new Color(1,1,1,opacity);
-            for(int y=0;y<3;y++)
-            for(int x=0;x<3;x++)
-            {
-                float X(int i)=>i switch {0=>0,1=>dx,2=>box.width-dx,_=>box.width};
-                float Y(int i)=>i switch {0=>0,1=>dy,2=>box.height-dy,_=>box.height};
-                float U(int i)=>i switch {0=>0,1=>border.x,2=>src.width-border.z,_=>src.width};
-                float V(int i)=>i switch {0=>0,1=>border.y,2=>src.height-border.w,_=>src.height};
-                GUI.DrawTextureWithTexCoords(new Rect(box.x+X(x),box.yMax-Y(y+1),X(x+1)-X(x),Y(y+1)-Y(y)),tex,
-                    new Rect((src.x+U(x))/tex.width,(src.y+V(y))/tex.height,(U(x+1)-U(x))/tex.width,(V(y+1)-V(y))/tex.height));
-            }
+            Color fill=id==0?MenuVisuals.Crimson:MenuVisuals.Neutral;
+            fill.a*=opacity;
+            GUI.color=fill;
+            GUI.DrawTexture(box,Texture2D.whiteTexture);
+            GUI.color=id==0?MenuVisuals.Gold:new Color(.38f,.39f,.39f,opacity);
+            GUI.DrawTexture(new Rect(box.x,box.yMax-3,box.width,3),Texture2D.whiteTexture);
             GUI.color=Color.white;
         }
         void Letter(Rect rect,string text,int size,Color color)
@@ -43,6 +30,9 @@ namespace EscapeFromSahur
             style.font=MenuVisuals.Title;
             style.fontSize=size;
             string value=LocalText.Render(text);
+            while(style.fontSize>15 && style.CalcHeight(new GUIContent(value),rect.width)>rect.height)
+                style.fontSize-=2;
+            style.clipping=TextClipping.Clip;
             style.normal.textColor=Color.black;
             GUI.Label(new Rect(rect.x+1,rect.y+2,rect.width,rect.height),value,style);
             style.normal.textColor=color;
@@ -54,13 +44,13 @@ namespace EscapeFromSahur
             float side=Mathf.Min(rect.width,rect.height);
             float diameter=active?side*.91f:side*.97f;
             var center=rect.center;
-            var ring=new Rect(center.x-diameter/2,center.y-diameter/2,diameter,diameter);
+            if(caption.Length>0) center.y-=14;
             Color tint=active?new Color(1,.48f,.25f):new Color(1,1,1,alpha);
-            Glyph(ring,12,tint);
-            float size=diameter*.55f;
+            Plaque(rect,active?0:1,alpha);
+            float size=caption.Length>0?Mathf.Min(diameter*.59f,rect.height-45):diameter*.65f;
             Glyph(new Rect(center.x-size/2,center.y-size/2,size,size),icon,tint);
             if(caption.Length>0)
-                Letter(new Rect(rect.x,ring.yMax-16,rect.width,30),caption,P.large?21:18,MenuVisuals.Paper);
+                Letter(new Rect(rect.x,rect.yMax-38,rect.width,34),caption,P.large?24:22,MenuVisuals.Paper);
         }
         void Meter(Rect track,float fraction,Color color)
         {

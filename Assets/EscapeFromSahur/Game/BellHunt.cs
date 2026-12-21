@@ -58,8 +58,8 @@ namespace EscapeFromSahur
             capsule.radius=.28f;
             capsule.height=2.28f;
             capsule.isTrigger=true;
-            bellPose=new Performance(model,false);
-            chest=model.Find("Chest").GetComponent<Renderer>().material;
+            bellPose=model.gameObject.AddComponent<SahurRig>();
+            chest=bellPose.Bind();
             chest.EnableKeyword("_EMISSION");
             var lever=System.Array.Find(fixtures,t=>t.kind=="net");
             if(lever) net=lever.transform.parent.Find("Net");
@@ -196,7 +196,7 @@ namespace EscapeFromSahur
             if(warning<0) return;
             float age=elapsed-warning;
             if(beat<3 && age>=beat) { beat++; SoundStage.Play("Threat.strike_"+beat); }
-            chest.SetColor("_EmissionColor",PlayerProfile.P.flashes?Color.red*(1+Mathf.Cos(age*Mathf.PI*2)):Color.black);
+            chest.SetColor("_EmissionColor",PlayerProfile.P.flashes?Color.red*.12f*(1+Mathf.Cos(age*Mathf.PI*2)):Color.black);
             if(age>=7) { if(quiet) stats.silence=true; CancelBeats(); }
         }
 
@@ -243,11 +243,15 @@ namespace EscapeFromSahur
             if(phase==Phase.Strike)
             {
                 danger="Замах! Отойдите";
+                var toward=Vector3.ProjectOnPlane(Feet-Hunter,Vector3.up);
+                if(toward.sqrMagnitude>.001f)
+                    bell.transform.rotation=Quaternion.RotateTowards(bell.transform.rotation,Quaternion.LookRotation(toward),dt*260);
                 if(elapsed>=deadline)
                 {
                     if(Vector3.Distance(Feet,Hunter)<=1.55f && Visible()) Capture();
                     else
                     {
+                        recovery=.34f;
                         nextAttack=elapsed+1.3f;
                         if(hidden && inspection==closet) Investigate(inspection);
                         else Change(Phase.Chase);
@@ -285,7 +289,7 @@ namespace EscapeFromSahur
                 case Phase.Chase:
                     danger="Погоня";
                     if(seen && !GlassBusy && elapsed>=nextAttack && Vector3.Distance(Hunter,Feet)<=1.35f && Visible())
-                        Change(Phase.Strike,.48f);
+                        Change(Phase.Strike,SwingTime);
                     else Approach(4.2f*normal.speed);
                     break;
                 case Phase.Listen:
@@ -321,3 +325,4 @@ namespace EscapeFromSahur
         }
     }
 }
+

@@ -12,12 +12,16 @@ namespace EscapeFromSahur
         bool notesOpen;
         static Rect Control(Rect r)
         {
+            float extra=Mathf.Max(0,Area.width/Scale*.5f-640);
+            if(r.xMax<=338) r.x-=extra;
+            else if(r.x>=880) r.x+=extra;
             if(P.left) r.x=1280-r.xMax;
             if(P.large) { r.x-=4; r.y-=4; r.width+=8; r.height+=8; }
             return r;
         }
-        static Rect Side(int i)=>new Rect(25,164+i*107,238,93);
-        static Rect Option(int i)=>new Rect(304+(i%2)*365,130+(i/2)*94,350,84);
+        static Rect Side(int i)=>new Rect(54+i*396,324,380,112);
+        static readonly Rect JournalTab=new(26,42,270,99);
+        static Rect Option(int i)=>new Rect(102+(i%2)*548,120+(i/2)*111,528,96);
         int leaf;
         static readonly Rect Earlier=new(342,390,145,78),Later=new(966,390,145,78);
         int LeafCount=>Mathf.Max(1,stats.notes.Count+(stats.Has(2)?1:0));
@@ -55,20 +59,26 @@ namespace EscapeFromSahur
         bool Pressed(string key)=>Down(key) && !previous.Contains(key);
         bool Released(string key)=>!Down(key) && previous.Contains(key);
         static Rect Area=>Screen.safeArea;
-        static float Scale=>Mathf.Min(Area.width/1280,Area.height/720);
+        static float Scale=>Mathf.Max(.001f,Mathf.Min(Area.width/1280,Area.height/720));
         static Vector2 Point(Vector2 screen)=>new Vector2(640,360)+Vector2.Scale(screen-Area.center,new Vector2(1,-1))/Scale;
 
         static readonly (string key,string title,Rect box)[] Keys={
             ("Esc","II",new Rect(1160,12,105,90)),("Tab","Журнал",new Rect(990,12,154,90)),
-            ("H","?",new Rect(882,12,92,90)),("B","Батарея",new Rect(12,104,155,90)),
-            ("Shift","Бег",new Rect(12,215,140,100)),("C","Присесть",new Rect(170,215,150,100)),
-            ("E","Действие",new Rect(1060,432,205,126)),("G","Бросить",new Rect(1095,591,170,114)),
-            ("F","Фонарь",new Rect(900,591,174,114)),("1","1",new Rect(340,595,172,108)),
+            ("H","?",new Rect(882,12,92,90)),("C","Присесть",new Rect(24,128,138,121)),
+            ("E","Действие",new Rect(1099,400,165,155)),("G","Бросить",new Rect(1120,578,144,122)),
+            ("F","Фонарь",new Rect(947,578,144,122)),("1","1",new Rect(340,595,172,108)),
             ("2","2",new Rect(520,595,172,108)),("3","3",new Rect(700,595,172,108))
         };
+        static readonly int[] GlyphIds={0,1,2,5,6,7,8};
+        readonly HashSet<int> liveTouches=new();
+        readonly List<int> staleTouches=new();
+        bool stickRun;
+        int? lookOwner;
         void ResetInput()
         {
             fingers.Clear();
+            lookOwner=null;
+            stickRun=false;
             previous.Clear();
             current.Clear();
             move=look=stick=Vector2.zero;
@@ -108,40 +118,77 @@ namespace EscapeFromSahur
                 if(Menu && mouse.leftButton.wasPressedThisFrame) MenuClick(Point(mouse.position.ReadValue()));
             }
             var touch=Touchscreen.current;
+            liveTouches.Clear();
+            if(touch!=null)
+                foreach(var finger in touch.touches)
+                    if(finger.press.isPressed) liveTouches.Add(finger.touchId.ReadValue());
+            staleTouches.Clear();
+            foreach(var pair in fingers)
+                if(!liveTouches.Contains(pair.Key)) staleTouches.Add(pair.Key);
+            foreach(int id in staleTouches) fingers.Remove(id);
+            if(lookOwner.HasValue && !liveTouches.Contains(lookOwner.Value)) lookOwner=null;
+            if(!fingers.ContainsValue("move")) stickRun=false;
             if(touch!=null)
             {
                 foreach(var finger in touch.touches)
                 {
+                    if(!finger.press.isPressed) continue;
                     int id=finger.touchId.ReadValue();
-                    if(!finger.press.isPressed) { fingers.Remove(id); continue; }
-                    var p=Point(finger.position.ReadValue());
-                    if(finger.press.wasPressedThisFrame)
+                    Vector2 p=Point(finger.position.ReadValue());
+                    bool began=finger.press.wasPressedThisFrame;
+                    if(Menu)
                     {
-                        if(Menu) { MenuClick(p); return; }
-                        string action=(p.x<640)!=P.left?"move":"look";
-                        foreach(var key in Keys) if(Control(key.box).Contains(p)) { action=key.key; break; }
-                        if(stats.Has(1) && Control(Belt).Contains(p)) action="Alarm";
-                        if(stats.Has(2) && Control(MapButton).Contains(p)) action="Map";
-                        if(stats.Has(3) && Control(HintButton).Contains(p)) action="Guide";
-                        if(fingers.ContainsValue(action)) continue;
-                        fingers[id]=action;
-                        if(action=="move") origin=p;
+                        if(began) { MenuClick(p); fingers[id]="dismiss"; return; }
+                        continue;
                     }
-                    if(!fingers.TryGetValue(id,out var role)) continue;
+                    if(began)
+                    {
+                        fingers.Remove(id);
+                        if(lookOwner==id) lookOwner=null;
+                    }
+                    if(!fingers.TryGetValue(id,out string role))
+                    {
+                        role=(p.x<640)!=P.left?"move":"look";
+                        if(began)
+                        {
+                            foreach(var key in Keys)
+                            {
+                                if(hidden && key.key!="Esc" && key.key!="E") continue;
+                                if(Control(key.box).Contains(p)) { role=key.key;break; }
+                            }
+                            if(!hidden && stats.Has(1) && Control(Belt).Contains(p)) role="Alarm";
+                            if(!hidden && stats.Has(2) && Control(MapButton).Contains(p)) role="Map";
+                            if(!hidden && stats.Has(3) && Control(HintButton).Contains(p)) role="Guide";
+                        }
+                        if(role=="look")
+                        {
+                            if(began || !lookOwner.HasValue) lookOwner=id;
+                        }
+                        else if(fingers.ContainsValue(role)) continue;
+                        fingers[id]=role;
+                        if(role=="move") { origin=p;stickRun=false; }
+                    }
                     if(role=="move")
                     {
-                        stick=Vector2.ClampMagnitude(p-origin,102);
-                        move=new Vector2(stick.x,-stick.y)/102;
+                        Vector2 drag=p-origin;
+                        stick=Vector2.ClampMagnitude(drag,116);
+                        stickRun=drag.magnitude>(stickRun?102:122);
+                        if(stickRun) current.Add("Shift");
+                        move=Vector2.ClampMagnitude(new Vector2(drag.x,-drag.y)/86,1);
                     }
-                    else if(role=="look") look=finger.delta.ReadValue()*.16f/Scale;
-                    else current.Add(role);
+                    else if(role=="look")
+                    {
+                        lookOwner??=id;
+                        if(lookOwner==id) look=began?Vector2.zero:finger.delta.ReadValue()*.16f/Scale;
+                    }
+                    else if(role!="dismiss") current.Add(role);
                 }
             }
             move=Vector2.ClampMagnitude(move,1);
         }
 
         static Rect Digit(int i,bool plus)=>new Rect(410+i*160,plus?210:390,140,92);
-        static readonly Rect Main=new(396,510,488,90), Back=new(396,612,488,90);
+        static readonly Rect Main=new(98,561,530,116), Back=new(652,561,530,116);
         void MenuClick(Vector2 p)
         {
             if((paused && pausePage==1) || (!paused && journal && notesOpen))
@@ -184,7 +231,7 @@ namespace EscapeFromSahur
                 }
                 return;
             }
-            if(journal && Side(0).Contains(p)) { notesOpen=!notesOpen; return; }
+            if(journal && JournalTab.Contains(p)) { notesOpen=!notesOpen; return; }
             if(journal && Main.Contains(p)) { waterGoal=!waterGoal; notesOpen=false; Checkpoint(); return; }
             if(tuning)
             {
@@ -234,7 +281,7 @@ namespace EscapeFromSahur
                 var offset=player.transform.InverseTransformDirection(noiseSpot-Feet);
                 string side=offset.sqrMagnitude<1?"рядом":Mathf.Abs(offset.x)>Mathf.Abs(offset.z)?
                     (offset.x<0?"слева":"справа"):(offset.z>0?"впереди":"сзади");
-                Panel(new Rect(12,334,265,54),$"Шум {side} • {noiseRadius:0} м",20,true);
+                Panel(Control(new Rect(12,334,265,54)),$"Шум {side} • {noiseRadius:0} м",20,true);
             }
             if(!slots[selected] || slots[selected].kind!="can" || dropTime<=0) return;
             Vector3 start=view.transform.position+view.transform.forward*.62f;
@@ -264,10 +311,10 @@ namespace EscapeFromSahur
                 GUI.color=new Color(.01f,.018f,.024f,.85f);
                 GUI.DrawTexture(new Rect(-1280,-720,3840,2160),Texture2D.whiteTexture);
                 GUI.color=Color.white;
-                Plaque(new Rect(8,4,1264,712),2,1);
+                Meter(new Rect(98,533,1084,3),1,MenuVisuals.Crimson);
                 return;
             }
-            if(rect.height>135 || (Menu && rect.height>100))
+            if(rect.height>135)
             {
                 if(hidden && !Menu)
                 {
@@ -278,6 +325,7 @@ namespace EscapeFromSahur
                 if(text.Length>0) Letter(rect,text,size,size>34?MenuVisuals.Gold:MenuVisuals.Paper);
                 return;
             }
+            if(Menu) size=Mathf.Max(size,rect.height>=99?38:29);
             Plaque(rect,accent?0:1,Menu?1:P.alpha*.1f);
             Letter(new Rect(rect.x+9,rect.y,rect.width-18,rect.height),text,size,MenuVisuals.Paper);
         }
@@ -297,12 +345,13 @@ namespace EscapeFromSahur
                     if(pausePage==1) Notebook();
                     if(pausePage==2)
                     {
+                        Letter(new Rect(100,14,1080,81),T("НАСТРОЙКИ","SETTINGS"),48,MenuVisuals.Paper);
                         string State(bool b)=>b?" +":" −";
                         string[] options={"RU / EN",T("Громкость ","Volume ")+P.volume,T("Вспышки","Flashes")+State(P.flashes),
                             T("Субтитры","Subtitles")+State(P.subtitles),T("Левша","Left handed")+State(P.left),
                             T("Крупные кнопки","Large buttons")+State(P.large),T("Чувствительность ","Sensitivity ")+P.sensitivity,
                             T("Инверсия","Invert Y")+State(P.invert)};
-                        for(int i=0;i<8;i++) Panel(Option(i),options[i],23,true);
+                        for(int i=0;i<8;i++) Panel(Option(i),options[i],30);
                     }
                     if(pausePage==3)
                     {
@@ -315,15 +364,17 @@ namespace EscapeFromSahur
                 {
                     if(paused)
                     {
+                        Letter(new Rect(90,34,1100,110),T("ПАУЗА","PAUSED"),69,MenuVisuals.Paper);
+                        Letter(new Rect(130,152,1020,124),Hint(),32,MenuVisuals.Muted);
                         Panel(Side(0),T("Записки","Notes"));
                         Panel(Side(1),T("Настройки","Settings"));
                         Panel(Side(2),T("Заново","Restart"));
-                        Panel(new Rect(270,30,740,74),Hint());
                     }
-                    Panel(new Rect(280,126,720,122),lost?"Попытки закончились":won?(waterWin?"Побег через водосброс":"Побег на лодке"):"Пауза",46);
-                    Panel(new Rect(280,260,720,225),won || lost?result:
-                        Application.isMobilePlatform?T("Слева — движение, справа — обзор.\nЛадонь — действие. Удерживайте для монтажа.\nКнига открывает журнал.","Move on the left, look on the right.\nTap the hand to interact, hold to install.\nOpen the book to view objectives."):
-                        "WASD — шаг     Shift — бег     C — присесть\nE — действие     G — сброс / бросок\nF — фонарь     B — батарейка     H — подсказка",26);
+                    else
+                    {
+                        Letter(new Rect(80,24,1120,110),lost?"Попытки закончились":waterWin?"Побег через водосброс":"Побег на лодке",54,MenuVisuals.Paper);
+                        Letter(new Rect(90,155,1100,345),result,31,MenuVisuals.Muted);
+                    }
                     Panel(Main,won || lost?"Ещё раз":"Продолжить",30,true);
                     Panel(Back,paused?T("Сохранить и выйти","Save and exit"):T("Домой","Home"));
                 }
@@ -342,9 +393,9 @@ namespace EscapeFromSahur
                 }
                 else
                 {
-                    Panel(Side(0),notesOpen?T("Цели","Objectives"):T("Записки","Notes"));
+                    Panel(JournalTab,notesOpen?T("Цели","Objectives"):T("Записки","Notes"));
                     if(notesOpen) Notebook();
-                    else Panel(new Rect(274,60,920,430),waterGoal?
+                    else Panel(new Rect(318,38,922,465),waterGoal?
                         $"ВОДОСБРОС\n\nB4   Рукоять • {(handle?"установлена":"найти")}\nНасос • {turns*25}%   Осушение • {Mathf.CeilToInt(drain)} с\nB6   Прижимы • {bolts}/2\nРешётка • {(grate?"открыта":"закрыта")}\n\nЛестницы   U2 ↔ G2     G5 ↔ B5":
                         "ЖУРНАЛ   /   ПРИЛИВ\n\n"+
                         "B2   Питание   "+(power?"включено":"нужен предохранитель")+"\n"+
@@ -353,7 +404,7 @@ namespace EscapeFromSahur
                         "G6   Причал   "+(called?"лодка вызвана":"нет сигнала")+"\n\n"+
                         "Лестницы   U2 ↔ G2     G5 ↔ B5",29);
                     Panel(Main,waterGoal?"Цель • лодка":"Цель • водосброс",26,true);
-                    Panel(Back,"Закрыть",26,true);
+                    Panel(Back,"Закрыть",32);
                 }
             }
             else if(caught>0)
@@ -365,9 +416,11 @@ namespace EscapeFromSahur
             }
             else if(hidden)
             {
-                Panel(new Rect(0,0,1280,210),"В шкафу   •   "+danger,32);
-                Panel(new Rect(0,510,1280,210),noticeTime>0?notice:"");
-                ActionKey(Control(Keys[6].box),6,T("Выйти","Exit"),true);
+                Panel(new Rect(0,0,1280,210),"",32);
+                Letter(new Rect(195,68,890,80),"В шкафу   •   "+danger,32,MenuVisuals.Paper);
+                Panel(new Rect(0,510,1280,210),"");
+                if(noticeTime>0) Letter(new Rect(200,561,880,96),notice,27,MenuVisuals.Paper);
+                ActionKey(Control(Keys[4].box),6,T("Выйти","Exit"),true);
                 ActionKey(Control(Keys[0].box),0,"",false);
             }
             else
@@ -380,7 +433,11 @@ namespace EscapeFromSahur
                     if(dir.sqrMagnitude>64 || !Physics.Raycast(view.transform.position,dir,out var hit,8,
                         LayerMask.GetMask("World")) || hit.transform!=markers[i].transform) continue;
                     var p=Point(view.WorldToScreenPoint(target+Vector3.up*.71f));
-                    if(p.y>100 && p.y<550) Panel(new Rect(p.x-123,p.y-22,246,44),markerTitles[i],21,true);
+                    if(!focus && p.y>110 && p.y<550 && view.WorldToScreenPoint(target).z>0)
+                    {
+                        Panel(new Rect(Mathf.Clamp(p.x-123,330,700),392,246,44),markerTitles[i],21,true);
+                        break;
+                    }
                 }
                 var vitals=Control(new Rect(12,12,315,80));
                 Plaque(vitals,1,P.alpha*.1f);
@@ -393,10 +450,10 @@ namespace EscapeFromSahur
                 for(int k=0;k<Keys.Length;k++)
                 {
                     var key=Keys[k];
-                    if(k<9)
+                    if(k<GlyphIds.Length)
                     {
-                        bool active=Down(key.key) || k==5 && crouched || k==8 && lit || k==6 && focus;
-                        ActionKey(Control(key.box),k,k<3?"":key.title,active);
+                        bool active=Down(key.key) || k==3 && crouched || k==6 && lit || k==4 && focus;
+                        ActionKey(Control(key.box),GlyphIds[k],k<3?"":key.title,active);
                         continue;
                     }
                     bool slot=key.key.Length==1 && char.IsDigit(key.key[0]);
@@ -408,7 +465,7 @@ namespace EscapeFromSahur
                         highlight=i==selected;
                         if(slots[i]) title+="\n"+Item(slots[i].kind);
                     }
-                    Panel(Control(key.box),title,(slot?19:23)+(P.large?2:0),highlight);
+                    Panel(Control(key.box),title,(slot?21:23)+(P.large?2:0),highlight);
                     if(slot && icons && slots[key.key[0]-'1'])
                     {
                         var item=slots[key.key[0]-'1'];
@@ -421,23 +478,26 @@ namespace EscapeFromSahur
                 if(stats.Has(2)) ActionKey(Control(MapButton),10,Texts.Product(2),Down("Map"));
                 if(stats.Has(3)) ActionKey(Control(HintButton),11,Texts.Product(3),Down("Guide"));
                 bool dragging=fingers.ContainsValue("move");
-                Vector2 pad=dragging?origin:Control(new Rect(110,435,205,205)).center;
+                Vector2 pad=dragging?origin:Control(new Rect(116,435,205,205)).center;
+                float half=Area.width/(2*Scale);
+                pad.x=Mathf.Clamp(pad.x,640-half+116,640+half-116);
+                pad.y=Mathf.Clamp(pad.y,116,604);
                 Vector2 thumb=dragging?origin+stick:pad;
-                var tint=new Color(1,1,1,(dragging?.1f:.052f)*P.alpha);
+                var tint=stickRun && !tired && !crouched?MenuVisuals.Gold:new Color(1,1,1,(dragging?.1f:.052f)*P.alpha);
                 Glyph(new Rect(pad.x-116,pad.y-116,232,232),12,tint);
                 Glyph(new Rect(thumb.x-42,thumb.y-42,84,84),13,tint);
                 EasyCues();
                 Glyph(new Rect(622,342,36,36),14,focus?Color.white:MenuVisuals.Gold);
                 if(focus)
                 {
-                    Panel(new Rect(342,406,596,72),"E   "+Prompt(),24);
+                    Panel(new Rect(342,406,596,72),(Touchscreen.current==null?"E   ":"")+Prompt(),26);
                     float duration=focus.kind=="radio"?1.3f*Install:focus.kind=="lock"?(bolts<2?1.5f:2):
                         focus.kind=="panel" || focus.kind=="pump" && !handle?Install:1;
                     if(progress>0) Meter(new Rect(360,477,560,7),progress/duration,MenuVisuals.Gold);
                 }
                 if(noticeTime>0) Panel(new Rect(275,114,730,76),notice,25,true);
             }
-            if(!paused && !won && !lost && caught<=0)
+            if(!Menu && !hidden && caught<=0)
             {
                 string alert=danger;
                 if(subtitle!="" && P.subtitles && elapsed<captionUntil) Panel(new Rect(345,270,590,54),subtitle,22);

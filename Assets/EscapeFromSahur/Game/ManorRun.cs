@@ -147,6 +147,16 @@ namespace EscapeFromSahur
             if (!active && player && !won && !lost) { paused=true; CursorMode(); Checkpoint(); }
         }
 
+        bool ReplaceCell()
+        {
+            if(batteries<=0) return false;
+            batteries--;
+            charge=Mathf.Min(100,charge+60);
+            SoundStage.Play("World.cell_insert",Feet);
+            Checkpoint();
+            return true;
+        }
+
         void Move(float dt)
         {
             look*=PlayerProfile.P.sensitivity*.2f;
@@ -221,15 +231,16 @@ namespace EscapeFromSahur
                 float old=charge;
                 charge=Mathf.Max(0,charge-dt*(1-.1f*stats.upgrades[2]));
                 if(old>15 && charge<=15 || old>5 && charge<=5) { SoundStage.Play("World.lamp_low",Feet); Say("Низкий заряд фонаря"); }
-                if(charge==0) torch.enabled=lit=false;
+                if(charge==0 && !ReplaceCell()) torch.enabled=lit=false;
             }
             if(hidden) { HideInput(dt); return; }
             if(transition>0) { transition-=dt; return; }
             if (!tuning && Pressed("Tab")) { journal=!journal; notesOpen=false; CursorMode(); return; }
             if (Menu) return;
+            if(Pressed("F") && charge<=0) ReplaceCell();
             if (Pressed("F") && charge>0) { torch.enabled=lit=!lit; SoundStage.Play("World.switch_click",Feet); }
             stats.light|=lit;
-            if (Pressed("B") && batteries>0 && charge<100) { batteries--; charge=Mathf.Min(100,charge+60); SoundStage.Play("World.cell_insert",Feet); Checkpoint(); }
+            if(Pressed("B") && charge<100) ReplaceCell();
             if (Pressed("H") || (reminder+=dt)>90) { Say(Hint()); reminder=0; }
             for(int i=0;i<3;i++) if(Pressed((i+1).ToString())) { selected=i; exchange=null; progress=0; }
             Move(dt);

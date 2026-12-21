@@ -9,10 +9,13 @@ namespace EscapeFromSahur
 {
     internal static class MenuVisuals
     {
+        internal static readonly Color Surface=new Color32(17,18,20,247);
+        internal static readonly Color Neutral=new Color32(39,41,44,246);
+        internal static readonly Color Crimson=new Color32(127,23,25,250);
         internal static readonly Color Ink=new Color32(9,17,22,248);
-        internal static readonly Color Paper=new Color32(229,219,196,255);
-        internal static readonly Color Gold=new Color32(186,151,98,255);
-        internal static readonly Color Muted=new Color32(144,160,161,255);
+        internal static readonly Color Paper=new Color32(245,243,239,255);
+        internal static readonly Color Gold=new Color32(231,126,112,255);
+        internal static readonly Color Muted=new Color32(203,204,205,255);
         static readonly Dictionary<int,Sprite> sprites=new();
         static Texture2D ui,inventory;
         static Font body,title;
@@ -71,6 +74,9 @@ namespace EscapeFromSahur
             Stretch(r);
             var text=r.gameObject.AddComponent<Text>();
             text.font=heading?Title:Body;
+            text.resizeTextForBestFit=true;
+            text.resizeTextMinSize=Mathf.Min(size,20);
+            text.resizeTextMaxSize=size;
             text.text=value; text.fontSize=size; text.color=color??Paper;
             text.alignment=align; text.raycastTarget=false;
             text.supportRichText=false;
@@ -90,7 +96,8 @@ namespace EscapeFromSahur
             bool primary=false,int icon=-1,bool enabled=true)
         {
             var r=At(parent,"Button "+caption,x,y,w,h);
-            var image=Paint(r,Color.white,Art(primary?0:1),true);
+            var image=Paint(r,primary?Crimson:Neutral,null,true);
+            Paint(At(r,"Edge",0,h-3,w,3),primary?new Color(.86f,.22f,.17f):new Color(.38f,.39f,.39f));
             var b=r.gameObject.AddComponent<Button>();
             b.targetGraphic=image;
             var colors=b.colors;
@@ -103,7 +110,8 @@ namespace EscapeFromSahur
             if(icon>=0) Icon(r,icon,caption.Length==0?(w-40)/2:18,(h-40)/2,40);
             label.resizeTextForBestFit=true;
             label.resizeTextMinSize=17;
-            label.resizeTextMaxSize=primary?30:24;
+            label.resizeTextMaxSize=h>=115?48:h>=80?38:32;
+            label.fontSize=label.resizeTextMaxSize;
             r.gameObject.AddComponent<MenuButtonMotion>();
             return b;
         }

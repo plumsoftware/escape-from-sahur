@@ -3,11 +3,11 @@
     {
       "name": "OpenUPM",
       "url": "https://package.openupm.com",
-      "scopes": ["com.yandex.mobileads", "com.google.external-dependency-manager"]
+      "scopes": ["com.yandex.mobileads"]
     }
   ],
   "dependencies": {
-    "com.google.external-dependency-manager": "1.2.190",
+    "com.unity.external-dependency-manager": "2.2.0",
     "com.yandex.mobileads": "8.8.0",
     "com.unity.collab-proxy": "2.15.0",
     "com.unity.ide.rider": "3.1.2",

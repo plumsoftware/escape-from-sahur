@@ -1,0 +1,130 @@
+using System.IO;
+using UnityEngine;
+
+namespace EscapeFromSahur
+{
+    // Source coordinates are in metres before fitting to the existing agent capsule.
+    public sealed class SahurRig : MonoBehaviour
+    {
+        readonly Transform[] joints=new Transform[8];
+        Mesh mesh;
+        Material wood;
+        Vector3 rest;
+        float clock,cycle,move;
+        int step;
+        static Vector3 Fit(float x,float y,float z)=>new Vector3(x-.02f,y,z+.04f)*2;
+
+        internal Material Bind()
+        {
+            var source=transform.Find("Harness").GetComponent<Renderer>();
+            wood=new Material(source.sharedMaterial);
+            wood.SetTexture("_BaseMap",Resources.Load<Texture2D>("SahurWood"));
+            wood.SetColor("_BaseColor",Color.white);
+            wood.DisableKeyword("_NORMALMAP");
+            wood.SetFloat("_Smoothness",.19f);
+            wood.EnableKeyword("_EMISSION");
+            foreach(var part in GetComponentsInChildren<Renderer>()) part.enabled=false;
+            void Joint(int i,string id,int parent,Vector3 position)
+            {
+                var bone=joints[i]=new GameObject(id).transform;
+                bone.SetParent(transform,false);
+                bone.localPosition=position;
+                if(parent>=0) bone.SetParent(joints[parent],true);
+            }
+            Joint(0,"Sahur",-1,Fit(.02f,.37f,-.04f));
+            Joint(1,"Shoulder • bat",0,Fit(-.09f,.635f,-.074f));
+            Joint(2,"Bat grip",1,Fit(-.133f,.401f,-.055f));
+            Joint(3,"Free arm",0,Fit(.135f,.635f,-.035f));
+            Joint(4,"Hip L",0,Fit(-.033f,.37f,-.06f));
+            Joint(5,"Hip R",0,Fit(.077f,.37f,-.03f));
+            Joint(6,"Knee L",4,Fit(-.033f,.19f,-.06f));
+            Joint(7,"Knee R",5,Fit(.077f,.19f,-.03f));
+            rest=joints[0].localPosition;
+            using var input=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Sahur").bytes));
+            int count=input.ReadInt32(),length=input.ReadInt32();
+            var vertices=new Vector3[count];
+            var normals=new Vector3[count];
+            var uv=new Vector2[count];
+            var skin=new BoneWeight[count];
+            var triangles=new int[length];
+            var poses=new Matrix4x4[joints.Length];
+            for(int i=0;i<poses.Length;i++) poses[i]=joints[i].worldToLocalMatrix*transform.localToWorldMatrix;
+            float Read()=>input.ReadSingle();
+            for(int i=0;i<count;i++)
+            {
+                float x=Read(),y=Read(),z=Read();
+                vertices[i]=Fit(x,y,z);
+                normals[i]=new Vector3(Read(),Read(),Read()).normalized;
+                uv[i]=new Vector2(Read(),Read());
+                skin[i]=Weights(x,y,z);
+            }
+            for(int i=0;i<length;i++) triangles[i]=input.ReadInt32();
+            mesh=new Mesh {name="Tung Tung Tung Sahur",vertices=vertices,normals=normals,uv=uv,
+                triangles=triangles,bindposes=poses,boneWeights=skin};
+            var body=gameObject.AddComponent<SkinnedMeshRenderer>();
+            body.sharedMesh=mesh;
+            body.bones=joints;
+            body.rootBone=transform;
+            body.sharedMaterial=wood;
+            body.localBounds=new Bounds(Vector3.up*1.35f,new Vector3(3.6f,3.8f,3.8f));
+            return wood;
+        }
+
+        static BoneWeight Weights(float x,float y,float z)
+        {
+            BoneWeight Blend(int a,int b,float t)
+            {
+                t=Mathf.SmoothStep(0,1,t);
+                return new BoneWeight {boneIndex0=t>.5f?b:a,boneIndex1=t>.5f?a:b,
+                    weight0=Mathf.Max(t,1-t),weight1=Mathf.Min(t,1-t)};
+            }
+            if(y<.71f && x<-.093f && (y>.3f || y>.095f && z>.08f))
+            {
+                if(y<.49f) return Blend(2,1,(y-.438f)/.045f);
+                return Blend(1,0,(y-.565f)/.108f);
+            }
+            if(y>.32f && y<.7f && x>.135f) return Blend(3,0,(y-.565f)/.108f);
+            if(y<.39f)
+            {
+                int hip=x<.02f?4:5;
+                if(y<.26f) return Blend(hip+2,hip,(y-.156f)/.073f);
+                return Blend(hip,0,(y-.316f)/.065f);
+            }
+            return Blend(0,0,0);
+        }
+
+        internal bool Pose(float speed,float dt,float swing,bool stunned=false,bool portrait=false,float recovery=0)
+        {
+            clock+=dt;
+            move=Mathf.MoveTowards(move,Mathf.Clamp01(speed*2),dt*8);
+            cycle+=dt*speed*Mathf.PI/Mathf.Lerp(.48f,.78f,Mathf.Clamp01(speed/4));
+            float stride=Mathf.Sin(cycle)*move;
+            float breath=Mathf.Sin(clock*1.8f);
+            float watch=portrait?Mathf.SmoothStep(0,1,.5f+.5f*Mathf.Cos(clock*.71f)):0;
+            float raise=swing<0?0:Mathf.SmoothStep(0,1,swing/.64f);
+            float hit=swing<0?0:Mathf.SmoothStep(0,1,(swing-.64f)/.36f);
+            if(swing<0 && recovery>0) raise=hit=Mathf.SmoothStep(0,1,recovery);
+            float angle=24+10*Mathf.Clamp01(speed/4);
+            joints[0].localPosition=rest+Vector3.up*(.008f*breath+.038f*stride*stride);
+            joints[0].localRotation=Quaternion.Euler(stunned?19:move*4+breath-6*raise+12*hit,
+                watch*24+stride*4-22*raise+28*hit,2*stride);
+            for(int i=0;i<2;i++)
+            {
+                float phase=cycle+i*Mathf.PI;
+                float bend=Mathf.Max(0,Mathf.Cos(phase))*move*32;
+                joints[4+i].localRotation=Quaternion.Euler(-angle*Mathf.Sin(phase)*move-bend*.45f,0,0);
+                joints[6+i].localRotation=Quaternion.Euler(bend,0,0);
+            }
+            joints[1].localRotation=Quaternion.Euler(13*stride-4+2*breath-34*watch-151*raise+51*hit,
+                16*hit,-9-16*raise+41*hit);
+            joints[2].localRotation=Quaternion.Euler(9*breath-12*watch-38*raise+85*hit,0,0);
+            joints[3].localRotation=Quaternion.Euler(-22*stride-6-2*breath-39*raise+48*hit,0,7);
+            int now=Mathf.FloorToInt(cycle/Mathf.PI+.5f);
+            bool foot=now!=step && move>.15f;
+            step=now;
+            return foot;
+        }
+        void OnDestroy() { if(mesh) Destroy(mesh); if(wood) Destroy(wood); }
+    }
+}
+

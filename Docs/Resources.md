@@ -21,7 +21,11 @@
 
 - Unity и URP поставляют шейдер Lit, рендеринг, компоненты и стандартный шрифт. Применяются условия используемой лицензии Unity.
 - [Yandex Mobile Ads Unity 8.8.0](https://github.com/yandexmobile/yandex-ads-unity-plugin/tree/8.8.0) и адаптер выручки AppMetrica 1.0.0 подключаются через реестр, исходники SDK в этом репозитории не распространяются. [Условия Яндекса](https://legal.yandex.com/partner_ch/).
-- [Google External Dependency Manager 1.2.190](https://github.com/googlesamples/unity-jar-resolver) подключается через OpenUPM. Лицензия Apache 2.0, сведения об авторстве поставляются в пакете.
+- [Unity External Dependency Manager 2.2.0](https://docs.unity3d.com/Packages/com.unity.external-dependency-manager@2.2/manual/index.html) подключается через Unity Registry.
+
+## Сахур
+
+[Tung Tung Tung Sahur](https://sketchfab.com/3d-models/tung-tung-tung-sahur-1b552c9f781b4c19bbfcc28f1dbba80b) — Scromniyboy, Sketchfab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Исходный GLB предоставлен пользователем. Для игры упрощена сетка, извлечена базовая текстура, добавлены скелет и процедурная анимация. Файлы в Resources — Sahur.bytes и SahurWood.png. SahurRig подключается в меню и в Manor при запуске.
 
 ## Что требует приёмки
 

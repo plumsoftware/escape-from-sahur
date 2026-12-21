@@ -21,7 +21,7 @@ namespace EscapeFromSahur
         internal static RunSnapshot resume;
         internal static bool prepare,noUpgrades;
         internal static int supplies;
-        enum Page { Home,Hub,Setup,Loadout,Store,Notes,Badges,Daily,Profile,Settings,Plan }
+        enum Page { Home,SaveChoice,Hub,Setup,Loadout,Store,Notes,Badges,Daily,Profile,Settings,Plan }
         Page page;
         readonly Stack<Page> history=new();
         RunSnapshot saved;
@@ -79,7 +79,7 @@ namespace EscapeFromSahur
             if(!menu) return;
             if(Screen.safeArea!=lastSafe) { ApplySafe(); Canvas.ForceUpdateCanvases(); Render(); }
             if(fade) fade.alpha=Mathf.MoveTowards(fade.alpha,1,Time.unscaledDeltaTime*5);
-            if(wallet) wallet.text=P.shards.ToString("N0");
+            if(wallet) wallet.text=Balance();
             if(statusText && Time.unscaledTime>statusUntil) statusText.text="";
             if(!loading && Keyboard.current?.escapeKey.wasPressedThisFrame==true) Back();
             if(DisplayPolicy.Portrait) menu.enabled=false; else menu.enabled=true;
@@ -110,24 +110,34 @@ namespace EscapeFromSahur
             float w=Width-84,h=Height-46;
             if(page==Page.Home) { Home(w,h); return; }
             var shade=Node(screen,"Scrim");Stretch(shade,-180,-160,-180,-160);
-            Paint(shade,new Color(.01f,.025f,.035f,.77f));
-            Icon(screen,13,0,0,66);
-            Button(screen,P.nickname+"   /   "+T("Ур. ","Lv. ")+P.Level,()=>Go(Page.Profile),64,0,258,64);
-            Icon(screen,7,w-424,6,46);
-            wallet=Text(At(screen,"Wallet",w-371,0,150,64),P.shards.ToString("N0"),25,Paper,true,TextAnchor.MiddleRight);
-            Button(screen,T("Назад","Back"),Back,w-202,0,202,64,false,5);
-            statusText=Text(At(screen,"Status",0,h-34,w-180,30),"",18,Muted);
+            Paint(shade,new Color(.01f,.012f,.014f,.86f));
+            if(page==Page.SaveChoice)
+            {
+                float width=Mathf.Min(920,w*.76f),x=(w-width)/2,y=(h-680)/2;
+                Text(At(screen,"Title",x,y,width,118),T("ИГРА","GAME"),76,Paper,true,TextAnchor.MiddleCenter);
+                Text(At(screen,"Save details",x,y+121,width,76),
+                    T("Сохранённая игра   /   ","Saved game   /   ")+ModeName(Mathf.Max(0,Array.IndexOf(Modes,saved.mode))),
+                    38,Muted,true,TextAnchor.MiddleCenter);
+                Button(screen,T("ПРОДОЛЖИТЬ ИГРУ","CONTINUE GAME"),()=>Launch(true),x,y+228,width,142,true);
+                Button(screen,T("НОВАЯ ИГРА","NEW GAME"),()=>Go(Page.Setup),x,y+394,width,142);
+                Button(screen,T("Назад","Back"),Back,x+width*.24f,y+562,width*.52f,108);
+                return;
+            }
+            if(page!=Page.Hub) Button(screen,T("Профиль","Profile"),()=>Go(Page.Hub),0,0,290,86);
+            ShowWallet(w-740);
+            Button(screen,T("Назад","Back"),Back,w-280,0,280,86,false,5);
+            statusText=Text(At(screen,"Status",0,h-34,w-300,34),"",25,Muted);
             Label(screen,"PLUM SOFTWARE  /  "+Application.version,w-280,h-32,280,28,15,Muted);
             string title=page switch {
-                Page.Hub=>T("ДОСЬЕ ПАНСИОНАТА","SANATORIUM DOSSIER"),
+                Page.Hub=>T("ПРОФИЛЬ И НАГРАДЫ","PROFILE & REWARDS"),
                 Page.Setup=>T("01    /    ВЫБОР СЛОЖНОСТИ","01    /    DIFFICULTY"),Page.Loadout=>T("02    /    ПРИПАСЫ","02    /    LOADOUT"),
-                Page.Store=>T("СНАРЯЖЕНИЕ","EQUIPMENT"),Page.Notes=>T("АРХИВ ПАНСИОНАТА","SANATORIUM ARCHIVE"),
+                Page.Store=>T("МАГАЗИН","SHOP"),Page.Notes=>T("АРХИВ ПАНСИОНАТА","SANATORIUM ARCHIVE"),
                 Page.Badges=>T("ДОСТИЖЕНИЯ","ACHIEVEMENTS"),Page.Daily=>T("ЗАДАНИЯ НОЧИ","NIGHT MISSIONS"),
-                Page.Profile=>T("ДОСЬЕ ИГРОКА","PLAYER DOSSIER"),Page.Settings=>T("НАСТРОЙКИ","SETTINGS"),
+                Page.Profile=>T("СТАТИСТИКА ИГРОКА","PLAYER STATS"),Page.Settings=>T("НАСТРОЙКИ","SETTINGS"),
                 _=>T("ПЛАН ПАНСИОНАТА","SANATORIUM MAP")};
             Label(screen,title,6,92,w-12,66,42,Paper,true);
-            var sheet=At(screen,"Content panel",0,169,w,h-216);
-            Paint(sheet,new Color(.04f,.075f,.09f,.95f));
+            var sheet=At(screen,"Content panel",0,158,w,h-202);
+            Paint(sheet,Surface);
             var line=At(sheet,"Brass rule",0,0,w,2);Paint(line,Gold);
             viewport=Node(sheet,"Content"); Stretch(viewport,26,22,26,22);
             Canvas.ForceUpdateCanvases();
@@ -152,50 +162,58 @@ namespace EscapeFromSahur
                 nextPage.interactable=listPage+1<pages;
             }
         }
+        string Balance()=>T("Осколки  ","Shards  ")+P.shards.ToString("N0");
+        void ShowWallet(float x)
+        {
+            Icon(screen,7,x,6,74);
+            wallet=Text(At(screen,"Balance",x+82,0,364,86),Balance(),38,Color.white,true);
+            wallet.gameObject.AddComponent<Shadow>().effectDistance=new Vector2(2,-3);
+        }
         void Home(float w,float h)
         {
-            float left=Mathf.Min(490,w*.43f);
-            float top=(h-590)*.5f;
+            float width=Mathf.Min(w*.45f,h*.8f);
+            float x=w*.035f;
+            float top=h*.035f;
             if(!P.english)
             {
-                var logo=At(screen,"Game title artwork",0,top,left,320).gameObject.AddComponent<RawImage>();
-                logo.texture=Resources.Load<Texture2D>("MenuArt/Logo");
+                var logo=At(screen,"Title",x,top,width,width*.5f).gameObject.AddComponent<RawImage>();
+                logo.texture=Resources.Load<Texture2D>("MenuArt/Title");
                 logo.raycastTarget=false;
-                float ratio=(float)logo.texture.width/logo.texture.height;
-                float width=Mathf.Min(left,320*ratio);
-                logo.rectTransform.sizeDelta=new Vector2(width,width/ratio);
-                logo.rectTransform.anchoredPosition=new Vector2((left-width)/2,-top-(320-width/ratio)/2);
             }
-            else Label(screen,"ESCAPE\nFROM SAHUR",0,top,left,295,76,Paper,true);
-            Button(screen,T("ИГРАТЬ","PLAY"),PlayEntry,0,top+350,left,100,true,4);
-            Button(screen,T("ДОСЬЕ","DOSSIER"),()=>Go(Page.Hub),0,top+468,left,94,false,9);
-            Button(screen,"",()=>Go(Page.Settings),w-90,0,90,84,false,6);
+            else Text(At(screen,"Title",x,top,width,width*.5f),"ESCAPE\nFROM SAHUR",94,Color.white,true,TextAnchor.MiddleCenter);
+            void Link(string title,Action click,float left,float y,float size,float height,int font)
+            {
+                var link=Button(screen,title,click,left,y,size,height,title==T("ИГРАТЬ","PLAY"));
+                var caption=link.GetComponentInChildren<UnityEngine.UI.Text>();
+                caption.resizeTextMaxSize=font;
+                caption.fontSize=font;
+            }
+            ShowWallet(w-420);
+            Link(T("ИГРАТЬ","PLAY"),PlayEntry,x,h*.46f,width,h*.152f,78);
+            Link(T("МАГАЗИН","SHOP"),()=>Go(Page.Store),x,h*.632f,width,h*.145f,62);
+            Link(T("НАСТРОЙКИ","SETTINGS"),()=>Go(Page.Settings),x,h*.797f,width,h*.145f,62);
+            Link(T("ПРОФИЛЬ","PROFILE"),()=>Go(Page.Hub),w-332,h-116,332,112,44);
         }
         void PlayEntry()
         {
             if(saved==null) { Go(Page.Setup); return; }
-            Modal(T("ПРОДОЛЖИТЬ НОЧЬ?","CONTINUE THE NIGHT?"),
-                T("В пансионате осталась незавершённая партия.","You have an unfinished run at the sanatorium."),
-                T("Продолжить","Continue"),()=>Launch(true));
-            var card=dialog.GetChild(0);
-            Button(card,T("Новая игра","New game"),()=>{CloseDialog();Go(Page.Setup);},62,300,614,62);
+            Go(Page.SaveChoice);
         }
         void HubPage()
         {
             float w=ContentWidth;
-            var tiles=new[]{T("Снаряжение","Equipment"),T("Коллекция","Collection"),T("Достижения","Achievements"),
-                T("Задания","Missions"),T("Профиль","Profile"),T("Подарок дня","Daily gift")};
-            var pages=new[]{Page.Store,Page.Notes,Page.Badges,Page.Daily,Page.Profile};
-            float cell=(w-20)/2;
-            for(int i=0;i<6;i++)
-            {
-                int n=i;float x=i%2*(cell+20),y=i/2*144;
-                var card=At(viewport,"Dossier "+i,x,y,cell,130);
-                Paint(card,new Color(.08f,.13f,.145f,.96f));
-                Icon(card,i<4?8+i:i==4?13:12,18,16,96);
-                Button(card,tiles[i],()=>{if(n==5)Gift();else Go(pages[n]);},125,26,cell-149,78);
-                if(i==5 && P.lastGift<Today)Label(card,"+"+Gifts[P.gift],23,100,95,24,17,Gold);
+            void Credits() {
+                Modal("Tung Tung Tung Sahur","Scromniyboy  /  Sketchfab  /  CC BY 4.0\n"+
+                    T("Адаптация сетки, скелет и анимации для игры.","Mesh adapted, rigged and animated for the game."),
+                    T("Источник","Source"),()=>Application.OpenURL("https://sketchfab.com/3d-models/tung-tung-tung-sahur-1b552c9f781b4c19bbfcc28f1dbba80b"));
+                Button(dialog.GetChild(0),"CC BY 4.0",()=>Application.OpenURL("https://creativecommons.org/licenses/by/4.0/"),220,344,680,91);
             }
+            string[] names={T("Статистика","Statistics"),T("Записки","Notes"),T("Достижения","Achievements"),
+                T("Задания","Missions"),T("Подарок дня","Daily gift"),T("Автор модели","Model credits")};
+            Action[] actions={()=>Go(Page.Profile),()=>Go(Page.Notes),()=>Go(Page.Badges),()=>Go(Page.Daily),Gift,Credits};
+            float cell=(w-26)/2,row=(viewport.rect.height-36)/3;
+            for(int i=0;i<6;i++)
+                Button(viewport,names[i],actions[i],i%2*(cell+26),i/2*(row+18),cell,row,i==4 && P.lastGift<Today);
         }
         void Gift()
         {
@@ -233,13 +251,13 @@ namespace EscapeFromSahur
             Paint(dialog,new Color(0,0,0,.78f),null,true);
             var card=Node(dialog,"Dialog");
             card.anchorMin=card.anchorMax=card.pivot=Vector2.one*.5f;
-            card.sizeDelta=new Vector2(740,500);
-            Paint(card,Color.white,Art(2),true);
-            if(icon>=0)Icon(card,icon,320,36,100);
-            Label(card,title,70,icon>=0?148:74,600,64,35,Paper,true);
-            Label(card,description,70,icon>=0?212:160,600,130,24,Muted);
-            Button(card,accept,()=>{CloseDialog();action();},62,370,350,78,true);
-            Button(card,T("Назад","Back"),CloseDialog,426,370,250,78);
+            card.sizeDelta=new Vector2(1120,626);
+            Paint(card,Surface,null,true);
+            Paint(At(card,"Rule",0,0,1120,6),Crimson);
+            Text(At(card,"Title",42,42,1036,113),title,53,Paper,true,TextAnchor.MiddleCenter);
+            Text(At(card,"Message",75,166,970,165),description,35,Muted,false,TextAnchor.MiddleCenter);
+            Button(card,accept,()=>{CloseDialog();action();},48,464,570,124,true);
+            Button(card,T("Назад","Back"),CloseDialog,644,464,428,124);
         }
         void CloseDialog() {if(dialog){dialog.gameObject.SetActive(false);Destroy(dialog.gameObject);dialog=null;}}
         RectTransform Scroll(float top=0)
@@ -277,7 +295,7 @@ namespace EscapeFromSahur
             int index=rowCount++;
             if(index/2!=listPage)r.gameObject.SetActive(false);
             r.gameObject.AddComponent<LayoutElement>().preferredHeight=height;
-            Paint(r,new Color(.085f,.13f,.145f,.96f));
+            Paint(r,Neutral);
             Paint(At(r,"Brass spine",0,9,3,height-18),Gold);
             return r;
         }

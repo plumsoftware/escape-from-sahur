@@ -45,11 +45,13 @@ namespace EscapeFromSahur
             var card=Node(dim,"Loading dialog");
             card.anchorMin=card.anchorMax=card.pivot=Vector2.one*.5f;
             card.sizeDelta=new Vector2(740,470);
-            Paint(card,Color.white,Art(2),true);
+            Paint(card,Surface,null,true);
+            Paint(At(card,"Rule",0,0,740,5),Crimson);
+            card.localScale=Vector3.one*1.32f;
             Icon(card,15,327,38,86);
             spinner=(RectTransform)card.GetChild(card.childCount-1);
-            title=Text(At(card,"Title",70,146,600,63),T("ПОДГОТОВКА","PREPARING"),34,Paper,true,TextAnchor.MiddleCenter);
-            detail=Text(At(card,"Details",70,220,600,70),T("Подождите немного","Please wait a moment"),22,Muted,false,TextAnchor.MiddleCenter);
+            title=Text(At(card,"Title",70,146,600,63),T("ПОДГОТОВКА","PREPARING"),39,Paper,true,TextAnchor.MiddleCenter);
+            detail=Text(At(card,"Details",70,220,600,70),T("Подождите немного","Please wait a moment"),26,Muted,false,TextAnchor.MiddleCenter);
             Paint(At(card,"Progress rail",100,320,540,5),new Color(.25f,.28f,.28f));
             fill=At(card,"Progress",100,320,60,5);Paint(fill,Gold);
             Label(card,T("Найдите укрытие раньше, чем оно понадобится.","Find a hiding place before you need one."),76,362,588,60,20,Muted);

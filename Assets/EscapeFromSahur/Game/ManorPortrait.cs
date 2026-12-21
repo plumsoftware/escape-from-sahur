@@ -9,7 +9,8 @@ namespace EscapeFromSahur
     {
         internal static bool Loading { get; private set; }
         Camera lens;
-        Transform actor, torso, left, right, bell;
+        Transform actor;
+        SahurRig rig;
         Light key;
         Vector3 eye, mark;
         RawImage curtain;
@@ -46,13 +47,7 @@ namespace EscapeFromSahur
                 foreach(var lamp in root.GetComponentsInChildren<Light>()) lamp.enabled=false;
                 foreach(var fixture in root.GetComponentsInChildren<Target>()) fixture.enabled=false;
                 actor=model;
-                torso=actor.Find("Harness");
-                left=actor.Find("Arm-1");
-                right=actor.Find("Arm1");
-                bell=actor.Find("Chest");
-                left.SetParent(torso,true);
-                right.SetParent(torso,true);
-                bell.SetParent(torso,true);
+                rig=actor.gameObject.AddComponent<SahurRig>(); rig.Bind();
                 mark=room.position+new Vector3(.65f,0,.2f);
                 eye=mark+new Vector3(-3.45f,1.19f,-.45f);
                 lens.fieldOfView=46;
@@ -83,18 +78,12 @@ namespace EscapeFromSahur
             var prefs=PlayerProfile.P;
             clock+=Time.unscaledDeltaTime;
             float t=clock;
-            float breath=Mathf.Sin(t*1.67f);
-            float listen=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.37f,.94f,Mathf.Cos(t*.65f)));
             float sway=prefs.motion?Mathf.Sin(t*.39f):0;
             lens.transform.position=eye+new Vector3(.065f*sway,.026f*sway,.055f*sway);
             float yaw=Mathf.Atan(.38f*lens.aspect*Mathf.Tan(lens.fieldOfView*Mathf.Deg2Rad*.5f))*Mathf.Rad2Deg;
             lens.transform.rotation=Quaternion.LookRotation(mark+Vector3.up*1.25f-lens.transform.position)*Quaternion.Euler(0,-yaw,0);
             actor.SetPositionAndRotation(mark,Quaternion.LookRotation(Vector3.ProjectOnPlane(eye-mark,Vector3.up)));
-            torso.localPosition=new Vector3(.025f*Mathf.Sin(t*.86f),.014f*breath,0);
-            torso.localRotation=Quaternion.Euler(2+breath*1.6f,27*(1-listen)+3*Mathf.Sin(t),-1.6f*listen);
-            left.localRotation=Quaternion.Euler(-9+4*breath,0,-8);
-            right.localRotation=Quaternion.Euler(-12-56*listen-3*breath,0,9+8*listen);
-            bell.localRotation=Quaternion.Euler(6*Mathf.Sin(t*1.67f-.6f),0,4*Mathf.Sin(t*.86f));
+            rig.Pose(0,Time.unscaledDeltaTime,-1,portrait:true);
             key.intensity=6+(prefs.flashes?.35f*Mathf.Sin(t*3)*Mathf.Sin(t*4.3f):0);
             if(curtain.enabled)
             {
@@ -104,3 +93,4 @@ namespace EscapeFromSahur
         }
     }
 }
+

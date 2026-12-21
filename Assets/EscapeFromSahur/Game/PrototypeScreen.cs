@@ -162,10 +162,13 @@ namespace EscapeFromSahur
                 nextPage.interactable=listPage+1<pages;
             }
         }
-        string Balance()=>T("Осколки  ","Shards  ")+P.shards.ToString("N0");
+        string Balance()=>T("Монеты  ","Coins  ")+P.shards.ToString("N0");
         void ShowWallet(float x)
         {
-            Icon(screen,7,x,6,74);
+            var coin=At(screen,"Coin",x,6,74,74).gameObject.AddComponent<RawImage>();
+            coin.texture=Resources.Load<Texture2D>("MenuArt/Actions");
+            coin.uvRect=new Rect(.251f,.001f,.248f,.248f);
+            coin.raycastTarget=false;
             wallet=Text(At(screen,"Balance",x+82,0,364,86),Balance(),38,Color.white,true);
             wallet.gameObject.AddComponent<Shadow>().effectDistance=new Vector2(2,-3);
         }
@@ -219,7 +222,7 @@ namespace EscapeFromSahur
         {
             bool available=P.lastGift<Today && Today>=P.day;
             Modal(T("ПОДАРОК ДНЯ","DAILY GIFT"),available?
-                T("Небольшой запас на следующую ночь.\nСегодня: ","A little help for the next night.\nToday: ")+"+"+Gifts[P.gift]:
+                T("Монеты в подарок сегодня: ","Daily coin reward: ")+"+"+Gifts[P.gift]:
                 T("Вы уже забрали подарок. Возвращайтесь завтра.","You have claimed today's gift. Come back tomorrow."),
                 available?T("Забрать","Claim"):T("Закрыть","Close"),()=>{if(available)P.Claim();Render();},12);
         }

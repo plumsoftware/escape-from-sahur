@@ -149,7 +149,7 @@ namespace EscapeFromSahur
             result=T("Время ","Time ")+elapsed.ToString("F1")+T(" с   Поимки "," s   Captures ")+catches+
                 (record?T("   Рекорд!","   Record!"):"")+"\n"+
                 $"{basis} × {normal.reward} = {earned}   +   {bonus}   +   {daily} "+T("за задания","from missions")+
-                "\n"+T("Всего ","Total ")+(earned+bonus+daily)+"   •   XP +"+experience+"\n"+
+                "\n"+T("Всего монет: ","Total coins: ")+(earned+bonus+daily)+"   •   XP +"+experience+"\n"+
                 T("Задания ","Missions ")+string.Join("   ",P.tasks.Select((id,i)=>P.progress[i]+"/"+Goals[id]))+
                 "\n"+badges+(unlocked>2?" +"+(unlocked-2):"");
             if(!P.Save()) result=T("Не удалось сохранить награды","Could not save rewards");

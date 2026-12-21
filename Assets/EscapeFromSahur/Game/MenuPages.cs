@@ -103,7 +103,7 @@ namespace EscapeFromSahur
                 T("Меняет только внешний вид фонаря.","Changes the appearance of the flashlight.");
             Label(viewport,description,left,170,w-left,110,34,Paper);
             string buy=max?T("Максимальный уровень","Maximum level"):equipped?T("Выбрано","Equipped"):
-                price==0?T("Выбрать","Equip"):T("Купить за ","Buy for ")+price+T(" осколков"," shards");
+                price==0?T("Выбрать","Equip"):T("Купить за ","Buy for ")+price+T(" монет"," coins");
             Button(viewport,buy,()=>Purchase(i),left,295,w-left-14,108,true,-1,!max && !equipped);
             Button(viewport,T("‹  Предыдущий","‹  Previous"),()=>{listPage--;Render();},0,h-101,w*.34f,98,false,-1,listPage>0);
             Text(At(viewport,"Item number",w*.34f,h-101,w*.32f,98),(listPage+1)+" / "+count,41,Paper,true,TextAnchor.MiddleCenter);
@@ -113,12 +113,12 @@ namespace EscapeFromSahur
         {
             if(P.Price(n)>P.shards)
             {
-                Modal(T("НЕ ХВАТАЕТ ОСКОЛКОВ","NOT ENOUGH SHARDS"),
-                    T("Исследуйте комнаты и завершайте партии, чтобы пополнить запас.","Explore rooms and finish runs to earn more shards."),
+                Modal(T("НЕ ХВАТАЕТ МОНЕТ","NOT ENOUGH COINS"),
+                    T("Исследуйте комнаты и завершайте партии, чтобы заработать монеты.","Explore rooms and finish runs to earn more coins."),
                     T("Понятно","Understood"),()=>{},7);
                 return;
             }
-            Modal(Product(n),T("Стоимость: ","Price: ")+P.Price(n)+T(" осколков. Подтвердить покупку?"," shards. Confirm purchase?"),
+            Modal(Product(n),T("Стоимость: ","Price: ")+P.Price(n)+T(" монет. Подтвердить покупку?"," coins. Confirm purchase?"),
                 P.Price(n)>0?T("Купить","Buy"):T("Выбрать","Equip"),()=>{
                     if(P.Buy(n)){Render();Toast(T("Готово.","Done."));}
                     else Toast(T("Покупка не выполнена.","Purchase failed."));
@@ -170,7 +170,7 @@ namespace EscapeFromSahur
                 Label(r,"+"+(i+1)*50,w-168,44,140,62,34,Gold,true);
             }
             var bonus=Row(list,"All missions bonus",87);
-            Icon(bonus,12,22,10,64);Label(bonus,T("Все три задания: ещё +100 осколков","Complete all three: +100 extra shards"),110,8,w-145,66,24,Gold);
+            Icon(bonus,12,22,10,64);Label(bonus,T("За все три задания — ещё 100 монет","Complete all three: +100 extra coins"),110,8,w-145,66,24,Gold);
         }
         void SettingsPage()
         {

@@ -54,7 +54,7 @@ namespace EscapeFromSahur
             detail=Text(At(card,"Details",70,220,600,70),T("Подождите немного","Please wait a moment"),26,Muted,false,TextAnchor.MiddleCenter);
             Paint(At(card,"Progress rail",100,320,540,5),new Color(.25f,.28f,.28f));
             fill=At(card,"Progress",100,320,60,5);Paint(fill,Gold);
-            Label(card,T("Найдите укрытие раньше, чем оно понадобится.","Find a hiding place before you need one."),76,362,588,60,20,Muted);
+            Label(card,T("Наведите прицел на дверь, чтобы открыть её.","Aim at a door to open it."),76,362,588,60,20,Muted);
         }
         IEnumerator Transfer(string scene,bool level,bool continuing,Action failed)
         {
@@ -76,7 +76,7 @@ namespace EscapeFromSahur
                     Destroy(ads);
                     while(!Application.isFocused) yield return null;
                 }
-                title.text=level?T("ВОЗВРАЩАЕМСЯ В «ПРИЛИВ»","RETURNING TO TIDE"):T("ВОЗВРАЩАЕМСЯ В МЕНЮ","RETURNING TO THE MENU");
+                title.text=scene.EndsWith("Manor")?T("БОЛОТО","SWAMP"):T("ВОЗВРАЩАЕМСЯ В МЕНЮ","RETURNING TO THE MENU");
                 detail.text=T("Загружаем сцену и готовим окружение.","Loading the scene and preparing the environment.");
                 yield return null;
                 try { load=SceneManager.LoadSceneAsync(System.IO.Path.GetFileNameWithoutExtension(scene)); }

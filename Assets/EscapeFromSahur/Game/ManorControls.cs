@@ -10,47 +10,45 @@ namespace EscapeFromSahur
     {
         int pausePage;
         bool notesOpen;
-        static Rect Control(Rect r)
-        {
-            float extra=Mathf.Max(0,Area.width/Scale*.5f-640);
-            if(r.xMax<=338) r.x-=extra;
-            else if(r.x>=880) r.x+=extra;
-            if(P.left) r.x=1280-r.xMax;
-            if(P.large) { r.x-=4; r.y-=4; r.width+=8; r.height+=8; }
-            return r;
-        }
+        static Rect PauseReturn=>new Rect(24-Mathf.Max(0,Area.width/Scale*.5f-640),14,250,88);
         static Rect Side(int i)=>new Rect(54+i*396,324,380,112);
         static readonly Rect JournalTab=new(26,42,270,99);
         static Rect Option(int i)=>new Rect(102+(i%2)*548,120+(i/2)*111,528,96);
-        int leaf;
-        static readonly Rect Earlier=new(342,390,145,78),Later=new(966,390,145,78);
-        int LeafCount=>Mathf.Max(1,stats.notes.Count+(stats.Has(2)?1:0));
+        float notesOffset;
+        bool ReadingNotes=>paused?pausePage==1:journal && notesOpen;
+        static readonly Rect NotesArea=new(310,28,916,486);
+        int NoteCount=>stats.notes.Count+(stats.Has(2)?1:0);
+        float NotesLimit=>Mathf.Max(0,NoteCount*215-NotesArea.height);
+        void ScrollNotes(float delta)=>notesOffset=Mathf.Clamp(notesOffset+delta,0,NotesLimit);
         void Notebook()
         {
-            leaf=Mathf.Clamp(leaf,0,LeafCount-1);
-            string heading=T("ЗАПИСКИ","NOTES"),body=T("Записок пока нет","No notes yet");
-            int index=0;
-            foreach(var id in stats.notes)
+            ScrollNotes(0);
+            GUI.BeginGroup(NotesArea);
+            if(NoteCount==0) Letter(new Rect(0,120,880,190),T("Записок пока нет","No notes yet"),36,MenuVisuals.Muted);
+            int i=0;
+            void Entry(string heading,string body)
             {
-                if(index++!=leaf) continue;
-                heading+="   /   "+id;
-                body=Texts.Note(id)+(id=="U6"?"   "+frequency:"");
-                break;
+                float y=i++*215-notesOffset;
+                if(y>NotesArea.height || y+205<0)return;
+                Plaque(new Rect(0,y,892,200),1,1);
+                Letter(new Rect(20,y+4,852,60),heading,34,MenuVisuals.Gold);
+                Letter(new Rect(20,y+61,852,130),body,28,MenuVisuals.Paper);
             }
-            if(stats.Has(2) && leaf==stats.notes.Count)
+            if(stats.Has(2))
             {
-                string floor=soundMap.RoomAt(Feet).Substring(0,1);
-                heading=Texts.Product(2);
-                body="";
+                string floor=soundMap.RoomAt(Feet).Substring(0,1),rooms="";
                 foreach(var room in map.rooms)
-                    if(room.id.StartsWith(floor)) body+=room.id+" "+room.name+(room.id.EndsWith("3")?"\n":"     ");
+                    if(room.id.StartsWith(floor)) rooms+=room.id+" "+room.name+(room.id.EndsWith("3")?"\n":"     ");
+                Entry(Texts.Product(2),rooms);
             }
-            Glyph(new Rect(671,60,106,106),1,Color.white);
-            Letter(new Rect(301,171,846,60),heading,34,MenuVisuals.Gold);
-            Letter(new Rect(301,237,846,137),body,26,MenuVisuals.Paper);
-            if(leaf>0) Panel(Earlier,"‹",38);
-            Letter(new Rect(516,390,416,78),(leaf+1)+"   /   "+LeafCount,26,MenuVisuals.Gold);
-            if(leaf+1<LeafCount) Panel(Later,"›",38);
+            foreach(string id in stats.notes)
+                Entry(T("ЗАПИСКА   /   ","NOTE   /   ")+id,Texts.Note(id)+(id=="U6"?"   "+frequency:""));
+            if(NotesLimit>0)
+            {
+                float height=NotesArea.height*NotesArea.height/(NotesLimit+NotesArea.height);
+                Meter(new Rect(904,(NotesArea.height-height)*notesOffset/NotesLimit,8,height),1,MenuVisuals.Gold);
+            }
+            GUI.EndGroup();
         }
         readonly Dictionary<int,string> fingers=new();
         readonly HashSet<string> current=new(), previous=new();
@@ -58,18 +56,6 @@ namespace EscapeFromSahur
         bool Down(string key)=>current.Contains(key);
         bool Pressed(string key)=>Down(key) && !previous.Contains(key);
         bool Released(string key)=>!Down(key) && previous.Contains(key);
-        static Rect Area=>Screen.safeArea;
-        static float Scale=>Mathf.Max(.001f,Mathf.Min(Area.width/1280,Area.height/720));
-        static Vector2 Point(Vector2 screen)=>new Vector2(640,360)+Vector2.Scale(screen-Area.center,new Vector2(1,-1))/Scale;
-
-        static readonly (string key,string title,Rect box)[] Keys={
-            ("Esc","II",new Rect(1160,12,105,90)),("Tab","Журнал",new Rect(990,12,154,90)),
-            ("H","?",new Rect(882,12,92,90)),("C","Присесть",new Rect(24,128,138,121)),
-            ("E","Действие",new Rect(1099,400,165,155)),("G","Бросить",new Rect(1120,578,144,122)),
-            ("F","Фонарь",new Rect(947,578,144,122)),("1","1",new Rect(340,595,172,108)),
-            ("2","2",new Rect(520,595,172,108)),("3","3",new Rect(700,595,172,108))
-        };
-        static readonly int[] GlyphIds={0,1,2,5,6,7,8};
         readonly HashSet<int> liveTouches=new();
         readonly List<int> staleTouches=new();
         bool stickRun;
@@ -114,6 +100,11 @@ namespace EscapeFromSahur
             var mouse=Mouse.current;
             if(mouse!=null)
             {
+                if(ReadingNotes && NotesArea.Contains(Point(mouse.position.ReadValue())))
+                {
+                    ScrollNotes(-mouse.scroll.ReadValue().y*.8f);
+                    if(mouse.leftButton.isPressed)ScrollNotes(mouse.delta.ReadValue().y/Scale);
+                }
                 look=mouse.delta.ReadValue()*.105f;
                 if(Menu && mouse.leftButton.wasPressedThisFrame) MenuClick(Point(mouse.position.ReadValue()));
             }
@@ -138,7 +129,10 @@ namespace EscapeFromSahur
                     bool began=finger.press.wasPressedThisFrame;
                     if(Menu)
                     {
-                        if(began) { MenuClick(p); fingers[id]="dismiss"; return; }
+                        if(ReadingNotes && began && NotesArea.Contains(p)) fingers[id]="notes";
+                        else if(began) { MenuClick(p); fingers[id]="dismiss"; return; }
+                        else if(ReadingNotes && fingers.TryGetValue(id,out var noteRole) && noteRole=="notes")
+                            ScrollNotes(finger.delta.ReadValue().y/Scale);
                         continue;
                     }
                     if(began)
@@ -181,7 +175,7 @@ namespace EscapeFromSahur
                         lookOwner??=id;
                         if(lookOwner==id) look=began?Vector2.zero:finger.delta.ReadValue()*.16f/Scale;
                     }
-                    else if(role!="dismiss") current.Add(role);
+                    else if(role!="dismiss" && role!="notes") current.Add(role);
                 }
             }
             move=Vector2.ClampMagnitude(move,1);
@@ -191,16 +185,11 @@ namespace EscapeFromSahur
         static readonly Rect Main=new(98,561,530,116), Back=new(652,561,530,116);
         void MenuClick(Vector2 p)
         {
-            if((paused && pausePage==1) || (!paused && journal && notesOpen))
-            {
-                if(Earlier.Contains(p) && leaf>0) { leaf--;return; }
-                if(Later.Contains(p) && leaf+1<LeafCount) { leaf++;return; }
-            }
             if(paused || won || lost)
             {
                 if(paused && pausePage!=0)
                 {
-                    if(Back.Contains(p)) { pausePage=0; return; }
+                    if(PauseReturn.Contains(p)) { pausePage=0; return; }
                     if(pausePage==3 && Main.Contains(p))
                     {
                         started=false;
@@ -270,7 +259,6 @@ namespace EscapeFromSahur
             }
             return nearest.id+"   "+nearest.name;
         }
-        GUIStyle style;
         Vector3 noiseSpot;
         float noiseRadius,noiseUntil;
         void EasyCues()
@@ -358,7 +346,7 @@ namespace EscapeFromSahur
                         Panel(new Rect(240,175,800,230),T("Начать заново? Наград и возврата припасов не будет.","Restart? No rewards or supply refunds."),29);
                         Panel(Main,T("Заново","Restart"),27,true);
                     }
-                    Panel(Back,T("Назад","Back"));
+                    Panel(PauseReturn,T("‹   Назад","‹   Back"),36);
                 }
                 else if(paused || won || lost)
                 {

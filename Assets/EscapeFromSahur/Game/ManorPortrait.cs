@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace EscapeFromSahur
@@ -7,7 +6,6 @@ namespace EscapeFromSahur
     // Load the authored set without starting a run or consuming the player's loadout.
     public sealed class ManorPortrait : MonoBehaviour
     {
-        internal static bool Loading { get; private set; }
         Camera lens;
         Transform actor;
         SahurRig rig;
@@ -15,51 +13,36 @@ namespace EscapeFromSahur
         Vector3 eye, mark;
         RawImage curtain;
         float clock;
+        int sceneMask;
+        bool settingsVisible,home;
+        internal void SetMenuState(bool visible,bool onHome)
+        {
+            home=onHome;
+            settingsVisible=visible;
+            if(lens) lens.cullingMask=visible?0:sceneMask;
+        }
         internal void Open(RawImage fallback)
         {
             curtain=fallback;
             lens=GetComponentInChildren<Camera>();
-            if(!lens || !Application.CanStreamedLevelBeLoaded("Manor")) return;
-            Loading=true;
-            SceneManager.sceneLoaded+=Attach;
-            if(SceneManager.LoadSceneAsync("Manor",LoadSceneMode.Additive)==null) Release();
-        }
-        void Release()
-        {
-            Loading=false;
-            SceneManager.sceneLoaded-=Attach;
-        }
-        void OnDestroy()=>Release();
-        void Attach(Scene scene,LoadSceneMode mode)
-        {
-            if(mode!=LoadSceneMode.Additive || scene.name!="Manor") return;
-            Release();
-            foreach(var root in scene.GetRootGameObjects())
-            {
-                if(!root.TryGetComponent<PrototypeScreen>(out var preview)) continue;
-                preview.enabled=false;
-                root.GetComponentInChildren<Camera>().gameObject.SetActive(false);
-                var model=root.transform.Find("Bell");
-                Transform room=null;
-                foreach(Transform child in root.transform)
-                    if(child.name.StartsWith("G4 ")) room=child;
-                if(!room || !model) return;
-                foreach(var lamp in root.GetComponentsInChildren<Light>()) lamp.enabled=false;
-                foreach(var fixture in root.GetComponentsInChildren<Target>()) fixture.enabled=false;
-                actor=model;
-                rig=actor.gameObject.AddComponent<SahurRig>(); rig.Bind();
-                mark=room.position+new Vector3(.65f,0,.2f);
-                eye=mark+new Vector3(-3.45f,1.19f,-.45f);
-                lens.fieldOfView=46;
-                lens.nearClipPlane=.07f;
-                lens.farClipPlane=13;
-                RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
-                RenderSettings.ambientLight=new Color(.13f,.16f,.21f);
-                key=Lamp("Amber sconce",new Vector3(-1.35f,2.38f,-1.25f),new Color(1,.51f,.21f),6);
-                Lamp("Cold doorway",new Vector3(1.35f,2.25f,1.1f),new Color(.22f,.58f,1),10);
-                Lamp("Threshold",new Vector3(-.6f,.28f,1.55f),new Color(.32f,.48f,.65f),1.6f);
-                return;
-            }
+            if(lens) sceneMask=lens.cullingMask;
+            if(!lens) return;
+            var material=GetComponent<PrototypeScreen>().finish;
+            gameObject.AddComponent<SwampMap>().Backdrop();
+            actor=new GameObject("Bell").transform;
+            actor.SetParent(transform,false);
+            rig=actor.gameObject.AddComponent<SahurRig>();
+            rig.Bind(material);
+            mark=new Vector3(-1.8f,0,0);
+            eye=mark+new Vector3(-.45f,1.19f,3.45f);
+            lens.fieldOfView=46;
+            lens.nearClipPlane=.07f;
+            lens.farClipPlane=13;
+            RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight=new Color(.13f,.16f,.21f);
+            key=Lamp("Warm key",new Vector3(-1.25f,2.52f,1.95f),new Color(1,.88f,.74f),6);
+            Lamp("Cold doorway",new Vector3(1.35f,2.25f,1.1f),new Color(.22f,.58f,1),10);
+            Lamp("Face fill",new Vector3(-1.55f,1.72f,.92f),new Color(.72f,.83f,1),1.8f);
         }
         Light Lamp(string id,Vector3 offset,Color tint,float intensity)
         {
@@ -74,7 +57,7 @@ namespace EscapeFromSahur
         }
         void LateUpdate()
         {
-            if(!actor) return;
+            if(!actor || settingsVisible) return;
             var prefs=PlayerProfile.P;
             clock+=Time.unscaledDeltaTime;
             float t=clock;
@@ -82,8 +65,13 @@ namespace EscapeFromSahur
             lens.transform.position=eye+new Vector3(.065f*sway,.026f*sway,.055f*sway);
             float yaw=Mathf.Atan(.38f*lens.aspect*Mathf.Tan(lens.fieldOfView*Mathf.Deg2Rad*.5f))*Mathf.Rad2Deg;
             lens.transform.rotation=Quaternion.LookRotation(mark+Vector3.up*1.25f-lens.transform.position)*Quaternion.Euler(0,-yaw,0);
-            actor.SetPositionAndRotation(mark,Quaternion.LookRotation(Vector3.ProjectOnPlane(eye-mark,Vector3.up)));
-            rig.Pose(0,Time.unscaledDeltaTime,-1,portrait:true);
+            float phase=t*1.35f;
+            float velocity=.62f*1.35f*Mathf.Cos(phase);
+            var facing=Quaternion.LookRotation(Vector3.ProjectOnPlane(eye-mark,Vector3.up));
+            var position=mark+facing*Vector3.right*(.62f*Mathf.Sin(phase));
+            actor.SetPositionAndRotation(position,facing*Quaternion.Euler(0,65*velocity,0));
+            if(rig.Pose(Mathf.Abs(velocity),Time.unscaledDeltaTime,-1,portrait:true) && home)
+                SoundStage.Play("Player.step_wood");
             key.intensity=6+(prefs.flashes?.35f*Mathf.Sin(t*3)*Mathf.Sin(t*4.3f):0);
             if(curtain.enabled)
             {

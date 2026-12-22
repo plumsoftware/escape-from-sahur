@@ -11,11 +11,13 @@ namespace EscapeFromSahur
         static PlayerProfile live;
         internal static PlayerProfile P=>live??=Load();
         internal static string T(string ru,string en)=>P.english?en:ru;
-        public int revision,shards=300,xp,games,rankedGames,wins,exits,icon,skin,gift,day,lastGift;
+        public int revision,shards=300,xp,games,rankedGames,wins,exits,skin,gift,day,lastGift;
         public bool english,configured,subtitles=true,flashes=true,invert,left,large,eco,motion=true;
         public int volume=8,sensitivity=5,brightness=5,alpha=8;
         public int music=7,effects=9,threat=9;
-        public string nickname="Player",spent="";
+        public string spent="";
+        public int missionCoins;
+        public List<string> pendingAwards=new();
         public int[] stock=new int[5],levels=new int[5],tasks=new int[3],progress=new int[3];
         public bool[] skins={true,false,false};
         public float[] best=new float[20];
@@ -43,7 +45,9 @@ namespace EscapeFromSahur
                 }
                 catch(Exception e) { Debug.LogWarning(e.Message); }
             }
-            return result??new PlayerProfile();
+            result??=new PlayerProfile();
+            result.pendingAwards??=new List<string>();
+            return result;
         }
         internal bool Save()
         {
@@ -61,9 +65,10 @@ namespace EscapeFromSahur
             }
             catch(Exception e) { Debug.LogWarning(e.Message); error=true; live=Load(); return false; }
         }
+        internal void ApplyVolume()=>AudioListener.volume=Mathf.Clamp01(volume*.1f);
         internal void Apply()
         {
-            AudioListener.volume=volume*.1f;
+            ApplyVolume();
             Application.targetFrameRate=eco?30:60;
         }
         internal void Calendar()
@@ -85,7 +90,8 @@ namespace EscapeFromSahur
             gift=(gift+1)%7;
             Save();
         }
-        internal int Price(int i)=>i<5?Prices[i]:i<10?levels[i-5]>=3?0:Prices[i]*(levels[i-5]+1):skins[i-9]?0:Prices[i];
+        internal const int MaxUpgrade=5;
+        internal int Price(int i)=>i<5?Prices[i]:i<10?levels[i-5]>=MaxUpgrade?0:Prices[i]*(levels[i-5]+1):skins[i-9]?0:Prices[i];
         internal bool Buy(int i)
         {
             int price=Price(i);
@@ -96,7 +102,7 @@ namespace EscapeFromSahur
             else { skins[i-9]=true; skin=i-9; }
             return Save();
         }
-        internal int Daily(int[] values)
+        internal void Daily(int[] values)
         {
             Calendar();
             int bonus=0;
@@ -109,7 +115,7 @@ namespace EscapeFromSahur
                 if(progress[i]==max) bonus+=50*(i+1);
                 else complete=false;
             }
-            return bonus+(complete && bonus>0?100:0);
+            missionCoins+=bonus+(complete && bonus>0?100:0);
         }
     }
 

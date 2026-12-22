@@ -12,7 +12,8 @@ namespace EscapeFromSahur
         void Update()
         {
             float s=pressed?.98f:over?1.012f:1;
-            transform.localScale=Vector3.Lerp(transform.localScale,Vector3.one*s,1-Mathf.Exp(-Time.unscaledDeltaTime*18));
+            if(transform.localScale.x!=s)
+                transform.localScale=Vector3.one*Mathf.MoveTowards(transform.localScale.x,s,Time.unscaledDeltaTime*.35f);
         }
     }
 }

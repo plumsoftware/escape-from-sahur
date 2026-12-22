@@ -399,7 +399,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EscapeFromSahur.Game::EscapeFromSahur.PrototypeScreen
   data: {fileID: 11400000, guid: fee0cd486508c5f40a3b7b37f57f4357, type: 2}
   props: []
-  finish: {fileID: 0}
+  finish: {fileID: 2100000, guid: 372fa1197d1f4524ebc5e77a5cd4d6da, type: 2}
   navigation: {fileID: 0}
   nextScene: Assets/EscapeFromSahur/Generated/Scenes/Manor
   caption: "\u0418\u0433\u0440\u0430\u0442\u044C"

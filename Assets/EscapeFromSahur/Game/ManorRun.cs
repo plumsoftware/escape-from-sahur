@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace EscapeFromSahur
 {
-    public sealed partial class ManorRun : MonoBehaviour
+    public sealed partial class ManorRun : ManorHud
     {
         CharacterController player;
         Camera view;

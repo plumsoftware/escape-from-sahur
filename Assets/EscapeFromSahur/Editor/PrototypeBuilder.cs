@@ -104,19 +104,8 @@ namespace EscapeFromSahur.Editor
                         screen.caption = "В меню";
                         screen.nextScene = SceneKey("Frontend");
                     }
-                    if (screen.showMap)
-                    {
-                        ManorBuilder.Build(root.transform, data.catalog);
-                        try { ArtBoard.Capture(screen); }
-                        catch(System.Exception e) { Debug.LogWarning("Атлас интерфейса недоступен: "+e.Message); }
-                        foreach (var room in data.catalog.rooms)
-                        {
-                            var anchor = new GameObject("Room." + room.id);
-                            anchor.transform.SetParent(root.transform, false);
-                            anchor.transform.localPosition = new Vector3(room.center[0], room.center[1], room.center[2]);
-                            anchor.layer = LayerMask.NameToLayer("World");
-                        }
-                    }
+                    screen.finish=AssetDatabase.LoadAssetAtPath<Material>("Assets/EscapeFromSahur/Generated/Patina.mat");
+                    if(screen.showMap) root.AddComponent<SwampMap>();
                 }
                 if (!EditorSceneManager.SaveScene(scene, path)) throw new IOException(path);
             }

@@ -16,6 +16,41 @@ namespace EscapeFromSahur
         internal static readonly Color Paper=new Color32(245,243,239,255);
         internal static readonly Color Gold=new Color32(231,126,112,255);
         internal static readonly Color Muted=new Color32(203,204,205,255);
+        internal static readonly Color CoinGold=new Color32(255,215,100,255);
+        internal const int Heading=40, BodySize=30;
+        static Sprite disc;
+        internal static Sprite Disc
+        {
+            get
+            {
+                if(disc) return disc;
+                var tex=new Texture2D(64,64,TextureFormat.RGBA32,false);
+                tex.wrapMode=TextureWrapMode.Clamp;
+                for(int y=0;y<64;y++) for(int x=0;x<64;x++)
+                    tex.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(31.5f-new Vector2(x-31.5f,y-31.5f).magnitude)));
+                tex.Apply(false,true);
+                return disc=Sprite.Create(tex,new Rect(0,0,64,64),Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
+            }
+        }
+        internal static void Dot(Transform parent)
+        {
+            var dot=Node(parent,"Reward available");
+            dot.anchorMin=dot.anchorMax=Vector2.one;
+            dot.anchoredPosition=new Vector2(-20,-20);
+            dot.sizeDelta=Vector2.one*34;
+            Paint(dot,Surface,Disc);
+            Paint(At(dot,"Notification",4,4,26,26),new Color32(255,43,48,255),Disc);
+        }
+        internal static void Coin(Transform parent,float x,float y,float size)
+        {
+            var image=At(parent,"Coin",x,y,size,size).gameObject.AddComponent<RawImage>();
+            image.texture=Resources.Load<Texture2D>("MenuArt/Coin");
+            image.raycastTarget=false;
+        }
+        internal static void BackButton(Transform parent,Action action)
+        {
+            Button(parent,PlayerProfile.T("Назад","Back"),action,0,0,262,94,false,5);
+        }
         static readonly Dictionary<int,Sprite> sprites=new();
         static Texture2D ui,inventory;
         static Font body,title;

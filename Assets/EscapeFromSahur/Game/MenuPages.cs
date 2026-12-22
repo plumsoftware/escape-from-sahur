@@ -15,47 +15,50 @@ namespace EscapeFromSahur
             for(int i=0;i<titles.Length;i++)
             {
                 int n=i;
-                Button(viewport,titles[i],()=>change(n),i*(width+12),0,width,66,tab==i);
+                Button(viewport,titles[i],()=>change(n),i*(width+12),0,width,86,tab==i);
             }
         }
         void SetupPage()
         {
             float w=ContentWidth,h=viewport.rect.height;
-            float width=(w-64)/5,height=h-214;
-            var art=Resources.Load<Texture2D>("MenuArt/Nights");
-            for(int i=0;i<5;i++)
+            float left=w*.32f,posterWidth=Mathf.Min(w*.235f,h*.49f);
+            var art=At(viewport,"Night",left+24,0,posterWidth,h);
+            var poster=art.gameObject.AddComponent<RawImage>();
+            poster.texture=Resources.Load<Texture2D>("MenuArt/Nights");
+            poster.uvRect=new Rect(Selected*.2f+.002f,0,.196f,1);
+            poster.raycastTarget=false;
+            for(int i=0;i<Modes.Length;i++)
             {
                 int n=i;
                 bool selected=i==Selected;
-                var card=At(viewport,ModeName(i),i*(width+16),0,width,height);
-                Paint(card,selected?Gold:Ink);
-                var frame=Node(card,"Illustration");Stretch(frame,4,4,4,4);
-                var poster=frame.gameObject.AddComponent<RawImage>();
-                poster.texture=art;
-                float crop=Mathf.Min(.99f,(height-8)/(width-8)*art.width/(art.height*5f));
-                poster.uvRect=new Rect(i*.2f+.002f,(1-crop)*.63f,.196f,crop);
-                var select=card.gameObject.AddComponent<Button>();
-                select.targetGraphic=poster;
-                var colors=select.colors;
-                colors.normalColor=selected?Color.white:new Color(.65f,.68f,.71f);
-                select.colors=colors;
-                select.onClick.AddListener(()=>{
-                    SoundStage.Play("UI.press");modeId=Modes[n];if(Restricted)supplies=0;Render();
-                });
-                card.gameObject.AddComponent<MenuButtonMotion>();
-                var caption=At(card,"Mode",4,height-66,width-8,62);
-                Paint(caption,selected?new Color(.39f,.075f,.066f,.97f):new Color(.02f,.03f,.04f,.88f));
-                Text(caption,ModeName(i).ToUpperInvariant(),28,Paper,true,TextAnchor.MiddleCenter);
+                float step=(h+12)/Modes.Length;
+                var choice=Button(viewport,ModeName(i),()=>{
+                    modeId=Modes[n];if(Restricted)supplies=0;Render();
+                },0,i*step,left,step-12,selected);
+                if(selected) Paint(At(choice.transform,"Selected",0,0,7,step-12),Paper);
             }
             var mode=Array.Find(data.catalog.modes,m=>m.id==modeId);
             string description=modeId=="ghost"?T("Без охотников. Исследуйте дом в своём темпе.","No hunters. Explore the manor at your own pace."):
                 T("Попытки: ","Lives: ")+mode.lives+T("    Слух ×","    Hearing ×")+mode.hearing+
                 T("    До охоты: ","    Hunt delay: ")+mode.grace+T(" с"," s")+"\n"+
                 (mode.glass?T("Стекольщик реагирует на фонарь.","Glass reacts to your flashlight."):
-                T("Звонарь идёт на шум. Используйте укрытия.","Bell follows noise. Use hiding places."));
-            Label(viewport,description,4,height+8,w-12,94,23,Paper);
-            Button(viewport,T("План пансионата","Manor map"),()=>Go(Page.Plan),0,h-88,w*.35f,86,false,9);
-            Button(viewport,T("ДАЛЕЕ","NEXT"),()=>Go(Page.Loadout),w*.61f,h-88,w*.39f,86,true,4);
+                T("Сахур идёт на шум. Используйте укрытия.","Sahur follows noise. Use hiding places."));
+            float x=left+posterWidth+58,details=w-x-12;
+            Label(viewport,ModeName(Selected).ToUpperInvariant(),x,10,details,92,58,Paper,true);
+            bool canPack=!Restricted && Array.Exists(P.stock,count=>count>0);
+            bool showToggle=!canPack && Array.Exists(P.levels,level=>level>0);
+            Label(viewport,description,x,108,details,h-(showToggle?330:248),34,Muted);
+            if(showToggle)
+                UpgradeToggle(x,h-210,details);
+            Button(viewport,canPack?T("ДАЛЕЕ","NEXT"):T("НАЧАТЬ НОЧЬ","START THE NIGHT"),()=>{
+                if(canPack) Go(Page.Loadout);
+                else { supplies=0; Launch(false); }
+            },x,h-114,details,114,true);
+        }
+        void UpgradeToggle(float x,float y,float width)
+        {
+            Button(viewport,noUpgrades?T("Без улучшений","No upgrades"):T("Улучшения включены","Upgrades enabled"),
+                ()=>{noUpgrades=!noUpgrades;Render();},x,y,width,80,noUpgrades);
         }
         void LoadoutPage()
         {
@@ -81,41 +84,49 @@ namespace EscapeFromSahur
                     Render();
                 },10,246,width-20,74,chosen,-1,!Restricted && P.stock[i]>0);
             }
-            Button(viewport,noUpgrades?T("Без улучшений","No upgrades"):T("Улучшения включены","Upgrades enabled"),
-                ()=>{noUpgrades=!noUpgrades;Render();},0,bottom-86,w*.43f,80,noUpgrades);
-            Button(viewport,T("НАЧАТЬ НОЧЬ","START THE NIGHT"),()=>Launch(false),w*.47f,bottom-90,w*.53f,90,true,4);
+            UpgradeToggle(0,bottom-86,w*.43f);
+            Button(viewport,T("НАЧАТЬ НОЧЬ","START THE NIGHT"),()=>Launch(false),w*.47f,bottom-90,w*.53f,90,true);
         }
 
         void StorePage()
         {
-            Tabs(new[]{T("Припасы","Supplies"),T("Улучшения","Upgrades"),T("Фонари","Flashlights")},i=>{tab=i;listPage=0;Render();});
-            float w=ContentWidth,h=viewport.rect.height;
-            int start=tab*5,count=tab==2?2:5;
-            int i=start+listPage,price=P.Price(i);
-            bool max=i>=5 && i<10 && price==0;
-            bool equipped=i>=10 && P.skin==i-9;
-            float size=Mathf.Min(h-218,w*.31f);
-            Icon(viewport,i,(w*.38f-size)/2,90,size,true);
-            float left=w*.39f;
-            Label(viewport,Product(i),left,84,w-left,85,51,Color.white,true);
-            string description=i<5?T("На одну игру. В запасе: ","Single use. In stock: ")+P.stock[i]:
-                i<10?T("Постоянное улучшение. Уровень ","Permanent upgrade. Level ")+P.levels[i-5]+"/3":
-                T("Меняет только внешний вид фонаря.","Changes the appearance of the flashlight.");
-            Label(viewport,description,left,170,w-left,110,34,Paper);
-            string buy=max?T("Максимальный уровень","Maximum level"):equipped?T("Выбрано","Equipped"):
-                price==0?T("Выбрать","Equip"):T("Купить за ","Buy for ")+price+T(" монет"," coins");
-            Button(viewport,buy,()=>Purchase(i),left,295,w-left-14,108,true,-1,!max && !equipped);
-            Button(viewport,T("‹  Предыдущий","‹  Previous"),()=>{listPage--;Render();},0,h-101,w*.34f,98,false,-1,listPage>0);
-            Text(At(viewport,"Item number",w*.34f,h-101,w*.32f,98),(listPage+1)+" / "+count,41,Paper,true,TextAnchor.MiddleCenter);
-            Button(viewport,T("Следующий  ›","Next  ›"),()=>{listPage++;Render();},w*.66f,h-101,w*.34f,98,false,-1,listPage+1<count);
+            Tabs(new[]{T("Припасы","Supplies"),T("Улучшения","Upgrades"),T("Фонари","Flashlights")},i=>{tab=i;Render();});
+            var list=Scroll(104);
+            float w=ContentWidth-12;
+            for(int i=tab*5;i<Math.Min(12,tab*5+5);i++)
+            {
+                int n=i,price=P.Price(i);
+                bool max=i>=5 && i<10 && price==0;
+                bool equipped=i>=10 && P.skin==i-9;
+                var row=Row(list,Product(i),214);
+                Icon(row,i,18,18,178,true);
+                Label(row,Product(i),218,18,w-602,78,Heading,Paper,true);
+                string info=i<5?T("На одну игру. В запасе: ","Single use. In stock: ")+P.stock[i]:
+                    i<10?T("Уровень ","Level ")+P.levels[i-5]+" / "+MaxUpgrade:
+                    T("Внешний вид фонаря","Flashlight finish");
+                if(i>=5 && i<10)
+                {
+                    Label(row,info,218,94,w-602,54,BodySize,Muted);
+                    float step=Mathf.Min(88,(w-602)/MaxUpgrade);
+                    for(int j=0;j<MaxUpgrade;j++)
+                        Paint(At(row,"Level",218+j*step,162,step-8,12),j<P.levels[i-5]?Gold:Neutral);
+                }
+                else Label(row,info,218,101,w-602,94,BodySize,Muted);
+                string action=max?T("Максимум","Max level"):equipped?T("Выбрано","Equipped"):
+                    price==0?T("Выбрать","Equip"):T("Купить","Buy");
+                if(price>0)
+                {
+                    Coin(row,w-280,12,68);
+                    Label(row,price.ToString("N0"),w-200,12,178,68,42,CoinGold,true);
+                }
+                Button(row,action,()=>Purchase(n),w-350,price>0?93:54,324,100,!max && !equipped,-1,!max && !equipped);
+            }
         }
         void Purchase(int n)
         {
             if(P.Price(n)>P.shards)
             {
-                Modal(T("НЕ ХВАТАЕТ МОНЕТ","NOT ENOUGH COINS"),
-                    T("Исследуйте комнаты и завершайте партии, чтобы заработать монеты.","Explore rooms and finish runs to earn more coins."),
-                    T("Понятно","Understood"),()=>{},7);
+                Notice(T("НЕ ХВАТАЕТ МОНЕТ","NOT ENOUGH COINS"));
                 return;
             }
             Modal(Product(n),T("Стоимость: ","Price: ")+P.Price(n)+T(" монет. Подтвердить покупку?"," coins. Confirm purchase?"),
@@ -131,80 +142,112 @@ namespace EscapeFromSahur
             {
                 string key=id;
                 bool known=P.notes.Contains(id);
-                var r=Row(list,"Note "+id,124);
+                var r=Row(list,"Note "+id,168);
                 Icon(r,known?9:14,18,18,86);
-                Label(r,known?T("ЗАПИСКА ","NOTE ")+id:T("НЕИЗВЕСТНАЯ ЗАПИСЬ","UNDISCOVERED NOTE"),124,16,w-430,40,26,known?Paper:Muted,true);
-                Label(r,known?Note(id):T("Найдите запись в пансионате.","Find this note in the sanatorium."),124,57,w-430,55,21,Muted);
+                Label(r,known?T("ЗАПИСКА ","NOTE ")+id:T("НЕИЗВЕСТНАЯ ЗАПИСЬ","UNDISCOVERED NOTE"),124,10,w-430,60,34,known?Paper:Muted,true);
+                Label(r,known?Note(id):T("Найдите запись в пансионате.","Find this note in the sanatorium."),124,70,w-430,90,28,Muted);
                 Button(r,T("Открыть","Read"),()=>Modal(T("ЗАПИСКА ","NOTE ")+key,Note(key),T("Закрыть","Close"),()=>{},9),
-                    w-212,27,186,70,false,-1,known);
+                    w-278,35,236,96,false,-1,known);
             }
         }
         void BadgesPage()
         {
-            var list=Scroll();float w=ContentWidth;
+            float w=ContentWidth-12;
+            int amount=0;
+            foreach(var badge in data.catalog.achievements)
+                if(P.pendingAwards.Contains(badge.key)) amount+=int.Parse(badge.fields[3]);
+            Label(viewport,T("Открыто   ","Unlocked   ")+P.awards.Count+" / "+System.Linq.Enumerable.Count(data.catalog.achievements),
+                8,0,w-610,96,39,Paper,true);
+            if(amount>0) RewardButton(w,amount,false);
+            var list=Scroll(112);
             foreach(var badge in data.catalog.achievements)
             {
-                bool got=P.awards.Contains(badge.key);
-                var r=Row(list,badge.key,125);
-                Icon(r,got?10:14,20,18,86);
+                bool got=P.awards.Contains(badge.key),pending=P.pendingAwards.Contains(badge.key);
+                var r=Row(list,badge.key,196);
+                Icon(r,got?10:14,25,24,144);
                 string line=Achievement(badge);
                 int split=line.IndexOf('•');
-                Label(r,split>0?line.Substring(0,split):line,127,12,w-320,40,26,got?Gold:Paper,true);
-                Label(r,split>0?line.Substring(split+1):T("Скрытое достижение","Hidden achievement"),127,55,w-320,56,21,Muted);
-                Label(r,(got?"✓  ":"+")+badge.fields[3],w-175,30,145,60,28,Gold,true);
+                Label(r,split>0?line.Substring(0,split):line,192,12,w-480,72,Heading,got?CoinGold:Paper,true);
+                Label(r,split>0?line.Substring(split+1):T("Скрытое достижение","Hidden achievement"),192,83,w-480,104,BodySize,Muted);
+                if(got && !pending) Label(r,T("Получено","Claimed"),w-252,35,230,120,32,Muted,true);
+                else
+                {
+                    Coin(r,w-238,62,70);
+                    Label(r,"+"+badge.fields[3],w-154,44,142,104,40,CoinGold,true);
+                    if(pending) Dot(r);
+                }
             }
+        }
+        void RewardButton(float w,int amount,bool missions)
+        {
+            var claim=Button(viewport,T("Забрать награды","Claim rewards")+"   +"+amount,()=>{
+                if(missions) { if(P.missionCoins!=amount)return; P.missionCoins=0; }
+                else { if(P.pendingAwards.Count==0)return; P.pendingAwards.Clear(); }
+                P.shards+=amount;
+                bool ok=P.Save();
+                Render();
+                Toast(ok?T("Получено монет: ","Coins collected: ")+amount:T("Не удалось сохранить","Save failed"));
+            },w-598,0,598,96,true);
+            Dot(claim.transform);
         }
         void DailyPage()
         {
-            var list=Scroll();float w=ContentWidth;
-            var note=Row(list,"UTC",72);
-            Label(note,T("Новый набор заданий каждый день • UTC","A fresh set of missions every day • UTC"),24,8,w-50,56,23,Muted);
+            float w=ContentWidth-12;
+            Label(viewport,T("Обновление в 00:00 UTC","Resets at 00:00 UTC"),8,0,w-610,96,34,Muted,true);
+            if(P.missionCoins>0) RewardButton(w,P.missionCoins,true);
+            var list=Scroll(112);
             for(int i=0;i<3;i++)
             {
                 int task=P.tasks[i],goal=Goals[task];bool done=P.progress[i]>=goal;
                 var r=Row(list,"Mission "+i,152);Icon(r,11,18,28,82);
-                Label(r,TaskName(task),124,12,w-350,44,28,Paper,true);
-                Label(r,done?T("Выполнено","Completed"):P.progress[i]+" / "+goal,124,62,220,35,21,Muted);
+                Label(r,TaskName(task),124,12,w-350,50,36,Paper,true);
+                Label(r,done?T("Выполнено","Completed"):P.progress[i]+" / "+goal,124,62,320,49,28,Muted);
                 Paint(At(r,"Progress track",124,117,w-340,5),new Color(1,1,1,.08f));
                 Paint(At(r,"Progress",124,117,(w-340)*Mathf.Clamp01((float)P.progress[i]/goal),5),Gold);
-                Label(r,"+"+(i+1)*50,w-168,44,140,62,34,Gold,true);
+                Coin(r,w-230,45,60);
+                Label(r,"+"+(i+1)*50,w-160,44,140,62,36,CoinGold,true);
             }
             var bonus=Row(list,"All missions bonus",87);
             Icon(bonus,12,22,10,64);Label(bonus,T("За все три задания — ещё 100 монет","Complete all three: +100 extra coins"),110,8,w-145,66,24,Gold);
         }
         void SettingsPage()
         {
-            Tabs(new[]{T("Звук","Audio"),T("Управление","Controls"),T("Изображение","Display"),T("Язык","Language")},i=>{tab=i;listPage=0;Render();});
-            var list=Scroll(84);float w=ContentWidth;
+            Tabs(new[]{T("Звук","Audio"),T("Управление","Controls"),T("Изображение","Display"),T("Язык","Language")},i=>{tab=i;Render();});
+            var list=Scroll(102);float w=ContentWidth;
             void Toggle(string name,bool value,Action<bool> apply)
             {
-                var row=Row(list,name,88);Label(row,name,22,10,w-280,64,24);
+                var row=Row(list,name,134);Label(row,name,32,12,w-420,110,35,Paper,true);
                 Button(row,value?T("Включено","On"):T("Выключено","Off"),()=>{apply(!value);P.Apply();P.Save();Render();},
-                    w-230,9,204,69,value);
+                    w-355,18,308,98,value);
             }
-            void Range(string name,int value,int min,int max,Action<int> apply)
+            void Range(string name,int value,int min,int max,Action<int> apply,string sample=null)
             {
-                var row=Row(list,name,112);Label(row,name,22,6,w-190,40,24);
-                var count=Text(At(row,"Value",w-134,7,100,35),value.ToString(),23,Gold,true,TextAnchor.MiddleRight);
-                var track=At(row,"Slider",28,59,w-100,32);
-                Paint(track,new Color(0,0,0,.001f),null,true);
-                var slider=track.gameObject.AddComponent<Slider>();slider.minValue=min;slider.maxValue=max;slider.wholeNumbers=true;
-                var rail=Node(track,"Track");Stretch(rail,0,13,0,13);Paint(rail,new Color(.25f,.31f,.32f));
-                var fillArea=Node(track,"Fill Area");Stretch(fillArea,0,13,0,13);
-                var fill=Node(fillArea,"Fill");Stretch(fill);Paint(fill,Gold);slider.fillRect=fill;
-                var handle=Node(track,"Handle");handle.sizeDelta=new Vector2(46,32);Paint(handle,Color.white,Art(7));
-                slider.handleRect=handle;slider.targetGraphic=handle.GetComponent<Image>();
-                slider.SetValueWithoutNotify(value);
-                slider.onValueChanged.AddListener(v=>{count.text=((int)v).ToString();apply((int)v);P.Apply();});
-                track.gameObject.AddComponent<MenuSettingSave>();
+                var row=Row(list,name,170);
+                Label(row,name,34,8,w-210,62,35,Paper,true);
+                var count=Text(At(row,"Value",w-182,5,120,68),value.ToString(),40,Gold,true,TextAnchor.MiddleRight);
+                var track=At(row,"Slider",65,67,w-144,94);
+                Paint(track,Color.clear,null,true);
+                var rail=Node(track,"Track");Stretch(rail,0,39,0,39);
+                Paint(rail,new Color(.31f,.32f,.34f));
+                var slider=track.gameObject.AddComponent<MenuSettingSave>();
+                slider.min=min;slider.max=max;slider.value=value;
+                slider.fill=Node(rail,"Fill");Stretch(slider.fill);
+                Paint(slider.fill,Gold);
+                slider.thumb=Node(track,"Thumb");
+                slider.thumb.sizeDelta=Vector2.one*56;
+                slider.thumb.anchoredPosition=Vector2.zero;
+                Paint(slider.thumb,Paper,Disc);
+                Paint(At(slider.thumb,"Center",12,12,32,32),Crimson,Disc);
+                if(sample!=null) slider.preview=()=>SoundStage.Play(sample,GetComponentInChildren<Camera>().transform.position);
+                slider.changed=v=>{ count.text=v.ToString(); apply(v); P.ApplyVolume(); };
             }
             switch(tab)
             {
                 case 0:
-                    Range(T("Общая громкость","Master volume"),P.volume,0,10,v=>P.volume=v);
+                    Range(T("Общая громкость","Master volume"),P.volume,0,10,v=>P.volume=v,"UI.press");
                     Range(T("Музыка","Music"),P.music,0,10,v=>P.music=v);
-                    Range(T("Эффекты","Effects"),P.effects,0,10,v=>P.effects=v);
-                    Range(T("Угрозы","Threats"),P.threat,0,10,v=>P.threat=v);
+                    Range(T("Эффекты","Effects"),P.effects,0,10,v=>P.effects=v,"UI.press");
+                    Range(T("Угрозы","Threats"),P.threat,0,10,v=>P.threat=v,"Threat.bell_step");
                     Toggle(T("Субтитры с направлением","Directional subtitles"),P.subtitles,v=>P.subtitles=v);
                     break;
                 case 1:
@@ -231,43 +274,17 @@ namespace EscapeFromSahur
         void ProfilePage()
         {
             var list=Scroll();float w=ContentWidth;
-            var name=Row(list,"Identity",150);Icon(name,13,16,12,122);
-            Label(name,T("ИМЯ ИГРОКА","PLAYER NAME"),158,5,w-400,38,19,Gold);
-            var field=At(name,"Name input",158,51,w-430,66);Paint(field,new Color(.035f,.055f,.065f),null,true);
-            var input=field.gameObject.AddComponent<InputField>();
-            var text=Text(field,P.nickname,27);Stretch(text.rectTransform,16,8,16,8);
-            input.textComponent=text;input.characterLimit=16;input.lineType=InputField.LineType.SingleLine;
-            input.SetTextWithoutNotify(P.nickname);
-            input.onEndEdit.AddListener(value=>{if(!string.IsNullOrWhiteSpace(value)){P.nickname=value.Trim();P.Save();}});
-            Button(name,T("Значок ","Badge ")+(P.icon+1),()=>{P.icon=(P.icon+1)%6;P.Save();Render();},w-235,44,209,71);
             var stats=Row(list,"Statistics",104);
             Label(stats,T("Уровень ","Level ")+P.Level+"   •   XP "+P.xp+T("   •   Партии ","   •   Runs ")+P.games+
-                T("   •   Победы ","   •   Wins ")+P.wins,24,12,w-50,74,26);
+                T("   •   Победы ","   •   Wins ")+P.wins,24,12,w-50,74,35);
             foreach(int i in new[]{1,2,3,4})
             {
                 string Best(int j)=>P.best[i*4+j]>0?P.best[i*4+j].ToString("F1")+" s":"—";
-                var r=Row(list,ModeName(i),120);
-                Label(r,ModeName(i),22,12,240,40,28,Gold,true);
+                var r=Row(list,ModeName(i),154);
+                Label(r,ModeName(i),22,12,245,114,36,Gold,true);
                 Label(r,T("Лодка / водосброс","Boat / sluice")+"   "+Best(0)+" / "+Best(1)+
-                    T("\nС помощью: ","\nAssisted: ")+Best(2)+" / "+Best(3),285,12,w-330,92,23,Muted);
-            }
-        }
-        void PlanPage()
-        {
-            Tabs(T("Подвал|Первый этаж|Второй этаж","Basement|Ground floor|Upper floor").Split('|'),i=>{tab=floor=i;Render();});
-            float cw=(ContentWidth-24)/3;
-            Label(viewport,T("Схема связей • лестницы U2 ↔ G2 и G5 ↔ B5","Room layout • stairs U2 ↔ G2 and G5 ↔ B5"),6,78,ContentWidth-12,44,21,Muted);
-            foreach(var room in data.catalog.rooms)
-            {
-                if(room.id[0]!="BGU"[floor])continue;
-                int col=Mathf.RoundToInt((room.center[0]-4)/8),row=room.center[2]>6?0:1;
-                float y=135+row*150;
-                var cell=At(viewport,"Room "+room.id,col*(cw+12),y,cw,134);
-                Paint(cell,new Color(.13f,.19f,.205f));
-                Label(cell,room.id,18,10,cw-36,38,27,Gold,true);
-                Label(cell,LocalText.Render(room.name),18,55,cw-36,56,24);
+                    T("\nС помощью: ","\nAssisted: ")+Best(2)+" / "+Best(3),285,12,w-330,126,31,Muted);
             }
         }
     }
-
 }

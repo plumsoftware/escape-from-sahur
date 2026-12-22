@@ -25,6 +25,8 @@
 
 ## Сахур
 
+Текущая версия использует исходник `source/Tung Tung Tung Sahur.glb` из архива пользователя. Сетка содержит 100 000 треугольников и 91 157 вершин. Цветовая текстура 4096 × 4096 извлечена из материала GLB. Для повторной подготовки ресурсов есть [скрипт Node.js](../Tools/PrepareSahur.cjs) с meshoptimizer 0.24.0. При обычном запуске игры он не нужен.
+
 [Tung Tung Tung Sahur](https://sketchfab.com/3d-models/tung-tung-tung-sahur-1b552c9f781b4c19bbfcc28f1dbba80b) — Scromniyboy, Sketchfab, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Исходный GLB предоставлен пользователем. Для игры упрощена сетка, извлечена базовая текстура, добавлены скелет и процедурная анимация. Файлы в Resources — Sahur.bytes и SahurWood.png. SahurRig подключается в меню и в Manor при запуске.
 
 ## Что требует приёмки

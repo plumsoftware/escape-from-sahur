@@ -14,14 +14,19 @@ namespace EscapeFromSahur
         int step;
         static Vector3 Fit(float x,float y,float z)=>new Vector3(x-.02f,y,z+.04f)*2;
 
-        internal Material Bind()
+        internal Material Bind(Material template=null)
         {
-            var source=transform.Find("Harness").GetComponent<Renderer>();
-            wood=new Material(source.sharedMaterial);
-            wood.SetTexture("_BaseMap",Resources.Load<Texture2D>("SahurWood"));
+            wood=new Material(template?template:transform.Find("Harness").GetComponent<Renderer>().sharedMaterial);
+            var albedo=Resources.Load<Texture2D>("SahurWood");
+            wood.SetTexture("_BaseMap",albedo);
+            wood.SetTextureScale("_BaseMap",Vector2.one);
+            wood.SetTextureOffset("_BaseMap",Vector2.zero);
+            wood.SetTexture("_EmissionMap",albedo);
+            wood.SetColor("_EmissionColor",Color.black);
             wood.SetColor("_BaseColor",Color.white);
             wood.DisableKeyword("_NORMALMAP");
-            wood.SetFloat("_Smoothness",.19f);
+            wood.SetFloat("_Metallic",0);
+            wood.SetFloat("_Smoothness",.34f);
             wood.EnableKeyword("_EMISSION");
             foreach(var part in GetComponentsInChildren<Renderer>()) part.enabled=false;
             void Joint(int i,string id,int parent,Vector3 position)
@@ -59,8 +64,12 @@ namespace EscapeFromSahur
                 skin[i]=Weights(x,y,z);
             }
             for(int i=0;i<length;i++) triangles[i]=input.ReadInt32();
-            mesh=new Mesh {name="Tung Tung Tung Sahur",vertices=vertices,normals=normals,uv=uv,
+            // Set the index format before assigning triangles: the detailed mesh exceeds 65,535 vertices.
+            mesh=new Mesh {name="Tung Tung Tung Sahur",
+                indexFormat=count>65535?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16,
+                vertices=vertices,normals=normals,uv=uv,
                 triangles=triangles,bindposes=poses,boneWeights=skin};
+            mesh.UploadMeshData(true);
             var body=gameObject.AddComponent<SkinnedMeshRenderer>();
             body.sharedMesh=mesh;
             body.bones=joints;
@@ -95,12 +104,13 @@ namespace EscapeFromSahur
 
         internal bool Pose(float speed,float dt,float swing,bool stunned=false,bool portrait=false,float recovery=0)
         {
-            clock+=dt;
+            clock+=portrait?Mathf.Min(dt,.05f):dt;
             move=Mathf.MoveTowards(move,Mathf.Clamp01(speed*2),dt*8);
             cycle+=dt*speed*Mathf.PI/Mathf.Lerp(.48f,.78f,Mathf.Clamp01(speed/4));
             float stride=Mathf.Sin(cycle)*move;
             float breath=Mathf.Sin(clock*1.8f);
-            float watch=portrait?Mathf.SmoothStep(0,1,.5f+.5f*Mathf.Cos(clock*.71f)):0;
+            float watch=portrait?.45f+.38f*Mathf.Sin(clock*1.35f)+.14f*Mathf.Sin(clock*2.1f):0;
+            float grip=portrait?.48f+.42f*Mathf.Sin(clock*1.35f-.48f):0;
             float raise=swing<0?0:Mathf.SmoothStep(0,1,swing/.64f);
             float hit=swing<0?0:Mathf.SmoothStep(0,1,(swing-.64f)/.36f);
             if(swing<0 && recovery>0) raise=hit=Mathf.SmoothStep(0,1,recovery);
@@ -115,10 +125,10 @@ namespace EscapeFromSahur
                 joints[4+i].localRotation=Quaternion.Euler(-angle*Mathf.Sin(phase)*move-bend*.45f,0,0);
                 joints[6+i].localRotation=Quaternion.Euler(bend,0,0);
             }
-            joints[1].localRotation=Quaternion.Euler(13*stride-4+2*breath-34*watch-151*raise+51*hit,
+            joints[1].localRotation=Quaternion.Euler(13*stride-4+2*breath-34*grip-151*raise+51*hit,
                 16*hit,-9-16*raise+41*hit);
-            joints[2].localRotation=Quaternion.Euler(9*breath-12*watch-38*raise+85*hit,0,0);
-            joints[3].localRotation=Quaternion.Euler(-22*stride-6-2*breath-39*raise+48*hit,0,7);
+            joints[2].localRotation=Quaternion.Euler(9*breath-12*grip-38*raise+85*hit,0,0);
+            joints[3].localRotation=Quaternion.Euler(-22*stride-6-9*watch-2*breath-39*raise+48*hit,0,7);
             int now=Mathf.FloorToInt(cycle/Mathf.PI+.5f);
             bool foot=now!=step && move>.15f;
             step=now;

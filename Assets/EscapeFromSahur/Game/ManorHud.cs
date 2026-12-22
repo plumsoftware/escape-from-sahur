@@ -3,10 +3,32 @@ using static EscapeFromSahur.PlayerProfile;
 
 namespace EscapeFromSahur
 {
-    public sealed partial class ManorRun
+    public abstract class ManorHud : MonoBehaviour
     {
+        protected static Rect Control(Rect r)
+        {
+            float extra=Mathf.Max(0,Area.width/Scale*.5f-640);
+            if(r.xMax<=338) r.x-=extra;
+            else if(r.x>=880) r.x+=extra;
+            if(P.left) r.x=1280-r.xMax;
+            if(P.large) { r.x-=4; r.y-=4; r.width+=8; r.height+=8; }
+            return r;
+        }
+        protected static Rect Area=>Screen.safeArea;
+        protected static float Scale=>Mathf.Max(.001f,Mathf.Min(Area.width/1280,Area.height/720));
+        protected static Vector2 Point(Vector2 screen)=>new Vector2(640,360)+Vector2.Scale(screen-Area.center,new Vector2(1,-1))/Scale;
+
+        protected static readonly (string key,string title,Rect box)[] Keys={
+            ("Esc","II",new Rect(1160,12,105,90)),("Tab","Журнал",new Rect(990,12,154,90)),
+            ("H","?",new Rect(882,12,92,90)),("C","Присесть",new Rect(24,128,138,121)),
+            ("E","Действие",new Rect(1099,400,165,155)),("G","Бросить",new Rect(1120,578,144,122)),
+            ("F","Фонарь",new Rect(947,578,144,122)),("1","1",new Rect(340,595,172,108)),
+            ("2","2",new Rect(520,595,172,108)),("3","3",new Rect(700,595,172,108))
+        };
+        protected static readonly int[] GlyphIds={0,1,2,5,6,7,8};
+        protected GUIStyle style;
         Texture2D actions;
-        void Glyph(Rect rect,int index,Color tint)
+        protected void Glyph(Rect rect,int index,Color tint)
         {
             if(!actions) actions=Resources.Load<Texture2D>("MenuArt/Actions");
             if(!actions) return;
@@ -15,7 +37,7 @@ namespace EscapeFromSahur
             GUI.color=Color.white;
         }
 
-        void Plaque(Rect box,int id,float opacity)
+        protected void Plaque(Rect box,int id,float opacity)
         {
             Color fill=id==0?MenuVisuals.Crimson:MenuVisuals.Neutral;
             fill.a*=opacity;
@@ -25,7 +47,7 @@ namespace EscapeFromSahur
             GUI.DrawTexture(new Rect(box.x,box.yMax-3,box.width,3),Texture2D.whiteTexture);
             GUI.color=Color.white;
         }
-        void Letter(Rect rect,string text,int size,Color color)
+        protected void Letter(Rect rect,string text,int size,Color color)
         {
             style.font=MenuVisuals.Title;
             style.fontSize=size;
@@ -38,7 +60,7 @@ namespace EscapeFromSahur
             style.normal.textColor=color;
             GUI.Label(rect,value,style);
         }
-        void ActionKey(Rect rect,int icon,string caption,bool active)
+        protected void ActionKey(Rect rect,int icon,string caption,bool active)
         {
             float alpha=P.alpha*.1f;
             float side=Mathf.Min(rect.width,rect.height);
@@ -52,7 +74,7 @@ namespace EscapeFromSahur
             if(caption.Length>0)
                 Letter(new Rect(rect.x,rect.yMax-38,rect.width,34),caption,P.large?24:22,MenuVisuals.Paper);
         }
-        void Meter(Rect track,float fraction,Color color)
+        protected void Meter(Rect track,float fraction,Color color)
         {
             GUI.color=new Color(0,0,0,.7f);
             GUI.DrawTexture(track,Texture2D.whiteTexture);

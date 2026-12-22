@@ -44,17 +44,20 @@ namespace EscapeFromSahur
         void Awake()
         {
             var config=GetComponent<PrototypeScreen>();
-            if(config.showMap && ManorPortrait.Loading) { enabled=false; return; }
             stage=this;
-            listener=Camera.main.transform;
+            listener=GetComponentInChildren<AudioListener>().transform;
+            // PrototypeBuilder serializes variants in catalog order. Asset names can change on import.
+            int index=0;
             foreach(var r in config.data.catalog.cues)
-                bank[r.key]=new Cue {distance=float.Parse(r.fields[2],CultureInfo.InvariantCulture),
-                    gain=Mathf.Pow(10,float.Parse(r.fields[4],CultureInfo.InvariantCulture)/20f),repeat=r.fields[3]=="1"};
-            foreach(var clip in clips)
             {
-                if(!clip) continue;
-                int suffix=clip.name.LastIndexOf('_');
-                if(suffix>0 && bank.TryGetValue(clip.name.Substring(0,suffix),out var cue)) cue.variants.Add(clip);
+                float db=float.Parse(r.fields[4],CultureInfo.InvariantCulture);
+                float boost=r.key.StartsWith("Music.")?13:r.key.StartsWith("Amb.")?5:8;
+                var cue=bank[r.key]=new Cue {distance=float.Parse(r.fields[2],CultureInfo.InvariantCulture),
+                    gain=Mathf.Clamp01(Mathf.Pow(10,(db+boost)/20f)),repeat=r.fields[3]=="1"};
+                int count=int.Parse(r.fields[1],CultureInfo.InvariantCulture);
+                for(int i=0;i<count;i++,index++)
+                    if(index<clips.Length && clips[index]) cue.variants.Add(clips[index]);
+                if(cue.variants.Count==0) Debug.LogWarning("Missing audio: "+r.key);
             }
             for(int i=0;i<voices.Length;i++)
             {
@@ -63,9 +66,14 @@ namespace EscapeFromSahur
                 var voice=voices[i]=new Voice {src=obj.AddComponent<AudioSource>(),filter=obj.AddComponent<AudioLowPassFilter>()};
                 voice.src.playOnAwake=false;
                 voice.src.rolloffMode=AudioRolloffMode.Linear;
-                voice.src.priority=i>=20?16:128;
+                voice.src.priority=i==0?8:i>=20?16:128;
                 voice.filter.enabled=false;
             }
+        }
+        void Start()
+        {
+            var config=GetComponent<PrototypeScreen>();
+            PlayerProfile.P.ApplyVolume();
             Music(config.showMap?"explore":"menu",false);
             Trigger("Amb.rain",default,1);
             Trigger("Amb.wind",default,2);
@@ -97,17 +105,27 @@ namespace EscapeFromSahur
             if(blocked) v.filter.cutoffFrequency=1400;
             v.gain=cue.gain*(blocked?.47f:1);
             if(key.StartsWith("Threat.capture") && (!PlayerProfile.P.flashes || !PlayerProfile.P.motion)) v.gain*=.36f;
-            src.volume=v.gain;
+            src.volume=Volume(v,channel);
             src.Play();
         }
+        float Volume(Voice v,int channel)
+        {
+            var p=PlayerProfile.P;
+            int group=channel==0?p.music:channel>=20?p.threat:p.effects;
+            return v.gain*Mathf.Clamp01(group*.1f)*(channel<5?duck:1);
+        }
+        float nextLoopCheck;
         void Update()
         {
+            bool recover=!AudioListener.pause && Application.isFocused && Time.unscaledTime>=nextLoopCheck;
+            if(recover) nextLoopCheck=Time.unscaledTime+1;
             for(int i=0;i<voices.Length;i++)
             {
                 var v=voices[i];
                 if(v.key==null) continue;
-                float group=i==0?PlayerProfile.P.music:i>=20?PlayerProfile.P.threat:PlayerProfile.P.effects;
-                v.src.volume=v.gain*group*.1f*(i<5?duck:1);
+                v.src.volume=Volume(v,i);
+                if(recover && v.src.loop && !v.src.isPlaying && v.src.clip.loadState==AudioDataLoadState.Loaded)
+                    v.src.Play();
             }
         }
         void OnDestroy() { if(stage==this) stage=null; }

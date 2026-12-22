@@ -117,7 +117,7 @@ namespace EscapeFromSahur
             int experience=5*count+(won && !Ghost?50:0);
             P.xp+=experience;
             int bonus=50*(P.Level-level);
-            int daily=0,unlocked=0;
+            int unlocked=0,waiting=P.missionCoins;
             bool record=false;
             string badges="";
             P.games++;
@@ -130,7 +130,7 @@ namespace EscapeFromSahur
                     int key=Array.IndexOf(Modes,normal.id)*4+(stats.assisted?2:0)+(waterWin?1:0);
                     if(P.best[key]==0 || elapsed<P.best[key]) { record=true; P.best[key]=elapsed; }
                 }
-                daily=P.Daily(new[]{stats.rooms.Count,stats.items.Count,stats.escapes,power?1:0,Dry?1:0,won?1:0});
+                P.Daily(new[]{stats.rooms.Count,stats.items.Count,stats.escapes,power?1:0,Dry?1:0,won?1:0});
                 bool[] goals={stats.chase,won,won && catches>0 && lives==1,won && !stats.noticed,
                     won && normal.id=="hard",won && normal.id=="nightmare",won && !stats.assisted && catches==0 && elapsed<300,
                     P.exits==3,won && !stats.ran,won && !stats.light,stats.longHide,power,Dry,stats.alarmLure,
@@ -140,16 +140,17 @@ namespace EscapeFromSahur
                     int i=int.Parse(row.key.Substring(3))-1;
                     if(!goals[i] || P.awards.Contains(row.key)) continue;
                     P.awards.Add(row.key);
-                    bonus+=int.Parse(row.fields[3]);
+                    P.pendingAwards.Add(row.key);
                     if(unlocked++<2) badges+="  "+Achievement(row).Split('•')[0];
                 }
             }
-            P.shards+=earned+bonus+daily;
+            P.shards+=earned+bonus;
+            string claim=unlocked>0 || P.missionCoins>waiting?T("Заберите награды в профиле","Collect rewards in your profile"):"";
             P.settled.Add(runId);
             result=T("Время ","Time ")+elapsed.ToString("F1")+T(" с   Поимки "," s   Captures ")+catches+
                 (record?T("   Рекорд!","   Record!"):"")+"\n"+
-                $"{basis} × {normal.reward} = {earned}   +   {bonus}   +   {daily} "+T("за задания","from missions")+
-                "\n"+T("Всего монет: ","Total coins: ")+(earned+bonus+daily)+"   •   XP +"+experience+"\n"+
+                $"{basis} × {normal.reward} = {earned}   +   {bonus}   "+claim+"\n"+
+                "\n"+T("Всего монет: ","Total coins: ")+(earned+bonus)+"   •   XP +"+experience+"\n"+
                 T("Задания ","Missions ")+string.Join("   ",P.tasks.Select((id,i)=>P.progress[i]+"/"+Goals[id]))+
                 "\n"+badges+(unlocked>2?" +"+(unlocked-2):"");
             if(!P.Save()) result=T("Не удалось сохранить награды","Could not save rewards");

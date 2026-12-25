@@ -10,6 +10,13 @@ namespace EscapeFromSahur
         CharacterController walker;
         Light torch;
         HingeJoint target;
+        SwampMap map;
+        SwampMap.Wardrobe nearbyCabinet,shelter;
+        Vector3 outside;
+        Quaternion outsideFacing;
+        float hideTime,peekYaw,peekPitch;
+        bool leaving;
+        public bool IsHidden=>shelter!=null && hideTime>=1 && !leaving;
         float pitch,fall,stamina=8,rest,stride,noticeUntil;
         int moveId=-1,lookId=-1,selected;
         Vector2 origin,stick;
@@ -25,6 +32,7 @@ namespace EscapeFromSahur
         int note;
         void Start()
         {
+            map=GetComponent<SwampMap>();
             view=GetComponentInChildren<Camera>();
             view.backgroundColor=RenderSettings.fogColor;
             view.fieldOfView=70;
@@ -128,6 +136,61 @@ namespace EscapeFromSahur
             noticeUntil=Time.time+3;
         }
 
+        void EnterWardrobe()
+        {
+            shelter=nearbyCabinet;
+            nearbyCabinet=null;
+            outside=walker.transform.position;
+            outsideFacing=walker.transform.rotation;
+            walker.enabled=false;
+            hideTime=peekYaw=peekPitch=stride=fall=0;
+            leaving=sprint=false;
+            SoundStage.Play("World.door_open",shelter.root.position);
+        }
+
+        void UpdateWardrobe(bool use,Vector2 look)
+        {
+            var root=shelter.root;
+            if(IsHidden)
+            {
+                if(!use)
+                {
+                    peekYaw=Mathf.Clamp(peekYaw+look.x,-26,26);
+                    peekPitch=Mathf.Clamp(peekPitch+look.y*(P.invert?1:-1),-20,20);
+                    view.transform.localRotation=Quaternion.Euler(peekPitch,peekYaw,0);
+                    return;
+                }
+                leaving=true;
+                SoundStage.Play("World.door_open",root.position);
+            }
+
+            // Reverse the same path to restore the exact approach position and stance.
+            float previous=hideTime;
+            hideTime=Mathf.MoveTowards(hideTime,leaving?0:1,Time.deltaTime/1.65f);
+            float Ease(float from,float to)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,hideTime));
+            float align=Ease(0,.21f),step=Ease(.3f,.71f),turn=Ease(.46f,.81f);
+            float close=Ease(.74f,1);
+            shelter.Open(96*Ease(.1f,.32f)-76*close);
+            var approach=root.TransformPoint(0,0,.92f);
+            var inside=root.TransformPoint(0,.23f,-.09f);
+            var facing=root.rotation*Quaternion.Euler(0,180*(1-turn),0);
+            walker.transform.SetPositionAndRotation(
+                Vector3.Lerp(Vector3.Lerp(outside,approach,align),inside,step),
+                Quaternion.Slerp(outsideFacing,facing,align));
+            float eye=Mathf.Lerp(crouched?1:1.6f,1.08f,Ease(.08f,.65f));
+            view.transform.localPosition=Vector3.up*(eye-.08f*Mathf.Sin(step*Mathf.PI));
+            view.transform.localRotation=Quaternion.Euler(
+                pitch*(1-align)+peekPitch*close+6*Mathf.Sin(step*Mathf.PI),peekYaw*close,0);
+            if(previous<1 && hideTime==1 || leaving && hideTime==0)
+                SoundStage.Play("World.door_close",root.position);
+            if(leaving && hideTime==0)
+            {
+                shelter=null;
+                walker.enabled=true;
+                leaving=false;
+            }
+        }
+
         void Update()
         {
             if(ScreenTransition.Busy) return;
@@ -220,12 +283,19 @@ namespace EscapeFromSahur
                 if(!moving) { moveId=-1;stick=Vector2.zero;sprint=false; }
                 if(!looking) lookId=-1;
             }
-            if(help) Say(T("Наведите прицел на дверь и нажмите «Действие».","Aim at a door and press Action."));
+            if(help) Say(shelter!=null?T("Нажмите «Выйти», чтобы покинуть шкаф.","Use Exit to leave the wardrobe."):
+                T("Наведите прицел на дверь или шкаф и нажмите «Действие».","Aim at a door or wardrobe and press Action."));
             if(drop) Say(T("В выбранной ячейке нет предмета.","The selected slot is empty."));
             if(lamp)
             {
                 torch.enabled=!torch.enabled;
                 SoundStage.Play("World.switch_click",walker.transform.position);
+            }
+            look*=P.sensitivity*.2f;
+            if(shelter!=null)
+            {
+                UpdateWardrobe(use,look);
+                return;
             }
             if(squat)
             {
@@ -240,7 +310,6 @@ namespace EscapeFromSahur
                     walker.center=Vector3.up*(walker.height*.5f+.01f);
                 }
             }
-            look*=P.sensitivity*.2f;
             walker.transform.Rotate(0,look.x,0);
             pitch=Mathf.Clamp(pitch+look.y*(P.invert?1:-1),-80,80);
             view.transform.localRotation=Quaternion.Euler(pitch,0,0);
@@ -262,8 +331,22 @@ namespace EscapeFromSahur
                 SoundStage.Play("Player.step_stone",before);
             }
             target=null;
-            if(Physics.Raycast(view.transform.position,view.transform.forward,out var hit,3.3f))
+            nearbyCabinet=null;
+            const float reach=3.3f;
+            var aim=new Ray(view.transform.position,view.transform.forward);
+            if(Physics.Raycast(aim,out var hit,reach))
+            {
                 target=hit.collider.GetComponent<HingeJoint>();
+                nearbyCabinet=map.FindWardrobe(hit,walker.transform.position);
+                if(use && nearbyCabinet!=null) { EnterWardrobe(); return; }
+            }
+            // Bridge the 7 cm centre gap without enlarging the physical colliders.
+            else if(Physics.SphereCast(aim,.05f,out hit,reach) &&
+                    (hit.point-aim.origin).sqrMagnitude<=reach*reach)
+            {
+                var nearby=hit.collider.GetComponent<HingeJoint>();
+                if(map && map.IsGateLeaf(nearby)) target=nearby;
+            }
             if(!target || !use) return;
             var spring=target.spring;
             bool open=spring.targetPosition==0;
@@ -322,6 +405,8 @@ namespace EscapeFromSahur
 
         void DrawWalk()
         {
+            string action=IsHidden?T("Выйти","Exit"):nearbyCabinet!=null?T("Спрятаться","Hide"):T("Действие","Action");
+            bool canUse=target || IsHidden || nearbyCabinet!=null;
             var vitals=Control(new Rect(12,12,315,80));
             Plaque(vitals,1,P.alpha*.1f);
             Letter(new Rect(vitals.x,vitals.y+5,vitals.width,35),T("Свет 100%   •   Батареи ∞","Light 100%   •   Cells ∞"),20,MenuVisuals.Paper);
@@ -333,12 +418,12 @@ namespace EscapeFromSahur
                 string caption=i switch
                 {
                     3=>crouched?T("Встать","Stand"):T("Присесть","Crouch"),
-                    4=>T("Действие","Action"),
+                    4=>action,
                     5=>T("Бросить","Drop"),
                     6=>T("Фонарь","Light"),
                     _=>""
                 };
-                bool active=i==3 && crouched || i==4 && target || i==6 && torch.enabled;
+                bool active=i==3 && crouched || i==4 && canUse || i==6 && torch.enabled;
                 ActionKey(Control(Keys[i].box),GlyphIds[i],caption,active);
             }
             for(int i=0;i<3;i++)
@@ -355,8 +440,10 @@ namespace EscapeFromSahur
             var tint=sprint && !tired && !crouched?MenuVisuals.Gold:new Color(1,1,1,(dragging?.1f:.052f)*P.alpha);
             Glyph(new Rect(pad.x-116,pad.y-116,232,232),12,tint);
             Glyph(new Rect(thumb.x-42,thumb.y-42,84,84),13,tint);
-            Glyph(new Rect(622,342,36,36),14,target?Color.white:MenuVisuals.Gold);
-            if(target)
+            Glyph(new Rect(622,342,36,36),14,canUse?Color.white:MenuVisuals.Gold);
+            if(IsHidden || nearbyCabinet!=null)
+                Panel(new Rect(342,406,596,72),(mobile?"":"E   ")+action);
+            else if(target)
                 Panel(new Rect(342,406,596,72),(mobile?"":"E   ")+(target.spring.targetPosition==0?T("Открыть","Open"):T("Закрыть","Close")));
             if(Time.time<noticeUntil) Panel(new Rect(275,114,730,76),notice,true,25);
         }

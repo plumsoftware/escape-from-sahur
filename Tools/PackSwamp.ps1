@@ -1,8 +1,13 @@
 # Run from the project root with the five original GLBs in one directory.
-param([string]$InputDirectory=(Join-Path $HOME 'Downloads'),[switch]$MaterialsOnly)
+param([string]$InputDirectory=(Join-Path $HOME 'Downloads'),[switch]$MaterialsOnly,[switch]$Courtyard,[switch]$Brick,[switch]$Table,[switch]$Wardrobe,[switch]$Hall)
 $ErrorActionPreference='Stop'
 $stage=Join-Path ([IO.Path]::GetTempPath()) ("Swamp-"+[guid]::NewGuid().ToString("N"))
 $options=@()
+if($Courtyard){$options+='--courtyard'}
+if($Brick){$options+='--brick'}
+if($Table){$options+='--table'}
+if($Wardrobe){$options+='--wardrobe'}
+if($Hall){$options+='--hall'}
 if($MaterialsOnly){$options+='--materials-only'}
 node Tools/PackSwamp.cjs $InputDirectory $stage @options
 if($LASTEXITCODE){throw 'Could not extract Swamp models'}

@@ -26,7 +26,7 @@ function texture(name,data,role){
 function material(id,k,m,j,bytes,stage){
     const key=id+'_'+k,sg=m.extensions?.KHR_materials_pbrSpecularGlossiness,p=m.pbrMetallicRoughness;
     const base=sg?.diffuseTexture??p?.baseColorTexture;
-    if(!base)return;
+    if(!base&&!p?.baseColorFactor)return;
     const image=t=>bytes(j.images[j.textures[t.index].source].bufferView);
     let yaml=template.replace('m_Name: Patina','m_Name: Swamp_'+key)
         .replace('m_EnableInstancingVariants: 0','m_EnableInstancingVariants: 1');
@@ -37,12 +37,18 @@ function material(id,k,m,j,bytes,stage){
     function scalar(slot,value){
         yaml=yaml.replace(new RegExp('(- _'+slot+': )[^\\n]*'),(_,prefix)=>prefix+value);
     }
-    const color=texture(key+'_Color',image(base),'color');
-    assign('BaseMap',color);assign('MainTex',color);
-    if(id===4)yaml=yaml.replace('m_Scale: {x: 1, y: 1}','m_Scale: {x: 12, y: 12}');
+    if(base){
+        const color=texture(key+'_Color',image(base),'color');
+        assign('BaseMap',color);assign('MainTex',color);
+    }else{
+        const [r,g,b,a]=p.baseColorFactor;
+        yaml=yaml.replace(/m_Texture: \{fileID: 2800000,.*\}/g,'m_Texture: {fileID: 0}')
+            .replace(/- _BaseColor: .*/,'- _BaseColor: {r: '+r+', g: '+g+', b: '+b+', a: '+a+'}');
+    }
+    if(id===4||id===8)yaml=yaml.replace('m_Scale: {x: 1, y: 1}','m_Scale: {x: 12, y: 12}');
     scalar('Cull',0);
     scalar('Smoothness',sg?.glossinessFactor??(p.metallicRoughnessTexture?1:1-(p.roughnessFactor??1)));
-    if(m.normalTexture){
+    if(m.normalTexture && m.normalTexture.index!==base?.index){
         assign('BumpMap',texture(key+'_Normal',image(m.normalTexture),'normal'));
         words.push('_NORMALMAP');
     }
@@ -69,6 +75,12 @@ function material(id,k,m,j,bytes,stage){
     }else if(m.occlusionTexture){
         assign('OcclusionMap',texture(key+'_AO',image(m.occlusionTexture),'linear'));
         words.push('_OCCLUSIONMAP');
+    }
+    if(m.alphaMode==='MASK'){
+        scalar('AlphaClip',1);scalar('Cutoff',m.alphaCutoff??.5);
+        words.push('_ALPHATEST_ON');
+        yaml=yaml.replace('RenderType: Opaque','RenderType: TransparentCutout')
+            .replace('m_CustomRenderQueue: -1','m_CustomRenderQueue: 2450');
     }
     if(m.alphaMode==='BLEND'){
         scalar('Surface',1);scalar('ZWrite',0);scalar('SrcBlend',5);scalar('DstBlend',10);

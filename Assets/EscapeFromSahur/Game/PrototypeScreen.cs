@@ -199,7 +199,7 @@ namespace EscapeFromSahur
         }
         void PlayEntry()
         {
-            Launch(false);
+            Go(Page.Setup);
         }
         void HubPage()
         {
@@ -241,6 +241,7 @@ namespace EscapeFromSahur
         }
         void Load(bool continuing)
         {
+            SwampWalk.Night=1;
             resume=continuing?saved:null;
             if(continuing)modeId=saved.mode;
             if(Restricted || continuing)supplies=0;

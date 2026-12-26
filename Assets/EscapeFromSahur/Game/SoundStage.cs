@@ -26,11 +26,20 @@ namespace EscapeFromSahur
         int next=5,alarm=20;
         float duck=1;
         string song;
+        readonly List<AudioClip> night=new();
+        int track;
+        float fade=1;
         Transform listener;
         static SoundStage stage;
         public static void Play(string key,Vector3 position=default)
         {
             if(stage) stage.Trigger(key,position);
+        }
+        internal static void SahurStep(Vector3 position)
+        {
+            const float radius=8f;
+            if(!stage || !stage.listener || (stage.listener.position-position).sqrMagnitude>=radius*radius) return;
+            stage.Trigger("Player.step_wood",position,footstepRadius:radius);
         }
         public static void Music(string key,bool danger)
         {
@@ -74,16 +83,41 @@ namespace EscapeFromSahur
         {
             var config=GetComponent<PrototypeScreen>();
             PlayerProfile.P.ApplyVolume();
-            Music(config.showMap?"explore":"menu",false);
+            if(config.showMap)
+            {
+                foreach(string id in new[]{"NightPiano","NightReeds"})
+                {
+                    var clip=Resources.Load<AudioClip>(id);
+                    if(clip) night.Add(clip);
+                }
+                if(bank.TryGetValue("Music.explore",out var explore))
+                    night.AddRange(explore.variants);
+                if(night.Count>0) StartTrack();
+                else Music("explore",false);
+            }
+            else Music("menu",false);
             Trigger("Amb.rain",default,1);
             Trigger("Amb.wind",default,2);
             if(config.showMap) Trigger("Amb.indoor_tone",default,3);
         }
+        void StartTrack()
+        {
+            song="night";
+            var music=voices[0];
+            music.key="Music.night";
+            music.gain=.24f;
+            music.src.loop=false;
+            music.src.spatialBlend=0;
+            music.src.clip=night[track];
+            track=(track+1)%night.Count;
+            music.src.volume=fade=0;
+            music.src.Play();
+        }
 
-        void Trigger(string key,Vector3 position,int channel=-1)
+        void Trigger(string key,Vector3 position,int channel=-1,float footstepRadius=0)
         {
             if(!bank.TryGetValue(key,out var cue) || cue.variants.Count==0) return;
-            bool threat=key.StartsWith("Threat.");
+            bool threat=footstepRadius>0 || key.StartsWith("Threat.");
             if(channel<0)
             {
                 if(threat) { channel=alarm++; if(alarm==24) alarm=20; }
@@ -95,12 +129,15 @@ namespace EscapeFromSahur
             src.Stop();
             src.transform.position=position;
             src.ignoreListenerPause=key.StartsWith("UI.");
-            src.spatialBlend=cue.distance==0?0:1;
-            src.maxDistance=Mathf.Max(2,cue.distance);
+            float distance=footstepRadius>0?footstepRadius:cue.distance;
+            src.spatialBlend=distance==0?0:1;
+            src.maxDistance=Mathf.Max(2,distance);
             src.dopplerLevel=0;
             src.loop=channel<5 && cue.repeat;
             src.clip=cue.variants[cue.index++%cue.variants.Count];
-            bool blocked=cue.distance>0 && Physics.Linecast(listener.position,position,LayerMask.GetMask("World"));
+            bool blocked=footstepRadius>0
+                ?Physics.Linecast(listener.position,position+Vector3.up*.35f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
+                :distance>0 && Physics.Linecast(listener.position,position,LayerMask.GetMask("World"));
             v.filter.enabled=blocked;
             if(blocked) v.filter.cutoffFrequency=1400;
             v.gain=cue.gain*(blocked?.47f:1);
@@ -112,11 +149,17 @@ namespace EscapeFromSahur
         {
             var p=PlayerProfile.P;
             int group=channel==0?p.music:channel>=20?p.threat:p.effects;
-            return v.gain*Mathf.Clamp01(group*.1f)*(channel<5?duck:1);
+            return v.gain*Mathf.Clamp01(group*.1f)*(channel<5?duck:1)*(channel==0&&song=="night"?fade:1);
         }
         float nextLoopCheck;
         void Update()
         {
+            if(song=="night" && !AudioListener.pause && Application.isFocused)
+            {
+                var src=voices[0].src;
+                if(!src.isPlaying && src.clip.loadState==AudioDataLoadState.Loaded) StartTrack();
+                fade=Mathf.SmoothStep(0,1,Mathf.Min(src.time,src.clip.length-src.time)/2.5f);
+            }
             bool recover=!AudioListener.pause && Application.isFocused && Time.unscaledTime>=nextLoopCheck;
             if(recover) nextLoopCheck=Time.unscaledTime+1;
             for(int i=0;i<voices.Length;i++)

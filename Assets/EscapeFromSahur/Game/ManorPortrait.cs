@@ -33,6 +33,7 @@ namespace EscapeFromSahur
             actor.SetParent(transform,false);
             rig=actor.gameObject.AddComponent<SahurRig>();
             rig.Bind(material);
+            actor.gameObject.AddComponent<SwampVoice>();
             mark=new Vector3(-1.8f,0,0);
             eye=mark+new Vector3(-.45f,1.19f,3.45f);
             lens.fieldOfView=46;

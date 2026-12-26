@@ -47,6 +47,8 @@ namespace EscapeFromSahur
             rest=joints[0].localPosition;
             using var input=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Sahur").bytes));
             int count=input.ReadInt32(),length=input.ReadInt32();
+            var arms=Resources.Load<TextAsset>("SahurArms").bytes;
+            if(arms.Length!=count) throw new InvalidDataException("Rebuild SahurArms with Tools/BindSahur.cjs");
             var vertices=new Vector3[count];
             var normals=new Vector3[count];
             var uv=new Vector2[count];
@@ -61,7 +63,7 @@ namespace EscapeFromSahur
                 vertices[i]=Fit(x,y,z);
                 normals[i]=new Vector3(Read(),Read(),Read()).normalized;
                 uv[i]=new Vector2(Read(),Read());
-                skin[i]=Weights(x,y,z);
+                skin[i]=Weights(x,y,arms[i]);
             }
             for(int i=0;i<length;i++) triangles[i]=input.ReadInt32();
             // Set the index format before assigning triangles: the detailed mesh exceeds 65,535 vertices.
@@ -79,7 +81,7 @@ namespace EscapeFromSahur
             return wood;
         }
 
-        static BoneWeight Weights(float x,float y,float z)
+        static BoneWeight Weights(float x,float y,byte arm)
         {
             BoneWeight Blend(int a,int b,float t)
             {
@@ -87,12 +89,13 @@ namespace EscapeFromSahur
                 return new BoneWeight {boneIndex0=t>.5f?b:a,boneIndex1=t>.5f?a:b,
                     weight0=Mathf.Max(t,1-t),weight1=Mathf.Min(t,1-t)};
             }
-            if(y<.71f && x<-.093f && (y>.3f || y>.095f && z>.08f))
+            if(arm==1) return Blend(2,1,(y-.468f)/.066f);
+            if(arm==3) return Blend(3,0,0);
+            if(y>=.54f && y<.70f)
             {
-                if(y<.49f) return Blend(2,1,(y-.438f)/.045f);
-                return Blend(1,0,(y-.565f)/.108f);
+                float outwards=Mathf.InverseLerp(.088f,.112f,Mathf.Abs(x-.02f));
+                return Blend(0,x<.02f?1:3,outwards*(1-Mathf.InverseLerp(.56f,.67f,y)));
             }
-            if(y>.32f && y<.7f && x>.135f) return Blend(3,0,(y-.565f)/.108f);
             if(y<.39f)
             {
                 int hip=x<.02f?4:5;
@@ -102,7 +105,7 @@ namespace EscapeFromSahur
             return Blend(0,0,0);
         }
 
-        internal bool Pose(float speed,float dt,float swing,bool stunned=false,bool portrait=false,float recovery=0)
+        internal bool Pose(float speed,float dt,float swing,bool stunned=false,bool portrait=false,float recovery=0,float seated=0)
         {
             clock+=portrait?Mathf.Min(dt,.05f):dt;
             move=Mathf.MoveTowards(move,Mathf.Clamp01(speed*2),dt*8);
@@ -115,20 +118,20 @@ namespace EscapeFromSahur
             float hit=swing<0?0:Mathf.SmoothStep(0,1,(swing-.64f)/.36f);
             if(swing<0 && recovery>0) raise=hit=Mathf.SmoothStep(0,1,recovery);
             float angle=24+10*Mathf.Clamp01(speed/4);
-            joints[0].localPosition=rest+Vector3.up*(.008f*breath+.038f*stride*stride);
-            joints[0].localRotation=Quaternion.Euler(stunned?19:move*4+breath-6*raise+12*hit,
+            joints[0].localPosition=rest+Vector3.up*(.008f*breath-.29f*seated+.038f*stride*stride);
+            joints[0].localRotation=Quaternion.Euler(stunned?19:move*4+9*seated+breath-6*raise+12*hit,
                 watch*24+stride*4-22*raise+28*hit,2*stride);
             for(int i=0;i<2;i++)
             {
                 float phase=cycle+i*Mathf.PI;
                 float bend=Mathf.Max(0,Mathf.Cos(phase))*move*32;
-                joints[4+i].localRotation=Quaternion.Euler(-angle*Mathf.Sin(phase)*move-bend*.45f,0,0);
-                joints[6+i].localRotation=Quaternion.Euler(bend,0,0);
+                joints[4+i].localRotation=Quaternion.Euler(-angle*Mathf.Sin(phase)*move-bend*.45f-93*seated,0,0);
+                joints[6+i].localRotation=Quaternion.Euler(bend+87*seated,0,0);
             }
-            joints[1].localRotation=Quaternion.Euler(13*stride-4+2*breath-34*grip-151*raise+51*hit,
+            joints[1].localRotation=Quaternion.Euler(13*stride-4-36*seated+2*breath-34*grip-151*raise+51*hit,
                 16*hit,-9-16*raise+41*hit);
             joints[2].localRotation=Quaternion.Euler(9*breath-12*grip-38*raise+85*hit,0,0);
-            joints[3].localRotation=Quaternion.Euler(-22*stride-6-9*watch-2*breath-39*raise+48*hit,0,7);
+            joints[3].localRotation=Quaternion.Euler(-22*stride-6-40*seated-9*watch-2*breath-39*raise+48*hit,0,7);
             int now=Mathf.FloorToInt(cycle/Mathf.PI+.5f);
             bool foot=now!=step && move>.15f;
             step=now;

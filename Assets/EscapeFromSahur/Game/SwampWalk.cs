@@ -4,12 +4,14 @@ using static EscapeFromSahur.PlayerProfile;
 
 namespace EscapeFromSahur
 {
-    public sealed class SwampWalk : ManorHud
+    public sealed partial class SwampWalk : ManorHud
     {
         Camera view;
         CharacterController walker;
+        SwampContact contacts;
         Light torch;
         HingeJoint target;
+        SwampMap.Drawer drawer;
         SwampMap map;
         SwampMap.Wardrobe nearbyCabinet,shelter;
         Vector3 outside;
@@ -17,10 +19,10 @@ namespace EscapeFromSahur
         float hideTime,peekYaw,peekPitch;
         bool leaving;
         public bool IsHidden=>shelter!=null && hideTime>=1 && !leaving;
-        float pitch,fall,stamina=8,rest,stride,noticeUntil;
+        float pitch,fall,stride,noticeUntil;
         int moveId=-1,lookId=-1,selected;
         Vector2 origin,stick;
-        bool crouched,tired,sprint;
+        bool crouched;
         string notice="";
         enum Page { Walk,Pause,Journal,Settings }
         Page page;
@@ -35,18 +37,21 @@ namespace EscapeFromSahur
             map=GetComponent<SwampMap>();
             view=GetComponentInChildren<Camera>();
             view.backgroundColor=RenderSettings.fogColor;
-            view.fieldOfView=70;
+            view.fieldOfView=65;
             view.nearClipPlane=.045f;
             view.farClipPlane=65;
             var actor=new GameObject("Осмотр").transform;
             actor.SetParent(transform,false);
-            actor.localPosition=new Vector3(0,.1f,-16);
+            actor.localPosition=map.BedroomStart;
+            actor.localRotation=Quaternion.Euler(0,49,0);
             actor.gameObject.layer=LayerMask.NameToLayer("Ignore Raycast");
             walker=actor.gameObject.AddComponent<CharacterController>();
+            contacts=actor.gameObject.AddComponent<SwampContact>();
             walker.height=1.76f;
             walker.radius=.29f;
             walker.center=Vector3.up*.89f;
-            walker.stepOffset=.29f;
+            walker.stepOffset=.32f;
+            walker.minMoveDistance=0;
             walker.skinWidth=.035f;
             view.transform.SetParent(actor,false);
             view.transform.localPosition=Vector3.up*1.6f;
@@ -54,11 +59,12 @@ namespace EscapeFromSahur
             torch=view.gameObject.AddComponent<Light>();
             torch.type=LightType.Spot;
             torch.range=12;
-            torch.spotAngle=52;
-            torch.innerSpotAngle=27;
-            torch.intensity=18;
+            torch.spotAngle=59.8f;
+            torch.innerSpotAngle=31.05f;
+            torch.intensity=15;
             torch.shadows=P.eco?LightShadows.None:LightShadows.Soft;
             torch.enabled=false;
+            BeginNight();
             SetPage(Page.Walk);
         }
 
@@ -67,7 +73,6 @@ namespace EscapeFromSahur
             page=next;
             moveId=lookId=-1;
             stick=Vector2.zero;
-            sprint=false;
             bool paused=page!=Page.Walk;
             Time.timeScale=paused?0:1;
             AudioListener.pause=paused;
@@ -77,6 +82,7 @@ namespace EscapeFromSahur
 
         void OnDestroy()
         {
+            if(lettering) Destroy(lettering);
             Time.timeScale=1;
             AudioListener.pause=false;
             Cursor.lockState=CursorLockMode.None;
@@ -144,7 +150,8 @@ namespace EscapeFromSahur
             outsideFacing=walker.transform.rotation;
             walker.enabled=false;
             hideTime=peekYaw=peekPitch=stride=fall=0;
-            leaving=sprint=false;
+            leaving=false;
+            if(shelter.bed) return;
             SoundStage.Play("World.door_open",shelter.root.position);
         }
 
@@ -161,28 +168,47 @@ namespace EscapeFromSahur
                     return;
                 }
                 leaving=true;
-                SoundStage.Play("World.door_open",root.position);
+                if(!shelter.bed) SoundStage.Play("World.door_open",root.position);
             }
 
             // Reverse the same path to restore the exact approach position and stance.
             float previous=hideTime;
             hideTime=Mathf.MoveTowards(hideTime,leaving?0:1,Time.deltaTime/1.65f);
             float Ease(float from,float to)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,hideTime));
-            float align=Ease(0,.21f),step=Ease(.3f,.71f),turn=Ease(.46f,.81f);
-            float close=Ease(.74f,1);
-            shelter.Open(96*Ease(.1f,.32f)-76*close);
-            var approach=root.TransformPoint(0,0,.92f);
-            var inside=root.TransformPoint(0,.23f,-.09f);
-            var facing=root.rotation*Quaternion.Euler(0,180*(1-turn),0);
-            walker.transform.SetPositionAndRotation(
-                Vector3.Lerp(Vector3.Lerp(outside,approach,align),inside,step),
-                Quaternion.Slerp(outsideFacing,facing,align));
-            float eye=Mathf.Lerp(crouched?1:1.6f,1.08f,Ease(.08f,.65f));
-            view.transform.localPosition=Vector3.up*(eye-.08f*Mathf.Sin(step*Mathf.PI));
-            view.transform.localRotation=Quaternion.Euler(
-                pitch*(1-align)+peekPitch*close+6*Mathf.Sin(step*Mathf.PI),peekYaw*close,0);
-            if(previous<1 && hideTime==1 || leaving && hideTime==0)
-                SoundStage.Play("World.door_close",root.position);
+            if(shelter.bed)
+            {
+                var local=root.InverseTransformPoint(outside);
+                float side=Mathf.Sign(local.x);
+                float lower=Ease(0,.45f),slide=Ease(.36f,.91f),settle=Ease(.72f,1);
+                var edge=root.TransformPoint(side*.94f,0,Mathf.Clamp(local.z,-.54f,.54f));
+                var end=root.TransformPoint(0,0,Mathf.Clamp(local.z,-.44f,.44f));
+                var glance=root.rotation*Quaternion.Euler(0,-90*side,0);
+                var outward=root.rotation*Quaternion.Euler(0,90*side,0);
+                walker.transform.SetPositionAndRotation(Vector3.Lerp(Vector3.Lerp(outside,edge,lower),end,slide),
+                    Quaternion.Slerp(Quaternion.Slerp(outsideFacing,glance,lower),outward,Ease(.35f,.83f)));
+                float dip=Mathf.Sin(Mathf.PI*lower);
+                view.transform.localPosition=Vector3.up*Mathf.Lerp(crouched?1:1.6f,.155f,lower);
+                view.transform.localRotation=Quaternion.Euler(pitch*(1-lower)+21*dip+peekPitch*settle,
+                    peekYaw*settle,side*(8*dip+15*Mathf.Sin(slide*Mathf.PI)));
+            }
+            else
+            {
+                float align=Ease(0,.21f),step=Ease(.3f,.71f),turn=Ease(.46f,.81f);
+                float close=Ease(.74f,1);
+                shelter.Open(96*Ease(.1f,.32f)-76*close);
+                var approach=root.TransformPoint(0,0,.92f);
+                var inside=root.TransformPoint(0,.23f,-.09f);
+                var facing=root.rotation*Quaternion.Euler(0,180*(1-turn),0);
+                walker.transform.SetPositionAndRotation(
+                    Vector3.Lerp(Vector3.Lerp(outside,approach,align),inside,step),
+                    Quaternion.Slerp(outsideFacing,facing,align));
+                float eye=Mathf.Lerp(crouched?1:1.6f,1.08f,Ease(.08f,.65f));
+                view.transform.localPosition=Vector3.up*(eye-.08f*Mathf.Sin(step*Mathf.PI));
+                view.transform.localRotation=Quaternion.Euler(
+                    pitch*(1-align)+peekPitch*close+6*Mathf.Sin(step*Mathf.PI),peekYaw*close,0);
+                if(previous<1 && hideTime==1 || leaving && hideTime==0)
+                    SoundStage.Play("World.door_close",root.position);
+            }
             if(leaving && hideTime==0)
             {
                 shelter=null;
@@ -216,6 +242,14 @@ namespace EscapeFromSahur
                 else if(mouse?.leftButton.wasPressedThisFrame==true) MenuClick(Point(mouse.position.ReadValue()));
                 return;
             }
+            if(mobile && (phase is Phase.Wake or Phase.Hall))
+                foreach(var touch in Touchscreen.current.touches)
+                    if(touch.press.wasPressedThisFrame && Control(Keys[0].box).Contains(Point(touch.position.ReadValue())))
+                    {
+                        SetPage(Page.Pause);
+                        return;
+                    }
+            if(UpdateNight()) return;
             bool use=k?.eKey.wasPressedThisFrame==true;
             bool lamp=k?.fKey.wasPressedThisFrame==true;
             bool squat=k?.cKey.wasPressedThisFrame==true;
@@ -247,7 +281,7 @@ namespace EscapeFromSahur
                         if(moveId==id) moveId=-1;
                         if(lookId==id) lookId=-1;
                         int index=0;
-                        while(index<Keys.Length && !Control(Keys[index].box).Contains(p)) index++;
+                        while(index<Keys.Length && !KeyBounds(index).Contains(p)) index++;
                         if(index<Keys.Length)
                         {
                             switch(Keys[index].key)
@@ -263,7 +297,7 @@ namespace EscapeFromSahur
                             }
                             continue;
                         }
-                        if((p.x<640)!=P.left) { moveId=id; origin=p; sprint=false; }
+                        if((p.x<640)!=P.left) { moveId=id; origin=p; }
                         else lookId=id;
                     }
                     if(id==moveId)
@@ -271,8 +305,7 @@ namespace EscapeFromSahur
                         moving=true;
                         Vector2 drag=p-origin;
                         stick=Vector2.ClampMagnitude(drag,116);
-                        sprint=drag.magnitude>(sprint?102:122);
-                        move+=new Vector2(drag.x,-drag.y)/86;
+                        move+=new Vector2(drag.x,-drag.y)/68;
                     }
                     if(id==lookId)
                     {
@@ -280,11 +313,11 @@ namespace EscapeFromSahur
                         if(!f.press.wasPressedThisFrame) look=f.delta.ReadValue()*.16f/Scale;
                     }
                 }
-                if(!moving) { moveId=-1;stick=Vector2.zero;sprint=false; }
+                if(!moving) { moveId=-1;stick=Vector2.zero; }
                 if(!looking) lookId=-1;
             }
-            if(help) Say(shelter!=null?T("Нажмите «Выйти», чтобы покинуть шкаф.","Use Exit to leave the wardrobe."):
-                T("Наведите прицел на дверь или шкаф и нажмите «Действие».","Aim at a door or wardrobe and press Action."));
+            if(help) Say(shelter!=null?T("Нажмите «Выйти», чтобы покинуть укрытие.","Use Exit to leave cover."):
+                T("Наведите прицел на дверь, шкаф, кровать или ящик и нажмите «Действие».","Aim at a door, wardrobe, bed or drawer and press Action."));
             if(drop) Say(T("В выбранной ячейке нет предмета.","The selected slot is empty."));
             if(lamp)
             {
@@ -294,7 +327,7 @@ namespace EscapeFromSahur
             look*=P.sensitivity*.2f;
             if(shelter!=null)
             {
-                UpdateWardrobe(use,look);
+                UpdateWardrobe(use && !Guiding,look);
                 return;
             }
             if(squat)
@@ -315,30 +348,45 @@ namespace EscapeFromSahur
             view.transform.localRotation=Quaternion.Euler(pitch,0,0);
             view.transform.localPosition=Vector3.up*(crouched?1:1.6f);
             move=Vector2.ClampMagnitude(move,1);
-            bool running=(sprint || k?.leftShiftKey.isPressed==true) && !crouched && !tired && move.sqrMagnitude>.01f;
             float dt=Time.deltaTime;
-            if(running) { rest=0; stamina=Mathf.Max(0,stamina-dt); tired=stamina==0; }
-            else if((rest+=dt)>1.5f) { stamina=Mathf.Min(8,stamina+dt*1.4f); if(stamina>=2)tired=false; }
-            view.fieldOfView=Mathf.MoveTowards(view.fieldOfView,running && P.motion?69:65,dt*16);
-            float speed=crouched?1.1f:running?4.2f:2.2f;
+            float speed=crouched?1.1f:3.2f;
             fall=walker.isGrounded?-2:Mathf.Max(-18,fall-18*dt);
             Vector3 before=walker.transform.position;
-            walker.Move(walker.transform.TransformDirection(new Vector3(move.x*speed,fall,move.y*speed))*dt);
+            contacts.approach=walker.transform.TransformDirection(new Vector3(move.x,0,move.y))*speed;
+            walker.Move((contacts.approach+Vector3.up*fall)*dt);
+            if(Campaign && phase==Phase.Play && map.CrossedGate(before,Feet))
+            {
+                Escape();
+                return;
+            }
+            if(walker.isGrounded && fall< -4.5f)
+            {
+                SoundStage.Play("World.item_drop",Feet);
+                stride=0;
+            }
             stride+=Vector3.ProjectOnPlane(walker.transform.position-before,Vector3.up).magnitude;
-            if(stride>=(crouched?1.6f:running?1.15f:1.45f))
+            if(stride>=(crouched?1.6f:1.45f))
             {
                 stride=0;
                 SoundStage.Play("Player.step_stone",before);
             }
             target=null;
+            drawer=null;
             nearbyCabinet=null;
             const float reach=3.3f;
             var aim=new Ray(view.transform.position,view.transform.forward);
             if(Physics.Raycast(aim,out var hit,reach))
             {
                 target=hit.collider.GetComponent<HingeJoint>();
+                drawer=map.FindDrawer(hit.collider);
+                if(drawer!=null && use)
+                {
+                    drawer.open=!drawer.open;
+                    SoundStage.Play(drawer.open?"World.door_open":"World.door_close",hit.point);
+                    return;
+                }
                 nearbyCabinet=map.FindWardrobe(hit,walker.transform.position);
-                if(use && nearbyCabinet!=null) { EnterWardrobe(); return; }
+
             }
             // Bridge the 7 cm centre gap without enlarging the physical colliders.
             else if(Physics.SphereCast(aim,.05f,out hit,reach) &&
@@ -347,10 +395,18 @@ namespace EscapeFromSahur
                 var nearby=hit.collider.GetComponent<HingeJoint>();
                 if(map && map.IsGateLeaf(nearby)) target=nearby;
             }
-            if(!target || !use) return;
+            if(Guiding)
+            {
+                var closet=map.tutorialCloset;
+                var local=closet.root.InverseTransformPoint(walker.transform.position);
+                nearbyCabinet=Mathf.Abs(local.y)<.25f && Mathf.Abs(local.x)<.8f &&
+                    local.z>.45f && local.z<1.34f ? closet:null;
+            }
+            if(use && nearbyCabinet!=null) { EnterWardrobe(); return; }
+            if(!target || !use || Guiding) return;
             var spring=target.spring;
             bool open=spring.targetPosition==0;
-            spring.targetPosition=open?(target.limits.max>0?93:-93):0;
+            spring.targetPosition=open?SwampMap.OpenAngle(target):0;
             target.spring=spring;
             target.GetComponent<Rigidbody>().WakeUp();
             SoundStage.Play(open?"World.door_open":"World.door_close",hit.point);
@@ -371,7 +427,7 @@ namespace EscapeFromSahur
             if(page==Page.Pause)
             {
                 Letter(new Rect(90,34,1100,110),T("ПАУЗА","PAUSED"),69,MenuVisuals.Paper);
-                Letter(new Rect(130,152,1020,124),T("Болото   •   Свободный осмотр","Swamp   •   Free exploration"),32,MenuVisuals.Muted);
+                Letter(new Rect(130,152,1020,124),SessionLabel,32,MenuVisuals.Muted);
                 Panel(Side(0),T("Записки","Notes"));
                 Panel(Side(1),T("Настройки","Settings"));
                 Panel(Side(2),T("Заново","Restart"));
@@ -403,16 +459,29 @@ namespace EscapeFromSahur
             for(int i=0;i<options.Length;i++) Panel(Option(i),options[i]);
         }
 
+        string SessionLabel=>Campaign?T($"Ночь {Night} из 5",$"Night {Night} of 5"):
+            PrototypeScreen.modeId=="free"?T("Свободный режим","Free roam"):T("Без Сахура","No Sahur");
+
+        Rect KeyBounds(int index)
+        {
+            var key=Control(Keys[index].box);
+            if(index!=4 || !Guiding || nearbyCabinet==null) return key;
+            float grow=Pulse*9;
+            return new Rect(key.x-grow,key.y-grow,key.width+2*grow,key.height+2*grow);
+        }
+
         void DrawWalk()
         {
-            string action=IsHidden?T("Выйти","Exit"):nearbyCabinet!=null?T("Спрятаться","Hide"):T("Действие","Action");
-            bool canUse=target || IsHidden || nearbyCabinet!=null;
+            string action=IsHidden?T("Выйти","Exit"):nearbyCabinet!=null?T("Спрятаться","Hide"):
+                drawer!=null?(drawer.open?T("Задвинуть","Close"):T("Выдвинуть","Open")):T("Действие","Action");
+            bool canUse=target && !Guiding || IsHidden && !Guiding || nearbyCabinet!=null || drawer!=null;
             var vitals=Control(new Rect(12,12,315,80));
             Plaque(vitals,1,P.alpha*.1f);
             Letter(new Rect(vitals.x,vitals.y+5,vitals.width,35),T("Свет 100%   •   Батареи ∞","Light 100%   •   Cells ∞"),20,MenuVisuals.Paper);
             Meter(new Rect(vitals.x+34,vitals.y+42,247,5),1,MenuVisuals.Gold);
-            Meter(new Rect(vitals.x+34,vitals.y+55,247,5),stamina/8,new Color(.42f,.77f,.73f));
-            Panel(Control(new Rect(345,12,519,80)),T("Болото\nСвободный осмотр","Swamp\nFree exploration"),false,23);
+            if(Guiding) DrawGuide();
+            else Panel(Control(new Rect(345,12,519,80)),Campaign?
+                SessionLabel+T("\nСбегите через ворота","\nEscape through the gate"):SessionLabel,false,23);
             for(int i=0;i<GlyphIds.Length;i++)
             {
                 string caption=i switch
@@ -424,7 +493,13 @@ namespace EscapeFromSahur
                     _=>""
                 };
                 bool active=i==3 && crouched || i==4 && canUse || i==6 && torch.enabled;
-                ActionKey(Control(Keys[i].box),GlyphIds[i],caption,active);
+                var key=KeyBounds(i);
+                if(i==4 && Guiding)
+                {
+                    if(shelter!=null) continue;
+                    if(nearbyCabinet!=null) active=Pulse>.35f;
+                }
+                ActionKey(key,GlyphIds[i],caption,active);
             }
             for(int i=0;i<3;i++)
             {
@@ -437,13 +512,14 @@ namespace EscapeFromSahur
             pad.x=Mathf.Clamp(pad.x,640-half+116,640+half-116);
             pad.y=Mathf.Clamp(pad.y,116,604);
             Vector2 thumb=pad+stick;
-            var tint=sprint && !tired && !crouched?MenuVisuals.Gold:new Color(1,1,1,(dragging?.1f:.052f)*P.alpha);
+            var tint=new Color(1,1,1,(dragging?.1f:.052f)*P.alpha);
             Glyph(new Rect(pad.x-116,pad.y-116,232,232),12,tint);
             Glyph(new Rect(thumb.x-42,thumb.y-42,84,84),13,tint);
             Glyph(new Rect(622,342,36,36),14,canUse?Color.white:MenuVisuals.Gold);
-            if(IsHidden || nearbyCabinet!=null)
+            if(Guiding && shelter!=null) return;
+            if(IsHidden || nearbyCabinet!=null || drawer!=null)
                 Panel(new Rect(342,406,596,72),(mobile?"":"E   ")+action);
-            else if(target)
+            else if(target && !Guiding)
                 Panel(new Rect(342,406,596,72),(mobile?"":"E   ")+(target.spring.targetPosition==0?T("Открыть","Open"):T("Закрыть","Close")));
             if(Time.time<noticeUntil) Panel(new Rect(275,114,730,76),notice,true,25);
         }
@@ -455,7 +531,7 @@ namespace EscapeFromSahur
             var old=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(Area.center.x-640*Scale,Screen.height-Area.center.y-360*Scale,0),
                 Quaternion.identity,Vector3.one*Scale);
-            if(page==Page.Walk) DrawWalk(); else DrawMenu();
+            if(page!=Page.Walk) DrawMenu(); else if(!DrawNight()) DrawWalk();
             GUI.matrix=old;
         }
     }

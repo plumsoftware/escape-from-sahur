@@ -126,6 +126,11 @@ namespace EscapeFromSahur
             grabOrigin=view.transform.position;
             grabRotation=view.transform.rotation;
             SoundStage.Play(byGlass?"Threat.capture_glass":"Threat.capture_bell",owner.position+Vector3.up);
+            if(!byGlass)
+            {
+                var hit=Resources.Load<AudioClip>("NightCapture");
+                if(hit) AudioSource.PlayClipAtPoint(hit,view.transform.position,PlayerProfile.P.threat*.055f);
+            }
         }
 
         void CaptureFrame()

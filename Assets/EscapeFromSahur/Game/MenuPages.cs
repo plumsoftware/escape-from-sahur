@@ -27,33 +27,25 @@ namespace EscapeFromSahur
             poster.texture=Resources.Load<Texture2D>("MenuArt/Nights");
             poster.uvRect=new Rect(Selected*.2f+.002f,0,.196f,1);
             poster.raycastTarget=false;
-            for(int i=0;i<Modes.Length;i++)
+            string Free()=>T("Свободный режим","Free roam");
+            for(int i=0;i<=Modes.Length;i++)
             {
-                int n=i;
-                bool selected=i==Selected;
-                float step=(h+12)/Modes.Length;
-                var choice=Button(viewport,ModeName(i),()=>{
-                    modeId=Modes[n];if(Restricted)supplies=0;Render();
+                string id=i==Modes.Length?"free":Modes[i];
+                bool selected=id==modeId;
+                float step=(h+12)/(Modes.Length+1);
+                var choice=Button(viewport,id=="free"?Free():ModeName(i),()=>{
+                    modeId=id; Render();
                 },0,i*step,left,step-12,selected);
                 if(selected) Paint(At(choice.transform,"Selected",0,0,7,step-12),Paper);
             }
-            var mode=Array.Find(data.catalog.modes,m=>m.id==modeId);
-            string description=modeId=="ghost"?T("Без охотников. Исследуйте дом в своём темпе.","No hunters. Explore the manor at your own pace."):
-                T("Попытки: ","Lives: ")+mode.lives+T("    Слух ×","    Hearing ×")+mode.hearing+
-                T("    До охоты: ","    Hunt delay: ")+mode.grace+T(" с"," s")+"\n"+
-                (mode.glass?T("Стекольщик реагирует на фонарь.","Glass reacts to your flashlight."):
-                T("Сахур идёт на шум. Используйте укрытия.","Sahur follows noise. Use hiding places."));
+            string description=modeId=="free"?T("Сахур гуляет по карте, но не ловит вас. Без ограничения по времени.","Sahur roams the grounds but cannot catch you. No time limit."):
+                modeId=="ghost"?T("Исследуйте дом без Сахура.","Explore the house without Sahur."):
+                T("Пять ночей. Каждая поимка стоит одной ночи. Чем выше сложность, тем дальше видит и быстрее бежит Сахур.",
+                  "Five nights. Each capture costs one night. At higher difficulties Sahur sees farther and runs faster.");
             float x=left+posterWidth+58,details=w-x-12;
-            Label(viewport,ModeName(Selected).ToUpperInvariant(),x,10,details,92,58,Paper,true);
-            bool canPack=!Restricted && Array.Exists(P.stock,count=>count>0);
-            bool showToggle=!canPack && Array.Exists(P.levels,level=>level>0);
-            Label(viewport,description,x,108,details,h-(showToggle?330:248),34,Muted);
-            if(showToggle)
-                UpgradeToggle(x,h-210,details);
-            Button(viewport,canPack?T("ДАЛЕЕ","NEXT"):T("НАЧАТЬ НОЧЬ","START THE NIGHT"),()=>{
-                if(canPack) Go(Page.Loadout);
-                else { supplies=0; Launch(false); }
-            },x,h-114,details,114,true);
+            Label(viewport,(modeId=="free"?Free():ModeName(Selected)).ToUpperInvariant(),x,10,details,92,50,Paper,true);
+            Label(viewport,description,x,108,details,h-248,34,Muted);
+            Button(viewport,T("НАЧАТЬ","START"),()=>{ supplies=0; Launch(false); },x,h-114,details,114,true);
         }
         void UpgradeToggle(float x,float y,float width)
         {

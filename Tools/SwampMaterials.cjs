@@ -26,7 +26,7 @@ function texture(name,data,role){
 function material(id,k,m,j,bytes,stage){
     const key=id+'_'+k,sg=m.extensions?.KHR_materials_pbrSpecularGlossiness,p=m.pbrMetallicRoughness;
     const base=sg?.diffuseTexture??p?.baseColorTexture;
-    if(!base&&!p?.baseColorFactor)return;
+    if(!base&&!p)return;
     const image=t=>bytes(j.images[j.textures[t.index].source].bufferView);
     let yaml=template.replace('m_Name: Patina','m_Name: Swamp_'+key)
         .replace('m_EnableInstancingVariants: 0','m_EnableInstancingVariants: 1');
@@ -41,13 +41,20 @@ function material(id,k,m,j,bytes,stage){
         const color=texture(key+'_Color',image(base),'color');
         assign('BaseMap',color);assign('MainTex',color);
     }else{
-        const [r,g,b,a]=p.baseColorFactor;
+        const [r,g,b,a]=p.baseColorFactor??[1,1,1,1];
         yaml=yaml.replace(/m_Texture: \{fileID: 2800000,.*\}/g,'m_Texture: {fileID: 0}')
             .replace(/- _BaseColor: .*/,'- _BaseColor: {r: '+r+', g: '+g+', b: '+b+', a: '+a+'}');
     }
     if(id===4||id===8)yaml=yaml.replace('m_Scale: {x: 1, y: 1}','m_Scale: {x: 12, y: 12}');
-    scalar('Cull',0);
+    // House walls include separate front and back faces with distinct materials.
+    scalar('Cull',id===21&&k!==26?2:0);
     scalar('Smoothness',sg?.glossinessFactor??(p.metallicRoughnessTexture?1:1-(p.roughnessFactor??1)));
+    if(id===8 || id===9 || id===21 || (id===20&&k===1)){
+        scalar('Smoothness',.09);
+        scalar('SpecularHighlights',0);
+        scalar('EnvironmentReflections',0);
+        words.push('_SPECULARHIGHLIGHTS_OFF','_ENVIRONMENTREFLECTIONS_OFF');
+    }
     if(m.normalTexture && m.normalTexture.index!==base?.index){
         assign('BumpMap',texture(key+'_Normal',image(m.normalTexture),'normal'));
         words.push('_NORMALMAP');
@@ -62,7 +69,9 @@ function material(id,k,m,j,bytes,stage){
             words.push('_METALLICSPECGLOSSMAP');
         }
     }
-    if(p?.metallicRoughnessTexture){
+    // Brick/concrete use a second UV set for their masks. Do not sample those
+    // with the tiled albedo coordinates, or the inside becomes almost black.
+    if(p?.metallicRoughnessTexture && id!==9 && id!==8 && !(id===20&&k===1)){
         // GLB R=AO G=roughness B=metal. URP R=metal G=AO A=smoothness.
         const file=key+'_Mask.png';
         fs.writeFileSync(stage+'/'+file,image(p.metallicRoughnessTexture));
@@ -72,7 +81,7 @@ function material(id,k,m,j,bytes,stage){
         assign('MetallicGlossMap',guid);assign('OcclusionMap',guid);
         words.push('_METALLICSPECGLOSSMAP','_OCCLUSIONMAP');
         fs.writeFileSync(stage+'/'+key+'.factor',String(p.metallicFactor??1));
-    }else if(m.occlusionTexture){
+    }else if(m.occlusionTexture && id!==9 && id!==8 && !(id===20&&k===1)){
         assign('OcclusionMap',texture(key+'_AO',image(m.occlusionTexture),'linear'));
         words.push('_OCCLUSIONMAP');
     }

@@ -14,10 +14,9 @@ namespace EscapeFromSahur
         RawImage curtain;
         float clock;
         int sceneMask;
-        bool settingsVisible,home;
-        internal void SetMenuState(bool visible,bool onHome)
+        bool settingsVisible;
+        internal void SetMenuState(bool visible)
         {
-            home=onHome;
             settingsVisible=visible;
             if(lens) lens.cullingMask=visible?0:sceneMask;
         }
@@ -33,7 +32,7 @@ namespace EscapeFromSahur
             actor.SetParent(transform,false);
             rig=actor.gameObject.AddComponent<SahurRig>();
             rig.Bind(material);
-            actor.gameObject.AddComponent<SwampVoice>();
+
             mark=new Vector3(-1.8f,0,0);
             eye=mark+new Vector3(-.45f,1.19f,3.45f);
             lens.fieldOfView=46;
@@ -66,13 +65,10 @@ namespace EscapeFromSahur
             lens.transform.position=eye+new Vector3(.065f*sway,.026f*sway,.055f*sway);
             float yaw=Mathf.Atan(.38f*lens.aspect*Mathf.Tan(lens.fieldOfView*Mathf.Deg2Rad*.5f))*Mathf.Rad2Deg;
             lens.transform.rotation=Quaternion.LookRotation(mark+Vector3.up*1.25f-lens.transform.position)*Quaternion.Euler(0,-yaw,0);
-            float phase=t*1.35f;
-            float velocity=.62f*1.35f*Mathf.Cos(phase);
+            float glance=27*Mathf.Sin(t*.78f)+9*Mathf.Sin(t*1.63f);
             var facing=Quaternion.LookRotation(Vector3.ProjectOnPlane(eye-mark,Vector3.up));
-            var position=mark+facing*Vector3.right*(.62f*Mathf.Sin(phase));
-            actor.SetPositionAndRotation(position,facing*Quaternion.Euler(0,65*velocity,0));
-            if(rig.Pose(Mathf.Abs(velocity),Time.unscaledDeltaTime,-1,portrait:true) && home)
-                SoundStage.Play("Player.step_wood");
+            actor.SetPositionAndRotation(mark,facing*Quaternion.Euler(0,glance,0));
+            rig.Pose(0,Time.unscaledDeltaTime,-1,portrait:true);
             key.intensity=6+(prefs.flashes?.35f*Mathf.Sin(t*3)*Mathf.Sin(t*4.3f):0);
             if(curtain.enabled)
             {

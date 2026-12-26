@@ -37,7 +37,7 @@ namespace EscapeFromSahur
         }
         internal static void SahurStep(Vector3 position)
         {
-            const float radius=8f;
+            const float radius=4.5f;
             if(!stage || !stage.listener || (stage.listener.position-position).sqrMagnitude>=radius*radius) return;
             stage.Trigger("Player.step_wood",position,footstepRadius:radius);
         }
@@ -68,6 +68,18 @@ namespace EscapeFromSahur
                     if(index<clips.Length && clips[index]) cue.variants.Add(clips[index]);
                 if(cue.variants.Count==0) Debug.LogWarning("Missing audio: "+r.key);
             }
+            void DoorCue(string key,string resource,float gain)
+            {
+                var clip=Resources.Load<AudioClip>(resource);
+                if(!clip){Debug.LogError("Missing door clip: "+resource);return;}
+                var cue=new Cue{distance=9,gain=gain};
+                cue.variants.Add(clip);
+                bank[key]=cue;
+            }
+            DoorCue("Door.Open","WoodDoorOpen",.4f);
+            DoorCue("Door.Close","WoodDoorClose",.16f);
+            DoorCue("Closet.Open","WoodDoorOpen",.105f);
+            DoorCue("Closet.Close","WoodDoorClose",.065f);
             for(int i=0;i<voices.Length;i++)
             {
                 var obj=new GameObject("Voice"+i);
@@ -85,27 +97,39 @@ namespace EscapeFromSahur
             PlayerProfile.P.ApplyVolume();
             if(config.showMap)
             {
-                foreach(string id in new[]{"NightPiano","NightReeds"})
+                foreach(string id in new[]{"NightDulcimer","NightPiano","NightReeds"})
                 {
                     var clip=Resources.Load<AudioClip>(id);
                     if(clip) night.Add(clip);
                 }
-                if(bank.TryGetValue("Music.explore",out var explore))
-                    night.AddRange(explore.variants);
                 if(night.Count>0) StartTrack();
                 else Music("explore",false);
             }
-            else Music("menu",false);
-            Trigger("Amb.rain",default,1);
-            Trigger("Amb.wind",default,2);
-            if(config.showMap) Trigger("Amb.indoor_tone",default,3);
-        }
+            else
+            {
+                var menu=Resources.Load<AudioClip>("MarshMenu");
+                if(menu)
+                {
+                    song="menu";
+                    var v=voices[0];
+                    v.key="Music.menu";
+                    v.gain=.62f;
+                    v.src.clip=menu;
+                    v.src.loop=true;
+                    v.src.spatialBlend=0;
+                    v.src.volume=Volume(v,0);
+                    v.src.Play();
+                }
+                else Music("menu",false);
+            }
+            }
         void StartTrack()
         {
             song="night";
             var music=voices[0];
             music.key="Music.night";
-            music.gain=.24f;
+            // Match the three recordings near -38 dB RMS before user volume.
+            music.gain=night[track].name switch { "NightPiano"=>.88f, "NightReeds"=>.16f, _=>.29f };
             music.src.loop=false;
             music.src.spatialBlend=0;
             music.src.clip=night[track];
@@ -149,7 +173,7 @@ namespace EscapeFromSahur
         {
             var p=PlayerProfile.P;
             int group=channel==0?p.music:channel>=20?p.threat:p.effects;
-            return v.gain*Mathf.Clamp01(group*.1f)*(channel<5?duck:1)*(channel==0&&song=="night"?fade:1);
+            return (channel==0?1.25f:1)*v.gain*Mathf.Clamp01(group*.1f)*(channel<5?duck:1)*(channel==0&&song=="night"?fade:1);
         }
         float nextLoopCheck;
         void Update()
@@ -158,7 +182,7 @@ namespace EscapeFromSahur
             {
                 var src=voices[0].src;
                 if(!src.isPlaying && src.clip.loadState==AudioDataLoadState.Loaded) StartTrack();
-                fade=Mathf.SmoothStep(0,1,Mathf.Min(src.time,src.clip.length-src.time)/2.5f);
+                fade=Mathf.SmoothStep(0,1,Mathf.Min(src.time/.65f,(src.clip.length-src.time)/1.8f));
             }
             bool recover=!AudioListener.pause && Application.isFocused && Time.unscaledTime>=nextLoopCheck;
             if(recover) nextLoopCheck=Time.unscaledTime+1;

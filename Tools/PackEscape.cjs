@@ -1,0 +1,67 @@
+// node Tools/PackEscape.cjs <directory containing the user GLBs>
+const fs=require('fs'),path=require('path'),read=require('./ReadSwamp.cjs');
+const names=["bolt_cutters","low_poly_hummer","rusty_steel_door_lock","electric_door_key_-_5mb","electric_meter_with_fuse_boxes","electronic_fuse","electronic_car_key","old_chest","old_iron_safe","pulse_taser_project_breakdown","6_3d_number_-_6_six","number_7_3d_number_-_7_seven","labubu_-_farmer","c02db1caf1e84770bbadfd6c5c98ff08","labubu","bird_cage","lock","metal_locker"];
+for(const [i,name] of names.entries()){
+  if(process.argv.includes("--locks") ? i<16 :
+     process.argv.includes("--room") ? i<10 || i>=16 :
+     i>=10 || (process.argv.includes("--extras") && i<7))continue;
+  const id=50+i,{all,j,bytes}=read(0,path.join(process.argv[2],'/'),[name]);
+  const chunks=[],points=all.flatMap(a=>a.v);
+  const mid=[0,1,2].map(d=>{
+    const coords=points.map(v=>v[d]);
+    return (coords.reduce((a,b)=>Math.max(a,b))+coords.reduce((a,b)=>Math.min(a,b)))/2;
+  });
+  const scale=[.89,.032,.24,.31,.215,.016,2.1,.008,.214,1.58,.44,.44,.29,.55,.92,.008,.019,1][i];
+  j.materials.forEach((m,k)=>{
+    const p=m.pbrMetallicRoughness??={};
+    p.metallicRoughnessTexture=undefined;
+    p.roughnessFactor=.68;
+    require('./SwampMaterials.cjs')(id,k,m,j,bytes);
+  });
+  for(const a of all){
+    if(a.v.length>65535)throw Error(name);
+    const v=a.v.flatMap(([X,Y,Z,u,v])=>{
+      let [x,y,z]=[X,Y,Z].map((n,k)=>(n-mid[k])*scale);
+      // Bend the seated farmer at the hips, curl the lying figure and reach for the bars.
+      if(i===12){
+        const hip=Math.max(0,-y-.155);
+        z-=hip*.88+Math.max(0,y)*.31;
+        y+=hip*.73;
+      }
+      if(i===13){
+        const bend=Math.max(0,Math.abs(y)-.065);
+        z-=bend*.64;
+        y*=.82;
+      }
+      if(i===14){
+        const reach=Math.max(0,Math.abs(x)-.096)*Math.max(0,1-Math.abs(y+.02)*7);
+        z-=reach*1.56;
+        x-=Math.sign(x)*reach*.62;
+        y+=reach*.55;
+      }
+      if(i===16)[x,z]=[z,-x];
+      if(i===17){y=Y;z=Z;}
+      if(i===7)[x,z]=[z,-x];
+      if(i===1)[y,z]=[z,-y];
+      if(i===5)[x,y]=[-y,x];
+      return [x,y,z,u,v];
+    });
+    // The exported locker has a single mesh. Put front faces and handle on the moving door.
+    const groups=new Map();
+    for(let n=0;n<a.idx.length;n+=3){
+      const tri=Array.from(a.idx.slice(n,n+3));
+      const key=i===17 && tri.every(index=>a.v[index][2]<-.249)?1:0;
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(...tri);
+    }
+    for(const [leaf,indices] of groups){
+    const faces=Uint16Array.from(indices);
+    for(let n=0;n<faces.length;n+=3)[faces[n+1],faces[n+2]]=[faces[n+2],faces[n+1]];
+    chunks.push(Buffer.from(new Int32Array([10*a.mat+leaf,a.v.length,faces.length]).buffer),
+      Buffer.from(new Float32Array(v).buffer),Buffer.from(faces.buffer));
+    }
+  }
+  const file='Assets/EscapeFromSahur/Resources/Swamp/'+id+'.bytes';
+  fs.writeFileSync(file,Buffer.concat(chunks));
+  if(!fs.existsSync(file+'.meta'))fs.writeFileSync(file+'.meta','fileFormatVersion: 2\nguid: '+require('crypto').randomUUID().replaceAll('-','')+'\n');
+}

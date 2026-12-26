@@ -12,8 +12,10 @@ namespace EscapeFromSahur
             var hit=collision.GetContact(0);
             if(Mathf.Abs(Vector3.Dot(collision.relativeVelocity,hit.normal))<.85f) return;
             nextImpact=Time.time+.45f;
+            var patrol=GetComponentInParent<SwampPatrol>();
+            if(patrol) patrol.Hear(hit.point,picture?12:9,picture);
             SoundStage.Play(picture?"Amb.portrait_fall":"World.item_drop",hit.point);
-            if(!picture && collision.relativeVelocity.sqrMagnitude>6.25f)
+            if(picture || collision.relativeVelocity.sqrMagnitude>6.25f)
                 SoundStage.Play("Amb.glass_rattle",hit.point);
         }
     }

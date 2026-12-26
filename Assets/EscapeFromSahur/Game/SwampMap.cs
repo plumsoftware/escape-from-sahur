@@ -8,13 +8,16 @@ namespace EscapeFromSahur
     [ExecuteAlways]
     public sealed partial class SwampMap : MonoBehaviour
     {
-        public Vector3 cottage=new(0,0,2),parkedCar=new(7,0,-8);
+        public Vector3 cottage=new(0,0,2);
         public Vector3 brickBuilding=new(-12.4f,0,-1);
         public Vector3 wellPosition=new(9.65f,0,10.95f);
         const float GroundExtent=30;
-        const float Section=2.6f, HalfWidth=5.5f*Section, Entrance=-13;
-        const int ExtraLeft=2;
-        const float LeftFence=-HalfWidth-ExtraLeft*Section;
+        const float Section=2.6f, Entrance=-19.5f;
+        const int West=9,East=8,SideCount=16;
+        const float LeftFence=-(West+.5f)*Section,RightFence=(East+.5f)*Section;
+        // Double the previous 13 by 11 sections, retaining the gate width.
+        const float Depth=2*13*11*Section/(West+East+1);
+        const float Back=Entrance+Depth;
         readonly Dictionary<int,List<(Mesh mesh,Material mat,int leaf)>> models=new();
         readonly List<Object> owned=new();
         Transform yard;
@@ -68,9 +71,6 @@ namespace EscapeFromSahur
             wardrobes.Add(box,cabinet);
             if(tutorialCloset==null) tutorialCloset=cabinet;
         }
-
-        internal bool IsGateLeaf(HingeJoint joint) =>
-            gate && joint && joint.transform.parent==gate;
 
         internal bool CrossedGate(Vector3 before,Vector3 after)
         {
@@ -145,7 +145,27 @@ namespace EscapeFromSahur
         void Place(int id,string label,Vector3 position,float yaw)
         {
             var site=Node(label,yard,position,yaw);
+            if(id==13)
+            {
+                site.localRotation*=Quaternion.Euler(0,180,0);
+                Storage(site,.84f,2.12f,.6f,true);
+                return;
+            }
             if(id==7) gate=site;
+            if(id==17)
+            {
+                // The original floor shares the cutout atlas used by the walls.
+                // Cover its interior at y=.069, below the .084 door sill.
+                var boards=new Mesh{name="Настил будки",
+                    vertices=new[]{new Vector3(-.77f,.078f,-1.037f),new Vector3(-.77f,.078f,1.052f),
+                        new Vector3(.77f,.078f,1.052f),new Vector3(.77f,.078f,-1.037f)},
+                    uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right},
+                    triangles=new[]{0,1,2,0,2,3}};
+                boards.RecalculateNormals();
+                boards.RecalculateTangents();
+                owned.Add(boards);
+                Visual(Node("Настил",site),boards,Surface("21_22"));
+            }
             Transform panel=null,handles=null;
             foreach(var part in Read(id))
             {
@@ -172,17 +192,11 @@ namespace EscapeFromSahur
                         fence.size=new Vector3(Section,1.9f,.12f);
                     }
                 }
-                else if(id==12 || id==13)
+                else if(id==12 || id==13 || id==16)
                 {
                     var box=t.gameObject.AddComponent<BoxCollider>();
                     box.center=part.mesh.bounds.center;
                     box.size=part.mesh.bounds.size;
-                }
-                else if(id==3)
-                {
-                    var box=t.gameObject.AddComponent<BoxCollider>();
-                    box.center=new Vector3(0,.69f,0);
-                    box.size=new Vector3(1.71f,1.38f,4.14f);
                 }
                 else
                 {
@@ -202,12 +216,18 @@ namespace EscapeFromSahur
             if(handles && panel) handles.SetParent(panel,false);
         }
 
-        static void Door(Transform t,Bounds bounds,int id,int leaf)
+        void Door(Transform t,Bounds bounds,int id,int leaf)
         {
             var o=t.gameObject;
             var box=o.AddComponent<BoxCollider>();
             box.center=bounds.center;
             box.size=new Vector3(bounds.size.x-.05f,bounds.size.y-.06f,id==7?.08f:.07f);
+            if(id==7)
+            {
+                // Leave the post and hinge pin outside the moving collision box.
+                box.center+=Vector3.right*(leaf==3?-.065f:.065f);
+                box.size-=Vector3.right*.13f;
+            }
             if(id==16)
             {
                 box.center=new Vector3(bounds.center.x,bounds.center.y,bounds.min.z+.045f);
@@ -226,11 +246,22 @@ namespace EscapeFromSahur
             hinge.anchor=new Vector3(right?bounds.max.x:bounds.min.x,box.center.y,box.center.z);
             // The brick door swings out into the yard, clear of the recessed frame.
             bool positive=right && id!=9;
-            float limit=id==21?88:100;
+            float limit=id==21?88:id==7?70:100;
             hinge.limits=new JointLimits{min=positive?0:-limit,max=positive?limit:0,contactDistance=1};
             hinge.useLimits=true;
-            hinge.spring=new JointSpring{spring=body.mass*40,damper=body.mass*9,targetPosition=0};
+            hinge.spring=new JointSpring{spring=body.mass*(id==7?110:40),damper=body.mass*(id==7?14:9),targetPosition=0};
             hinge.useSpring=true;
+            if(id is 21 or 9 or 36)
+            {
+                var wood=Surface("21_22");
+                var pin=box.center+Vector3.right*((right?-1:1)*(box.size.x*.5f-.105f));
+                foreach(int side in new[]{-1,1})
+                {
+                    Block(t,pin+Vector3.forward*(side*.052f),new Vector3(.057f,.17f,.044f),wood);
+                    Block(t,pin+Vector3.forward*(side*.09f),new Vector3(.035f,.04f,.072f),wood);
+                    Block(t,pin+new Vector3(right?.058f:-.058f,0,side*.13f),new Vector3(.17f,.042f,.047f),wood);
+                }
+            }
         }
 
         internal static float OpenAngle(HingeJoint door)=>
@@ -278,6 +309,25 @@ namespace EscapeFromSahur
             var clump=Node("Осока",yard,new Vector3(9,0,-3),157);
             clump.localScale=new Vector3(1.2f,.78f,1.2f);
             Visual(clump,mesh,mat);
+            // Batch low shoots in small groups to retain local frustum culling.
+            var rng=new System.Random(427);
+            for(int start=0;start<bushes.Count;start+=6)
+            {
+                var shoots=new List<CombineInstance>();
+                for(int i=start;i<Mathf.Min(start+6,bushes.Count);i++)
+                for(int j=0;j<3;j++)
+                {
+                    var rot=Quaternion.Euler(0,rng.Next(360),0);
+                    var pos=bushes[i].localPosition+rot*Vector3.forward*(.45f+.75f*(float)rng.NextDouble());
+                    pos.y=0;
+                    shoots.Add(new CombineInstance{mesh=mesh,transform=Matrix4x4.TRS(pos,rot,
+                        new Vector3(.66f,.19f+.33f*(float)rng.NextDouble(),.66f))});
+                }
+                var strip=new Mesh{name="Низкая трава"};
+                strip.CombineMeshes(shoots.ToArray());
+                owned.Add(strip);
+                Visual(Node("Трава у кустов",yard),strip,mat);
+            }
         }
 
         void HallFurniture()
@@ -293,21 +343,94 @@ namespace EscapeFromSahur
         void Perimeter()
         {
             Place(7,"Ворота",new Vector3(0,0,Entrance),0);
-            for(int i=-5-ExtraLeft;i<=5;i++)
+            for(int i=-West;i<=East;i++)
             {
                 float offset=i*Section;
                 if(i!=0) Place(6,"Забор",new Vector3(offset,0,Entrance),0);
-                Place(6,"Забор",new Vector3(offset,0,Entrance+2*HalfWidth),180);
-                if(i< -5) continue;
-                Place(6,"Забор",new Vector3(LeftFence,0,Entrance+HalfWidth+offset),90);
-                Place(6,"Забор",new Vector3(HalfWidth,0,Entrance+HalfWidth+offset),-90);
+                Place(6,"Забор",new Vector3(offset,0,Back),180);
+            }
+            for(int i=0;i<SideCount;i++)
+            {
+                float z=Entrance+(i+.5f)*Depth/SideCount;
+                Place(6,"Забор",new Vector3(LeftFence,0,z),90);
+                Place(6,"Забор",new Vector3(RightFence,0,z),-90);
+            }
+        }
+
+        void GrassPatches()
+        {
+            // Pick from open ground, leaving the gate, porches and well clear.
+            Vector2[] sites={
+                new(-21,-4),new(-21,3),new(-19,10),new(-20,17),new(-13,18),
+                new(-8,14),new(-5,18),new(2,18),new(12,18),new(18,16),
+                new(17,9),new(14,5),new(11,1),new(10,-6),new(10,-13),
+                new(17,-17),new(6,-16),new(4,-9),new(-3,-6),new(-7,-12),
+                new(-9,-16),new(-10,6),new(-5,-16),new(1,-12)
+            };
+            var random=physics?new System.Random():new System.Random(41);
+            float Range(float a,float b)=>Mathf.Lerp(a,b,(float)random.NextDouble());
+            var verts=new List<Vector3>();
+            var uv=new List<Vector2>();
+            var tris=new List<int>();
+            for(int i=0;i<sites.Length;i++)
+            {
+                int pick=random.Next(i,sites.Length);
+                var p=sites[pick];
+                sites[pick]=sites[i];
+                int count=random.Next(4,7);
+                for(int j=0;j<count;j++)
+                {
+                    var center=new Vector3(p.x+Range(-1,1),.012f,p.y+Range(-1,1));
+                    var rot=Quaternion.Euler(0,Range(0,360),0);
+                    var x=rot*Vector3.right*Range(1.25f,2.4f);
+                    var z=rot*Vector3.forward*Range(1.15f,1.95f);
+                    int n=verts.Count;
+                    verts.AddRange(new[]{center-x-z,center-x+z,center+x+z,center+x-z});
+                    uv.AddRange(new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right});
+                    tris.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+                }
+            }
+            var mesh=new Mesh{name="Островки травы"};
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0,uv);
+            mesh.SetTriangles(tris,0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
+            owned.Add(mesh);
+            Visual(Node("Трава",yard),mesh,Surface("41_0"));
+        }
+
+        void ScatterLitter()
+        {
+            // Jitter within clear patches, away from thresholds and the gate swings.
+            Vector2[] patches={
+                new(-22.8f,-4.8f),new(-18.9f,-3.6f),new(-15.8f,2.4f),
+                new(-22.7f,8.5f),new(-17.2f,14.4f),new(-9.4f,11.3f),
+                new(-15.3f,20.5f),new(-3.7f,20.6f),new(10.3f,20.5f),
+                new(17.6f,12.7f),new(20.3f,6.1f),new(16.7f,3.8f),
+                new(20.7f,-7.3f),new(15.1f,-15.7f),new(7.5f,-17.8f),
+                new(-6.3f,-17.9f),new(-8.1f,-5.7f),new(9.9f,7.3f)
+            };
+            var random=new System.Random(8347);
+            float Range(float a,float b)=>Mathf.Lerp(a,b,(float)random.NextDouble());
+            var parts=Read(40);
+            for(int i=0;i<patches.Length;i++)
+            {
+                int pick=random.Next(i,patches.Length);
+                var p=patches[pick];
+                patches[pick]=patches[i];
+                var at=new Vector3(p.x+Range(-.32f,.32f),0,p.y+Range(-.32f,.32f));
+                var pile=Node("Мусор",yard,at,Range(0,360));
+                pile.localScale=Vector3.one*Range(.82f,1.08f);
+                foreach(var part in parts)
+                    if(part.leaf==i%9) Visual(Node(part.mat.name,pile),part.mesh,part.mat);
             }
         }
 
         void Benches()
         {
             var byBrick=Node("Скамейка у кирпичного здания",yard,new Vector3(-12,0,-5.7f),-105);
-            var byWell=Node("Скамейка у колодца",yard,new Vector3(5.9f,0,13.6f),-38);
+            var byWell=Node("Скамейка у колодца",yard,new Vector3(7.6f,0,15.25f),-38);
             foreach(var part in Read(19))
             {
                 var bench=part.leaf==1?byBrick:byWell;
@@ -372,11 +495,11 @@ namespace EscapeFromSahur
                 var edge=Node("Граница",yard,new Vector3(x,2,z)).gameObject.AddComponent<BoxCollider>();
                 edge.size=new Vector3(width,4,depth);
             }
-            const float left=LeftFence-1.7f, right=HalfWidth+1.7f;
-            Boundary(left,0,1,38);
-            Boundary(right,0,1,38);
-            Boundary((left+right)/2,18,right-left,1);
-            Boundary((left+right)/2,-18,right-left,1);
+            const float left=LeftFence-1.7f, right=RightFence+1.7f;
+            Boundary(left,0,1,Depth+12);
+            Boundary(right,0,1,Depth+12);
+            Boundary((left+right)/2,Back+2,right-left,1);
+            Boundary((left+right)/2,Entrance-4,right-left,1);
         }
 
         internal void Backdrop()
@@ -392,35 +515,41 @@ namespace EscapeFromSahur
             physics=playing;
             yard=Node("Болото",transform);
             Ground("8_0");
+            GrassPatches();
             NightHouse();
+            Garage();
+            SpareCabinets();
             Place(9,"Кирпичное здание",brickBuilding,-90);
             Fixtures();
             Kitchen();
+            BirthdayRoom();
+            YardDetails();
             Pictures();
             Benches();
             Well();
             Place(17,"Уличный туалет",new Vector3(-13,0,11.5f),155);
+            var hut=yard.Find("Уличный туалет");
+            MetalCabinet(yard.InverseTransformPoint(hut.TransformPoint(-.48f,.08f,.18f)),245,.84f,false);
             PlaceWardrobe(brickBuilding+new Vector3(-4.48f,0,0),90);
-            PlaceWardrobe(new Vector3(11,0,Entrance+.52f),0);
             MarshPlants();
+            ScatterLitter();
             Perimeter();
-            Place(3,"Лада 2103",parkedCar,-19);
             var sun=Node("Лунный свет",yard).gameObject.AddComponent<Light>();
             sun.type=LightType.Directional;
             sun.transform.rotation=Quaternion.Euler(39,-38,0);
             sun.color=new Color(.54f,.69f,1);
-            sun.intensity=.42f;
+            sun.intensity=.13f;
             if(!playing) return;
             sun.shadows=PlayerProfile.P.eco?LightShadows.None:LightShadows.Soft;
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.sun=sun;
             RenderSettings.reflectionIntensity=.08f;
-            RenderSettings.ambientLight=new Color(.115f,.15f,.23f)*(.55f+.09f*PlayerProfile.P.brightness);
+            RenderSettings.ambientLight=.5f*new Color(.095f,.126f,.19f)*(.55f+.09f*PlayerProfile.P.brightness);
             RenderSettings.fog=true;
-            RenderSettings.fogColor=new Color(.034f,.053f,.095f);
+            RenderSettings.fogColor=new Color(.0095f,.016f,.029f);
             RenderSettings.fogMode=FogMode.Linear;
-            RenderSettings.fogStartDistance=7;
-            RenderSettings.fogEndDistance=32;
+            RenderSettings.fogStartDistance=1.8f;
+            RenderSettings.fogEndDistance=8.5f;
             var camera=GetComponentInChildren<Camera>();
             var sky=new Material(Resources.Load<Shader>("Swamp/NightSky"));
             owned.Add(sky);
@@ -428,6 +557,9 @@ namespace EscapeFromSahur
             RenderSettings.skybox=sky;
             camera.clearFlags=CameraClearFlags.Skybox;
             camera.backgroundColor=RenderSettings.fogColor;
+            if(PrototypeScreen.modeId is not ("free" or "ghost")) BuildEscape();
+            else BuildSecrets();
+            FillTrays();
             Physics.SyncTransforms();
             if(PrototypeScreen.modeId!="ghost") yard.gameObject.AddComponent<SwampPatrol>().Begin(this,GetComponent<PrototypeScreen>().finish);
         }
@@ -448,6 +580,11 @@ namespace EscapeFromSahur
             tutorialCloset=null;
             wardrobes.Clear();
             drawers.Clear();
+            storage.Clear();
+            trays.Clear();
+            trayItems.Clear();
+            looseDoors.Clear();
+            glints.Clear();
         }
     }
 }

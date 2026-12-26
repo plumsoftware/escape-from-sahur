@@ -14,9 +14,8 @@ namespace EscapeFromSahur
         readonly List<Vector3> tour=new();
         NavMeshPath route;
         int next;
-        float pause,checkAt,stalled,doorWait;
+        float pause,checkAt,stalled,blockedSince,stunnedUntil;
         Vector3 last;
-        HingeJoint opening;
 
         internal void Begin(SwampMap map,Material material)
         {
@@ -30,10 +29,11 @@ namespace EscapeFromSahur
             actor.localScale=Vector3.one*.855f;
             rig=actor.gameObject.AddComponent<SahurRig>();
             rig.Bind(material);
-            actor.gameObject.AddComponent<SwampVoice>();
+            rig.NightEyes(SwampWalk.Night);
+
             foreach(var hinge in GetComponentsInChildren<HingeJoint>())
                 if(hinge.transform.parent.name is "Старый особняк"
-                    or "Кирпичное здание" or "Уличный туалет") doors.Add(hinge);
+                    or "Гараж" or "Кирпичное здание" or "Уличный туалет") doors.Add(hinge);
 
             var geometry=new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(transform,~0,NavMeshCollectGeometry.PhysicsColliders,0,
@@ -44,7 +44,7 @@ namespace EscapeFromSahur
             geometry.Add(new NavMeshBuildSource{
                 shape=NavMeshBuildSourceShape.Box,
                 transform=Matrix4x4.TRS(map.GateCenter+Vector3.up*1.6f,transform.rotation,Vector3.one),
-                size=new Vector3(44,3.4f,.55f),
+                size=new Vector3(60,3.4f,.55f),
                 area=NavMesh.GetAreaFromName("Not Walkable")
             });
             var settings=NavMesh.GetSettingsByID(0);
@@ -56,7 +56,7 @@ namespace EscapeFromSahur
             settings.voxelSize=.052f;
             settings.minRegionArea=.25f;
             data=NavMeshBuilder.BuildNavMeshData(settings,geometry,
-                new Bounds(transform.TransformPoint(0,4,0),new Vector3(44,14,39)),Vector3.zero,Quaternion.identity);
+                new Bounds(transform.TransformPoint(-1,4,1),new Vector3(54,14,48)),Vector3.zero,Quaternion.identity);
             if(!data) { Debug.LogError("Не построен маршрут Сахура"); return; }
             instance=NavMesh.AddNavMeshData(data);
             if(!NavMesh.SamplePosition(walker.position,out var start,1.4f,NavMesh.AllAreas))
@@ -66,6 +66,7 @@ namespace EscapeFromSahur
             }
             walker.position=start.position;
             agent=walker.gameObject.AddComponent<NavMeshAgent>();
+            walker.gameObject.AddComponent<SwampVoice>();
             agent.height=1.92f;
             agent.radius=.26f;
             agent.speed=1.42f;
@@ -80,18 +81,24 @@ namespace EscapeFromSahur
             }
             var h=map.cottage;
             Stop(h+new Vector3(-2,.76f,1.55f));
+            Stop(h+new Vector3(6.4f,.76f,-.85f));
             Stop(h+new Vector3(-2.87f,.76f,7.36f));
             Stop(h+new Vector3(-2,3.92f,1.62f));
             Stop(h+new Vector3(-1.3f,3.92f,8));
             Stop(h+new Vector3(4,3.92f,2.4f));
-            Stop(new Vector3(0,0,-10.7f));
+            Stop(new Vector3(0,0,-16.7f));
+            Stop(new Vector3(-19,0,-12));
             Stop(new Vector3(-10,0,-4));
             Stop(map.brickBuilding+new Vector3(-2.65f,0,0));
             Stop(new Vector3(-12,0,9));
+            Stop(new Vector3(-20,0,16));
             Stop(new Vector3(-8.8f,0,13.3f));
             Stop(new Vector3(.35f,0,14.2f));
             Stop(map.wellPosition+new Vector3(1.7f,.45f,-.5f));
+            Stop(new Vector3(16,0,18));
+            Stop(new Vector3(16,0,-4.04f));
             Stop(new Vector3(11.9f,0,-3.8f));
+            Stop(new Vector3(17,0,-14));
             Stop(h+new Vector3(2,.76f,-3.4f));
             Stop(map.HallStart);
             pause=3;
@@ -119,26 +126,65 @@ namespace EscapeFromSahur
             pause=1;
         }
 
-        void OpenAhead()
+        internal bool Stunned=>Time.time<stunnedUntil;
+        internal void Stun()
         {
-            Vector3 position=agent.transform.position+Vector3.up;
-            Vector3 direction=(agent.steeringTarget-agent.transform.position).normalized;
-            foreach(var door in doors)
+            stunnedUntil=Time.time+8;
+            chasing=false;
+            witnessed=false;
+            if(!agent || !agent.isOnNavMesh)return;
+            agent.speed=1.42f;
+            agent.ResetPath();
+            agent.isStopped=true;
+        }
+
+        bool OpenForSahur(HingeJoint door)
+        {
+            var body=door.GetComponent<Rigidbody>();
+            if(body.constraints==RigidbodyConstraints.FreezeAll || door.spring.targetPosition!=0)return false;
+            var spring=door.spring;
+            spring.targetPosition=SwampMap.OpenAngle(door);
+            door.spring=spring;
+            body.WakeUp();
+            SoundStage.Play("Door.Open",door.transform.TransformPoint(door.anchor));
+            return true;
+        }
+
+        // Test the next piece of the path only. A passing hinge behind the
+        // shoulders or a panel beyond the next turn must not block movement.
+        bool DoorAcross(Vector3 feet,Vector3 delta)
+        {
+            delta=Vector3.ProjectOnPlane(delta,Vector3.up);
+            float length=Mathf.Min(delta.magnitude,.58f);
+            if(length<.001f)return false;
+            var direction=delta.normalized;
+            var origin=feet+Vector3.up;
+            bool blocked=false;
+            foreach(var d in doors)
             {
-                if(!door || door.spring.targetPosition!=0) continue;
-                var center=door.transform.TransformPoint(door.GetComponent<BoxCollider>().center);
-                var delta=center-position;
-                float ahead=Vector3.Dot(direction,delta);
-                if(Mathf.Abs(delta.y)>.95f || delta.sqrMagnitude>3.7f || ahead<.05f ||
-                    Vector3.ProjectOnPlane(delta-direction*ahead,Vector3.up).sqrMagnitude>.8f) continue;
-                var spring=door.spring;
-                spring.targetPosition=SwampMap.OpenAngle(door);
-                door.spring=spring;
-                door.GetComponent<Rigidbody>().WakeUp();
-                SoundStage.Play("World.door_open",center);
-                opening=door;
-                doorWait=1.1f;
+                if(!d || (d.transform.position-feet).sqrMagnitude>12)continue;
+                var box=d.GetComponent<BoxCollider>();
+                var nearest=box.ClosestPoint(origin)-origin;
+                if(nearest.sqrMagnitude>1)continue;
+                // Always stop for a direct crossing, even near a nearly open leaf.
+                bool intersects=box.Raycast(new Ray(origin,direction),out _,length);
+                if(!intersects)
+                {
+                    if(Vector3.Dot(nearest,direction)<=0)continue;
+                    float clearance=Mathf.Min(.205f,nearest.magnitude);
+                    for(int i=1;i<=5;i++)
+                    {
+                        var point=origin+direction*(length*i/5);
+                        if((box.ClosestPoint(point)-point).sqrMagnitude+1e-5f>=clearance*clearance)continue;
+                        intersects=true;
+                        break;
+                    }
+                }
+                if(!intersects)continue;
+                OpenForSahur(d);
+                blocked=true;
             }
+            return blocked;
         }
 
         void Update()
@@ -154,22 +200,25 @@ namespace EscapeFromSahur
                 }
                 return;
             }
+            if(Stunned){rig.Pose(0,Time.deltaTime,-1);Actor.localRotation=Quaternion.Euler(32,0,9);return;}
+            if(stunnedUntil>0){Actor.localRotation=Quaternion.identity;stunnedUntil=0;}
             if(rig.Pose(agent.velocity.magnitude,Time.deltaTime,-1))
                 SoundStage.SahurStep(agent.transform.position);
             if(Hunt()) return;
             if(pause>0) { pause-=Time.deltaTime;return; }
-            if(opening && Mathf.Abs(opening.angle)<68)
+            if(agent.hasPath && DoorAcross(agent.transform.position,agent.steeringTarget-agent.transform.position))
             {
                 agent.isStopped=true;
-                if((doorWait-=Time.deltaTime)<=0)
+                blockedSince+=Time.deltaTime;
+                if(blockedSince>2)
                 {
-                    opening=null;
                     agent.ResetPath();
                     ChooseRoute();
+                    blockedSince=0;
                 }
                 return;
             }
-            opening=null;
+            blockedSince=0;
             if(agent.isStopped) agent.isStopped=false;
             if(agent.pathPending) return;
             if(chasing && agent.hasPath && agent.pathStatus==NavMeshPathStatus.PathComplete &&
@@ -186,7 +235,7 @@ namespace EscapeFromSahur
             }
             if(Time.time<checkAt) return;
             checkAt=Time.time+.2f;
-            OpenAhead();
+
             var here=agent.transform.position;
             stalled=(here-last).sqrMagnitude<.0009f?stalled+.2f:0;
             last=here;

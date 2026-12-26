@@ -24,8 +24,10 @@ namespace EscapeFromSahur
             float left=w*.32f,posterWidth=Mathf.Min(w*.235f,h*.49f);
             var art=At(viewport,"Night",left+24,0,posterWidth,h);
             var poster=art.gameObject.AddComponent<RawImage>();
-            poster.texture=Resources.Load<Texture2D>("MenuArt/Nights");
-            poster.uvRect=new Rect(Selected*.2f+.002f,0,.196f,1);
+            int panel=modeId=="free"?5:Selected;
+            poster.texture=Resources.Load<Texture2D>("MenuArt/Faces");
+            float width=Mathf.Min(.326f,.488f*posterWidth/h*poster.texture.height/poster.texture.width);
+            poster.uvRect=new Rect((panel%3+.5f)/3-width*.5f,panel<3?.506f:.006f,width,.488f);
             poster.raycastTarget=false;
             string Free()=>T("Свободный режим","Free roam");
             for(int i=0;i<=Modes.Length;i++)
@@ -38,13 +40,37 @@ namespace EscapeFromSahur
                 },0,i*step,left,step-12,selected);
                 if(selected) Paint(At(choice.transform,"Selected",0,0,7,step-12),Paper);
             }
-            string description=modeId=="free"?T("Сахур гуляет по карте, но не ловит вас. Без ограничения по времени.","Sahur roams the grounds but cannot catch you. No time limit."):
-                modeId=="ghost"?T("Исследуйте дом без Сахура.","Explore the house without Sahur."):
-                T("Пять ночей. Каждая поимка стоит одной ночи. Чем выше сложность, тем дальше видит и быстрее бежит Сахур.",
-                  "Five nights. Each capture costs one night. At higher difficulties Sahur sees farther and runs faster.");
+            string description=modeId switch
+            {
+                "free"=>T("Сахур патрулирует двор, но не ловит вас. Исследуйте карту без ограничения времени.","Sahur patrols without catching you. Explore with no time limit."),
+                "ghost"=>T("Дом и двор без Сахура. Можно спокойно изучить комнаты и укрытия.","No Sahur. Learn the rooms and hiding places in peace."),
+                "easy"=>T("Вы быстрее Сахура. Фонарь не садится. Заперт только гараж с машиной.","Outrun Sahur. Unlimited flashlight. Only the car bay is locked."),
+                "normal"=>T("Сахур бежит с вашей скоростью. Фонаря хватит на 5 минут. Возможен сейф.","Sahur matches your pace. Your light lasts 5 minutes. A safe may appear."),
+                "hard"=>T("Сахур быстрее на 25%. Фонарь работает 4 минуты. Нужен фиолетовый ключ. Возможен код на шкафу.","Sahur is 25% faster. Light lasts 4 minutes. Find the purple key. The locker may need a PIN."),
+                _=>T("Сахур быстрее на 40% и проверяет укрытия. Заряд на 3 мин 20 с. Нужны два предохранителя. Возможен код.","Sahur is 40% faster and checks hiding spots. Light lasts 3:20. Two fuses required. A PIN may be needed.")
+            };
             float x=left+posterWidth+58,details=w-x-12;
             Label(viewport,(modeId=="free"?Free():ModeName(Selected)).ToUpperInvariant(),x,10,details,92,50,Paper,true);
-            Label(viewport,description,x,108,details,h-248,34,Muted);
+            bool campaign=panel>=1 && panel<=4;
+            if(campaign)
+            {
+                float strip=(details-16)/2;
+                for(int i=0;i<2;i++)
+                {
+                    var stat=At(viewport,"Stats",x+i*(strip+16),106,strip,74);
+                    Paint(stat,Neutral);
+                    var symbol=At(stat,"Icon",10,8,58,58).gameObject.AddComponent<RawImage>();
+                    int icon=i==0?5:8;
+                    symbol.texture=Resources.Load<Texture2D>("MenuArt/Actions");
+                    symbol.uvRect=new Rect(icon%4*.25f+.001f,.751f-icon/4*.25f,.248f,.248f);
+                    symbol.color=Gold;
+                    symbol.raycastTarget=false;
+                    Label(stat,i==0?T("5 ночей","5 nights"):new[]{T("Без лимита","Unlimited"),"5:00","4:00","3:20"}[panel-1],
+                        77,0,strip-83,74,27,Paper,true);
+                }
+            }
+            float top=campaign?192:108;
+            Label(viewport,description,x,top,details,h-top-132,32,Muted);
             Button(viewport,T("НАЧАТЬ","START"),()=>{ supplies=0; Launch(false); },x,h-114,details,114,true);
         }
         void UpgradeToggle(float x,float y,float width)
@@ -148,10 +174,15 @@ namespace EscapeFromSahur
             int amount=0;
             foreach(var badge in data.catalog.achievements)
                 if(P.pendingAwards.Contains(badge.key)) amount+=int.Parse(badge.fields[3]);
-            Label(viewport,T("Открыто   ","Unlocked   ")+P.awards.Count+" / "+System.Linq.Enumerable.Count(data.catalog.achievements),
+            Label(viewport,T("Открыто   ","Unlocked   ")+P.awards.Count+" / "+(1+System.Linq.Enumerable.Count(data.catalog.achievements)),
                 8,0,w-610,96,39,Paper,true);
             if(amount>0) RewardButton(w,amount,false);
             var list=Scroll(112);
+            var secret=Row(list,"backstage",196);
+            bool found=P.awards.Contains("backstage");
+            Icon(secret,found?10:14,25,24,144);
+            Label(secret,T("Закулисье","Backstage"),192,12,w-240,72,Heading,found?CoinGold:Paper,true);
+            Label(secret,found?T("Вы нашли проход за холодильником","You found the passage behind the fridge"):T("Скрытое достижение","Hidden achievement"),192,83,w-240,104,BodySize,Muted);
             foreach(var badge in data.catalog.achievements)
             {
                 bool got=P.awards.Contains(badge.key),pending=P.pendingAwards.Contains(badge.key);

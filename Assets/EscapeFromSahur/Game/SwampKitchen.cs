@@ -9,13 +9,29 @@ namespace EscapeFromSahur
         {
             public Rigidbody body;
             public bool open;
+            public Transform contents;
+            public int id;
+            public bool note,taken;
+            public Vector3 itemPoint;
             public float progress;
+            public float travel=.33f;
+            public void Toggle()=>open=!open;
         }
 
         readonly Dictionary<Rigidbody,Drawer> drawers=new();
 
-        internal Drawer FindDrawer(Collider hit)
+        internal Drawer FindDrawer(Collider hit,Vector3 point)
         {
+            if(kitchenTop.Count>0 && hit.transform.IsChildOf(kitchenRoot))
+            {
+                float x=kitchenRoot.InverseTransformPoint(point).x;
+                Drawer nearest=kitchenTop[0];
+                foreach(var tray in kitchenTop)
+                    if(Mathf.Abs(tray.body.GetComponent<BoxCollider>().center.x-x)<
+                       Mathf.Abs(nearest.body.GetComponent<BoxCollider>().center.x-x))nearest=tray;
+                return nearest;
+            }
+            if(storage.TryGetValue(hit,out var unit))return unit;
             var body=hit.attachedRigidbody;
             return body && drawers.TryGetValue(body,out var drawer)?drawer:null;
         }
@@ -27,7 +43,8 @@ namespace EscapeFromSahur
                 float end=drawer.open?1:0;
                 if(drawer.progress==end) continue;
                 drawer.progress=Mathf.MoveTowards(drawer.progress,end,Time.fixedDeltaTime/.46f);
-                float distance=Mathf.SmoothStep(0,.33f,drawer.progress);
+                float distance=Mathf.SmoothStep(0,drawer.travel,drawer.progress);
+                if(drawer.contents && !drawer.taken)drawer.contents.gameObject.SetActive(drawer.progress>.68f);
                 drawer.body.MovePosition(drawer.body.transform.parent.TransformPoint(0,0,-distance));
             }
         }
@@ -39,9 +56,20 @@ namespace EscapeFromSahur
             box.size=size;
         }
 
+        Transform kitchenRoot;
+        readonly List<Drawer> kitchenTop=new();
         void Kitchen()
         {
-            var kitchen=Node("Кухня",yard,cottage+new Vector3(-1.17f,Down,10.64f));
+            Place(16,"Холодильник",cottage+new Vector3(-3.08f,Down,6.65f),0);
+            var crawl=Node("Закулисье",yard,cottage+new Vector3(-2.2f,Down,6.47f));
+            var timber=Surface("21_22");
+            Block(crawl,Vector3.up*1.98f,new Vector3(1.05f,1.42f,1.04f),timber);
+            if(physics)Box(crawl,Vector3.up*1.98f,new Vector3(1.05f,1.42f,1.04f));
+            // Close the other entrance to the pocket behind the appliance.
+            Block(crawl,new Vector3(-1.59f,1.35f,0),new Vector3(.73f,2.7f,.77f),timber);
+            if(physics)Box(crawl,new Vector3(-1.59f,1.35f,0),new Vector3(.73f,2.7f,.77f));
+            kitchenTop.Clear();
+            var kitchen=kitchenRoot=Node("Кухня",yard,cottage+new Vector3(-1.17f,Down,10.725f));
             foreach(var part in Read(29))
             {
                 var t=Node(part.leaf==0?"Гарнитур":"Ящик "+part.leaf,kitchen);
@@ -59,7 +87,7 @@ namespace EscapeFromSahur
                 var b=part.mesh.bounds;
                 var c=b.center;
                 var size=b.size;
-                Node("Содержимое",t,new Vector3(c.x,b.min.y+.03f,c.z));
+                TraySides(t,b.min,b.max,timber);
                 Box(t,new Vector3(c.x,b.min.y+.01f,c.z),new Vector3(size.x,.02f,size.z));
                 Box(t,new Vector3(c.x,c.y,b.min.z+.035f),new Vector3(size.x,size.y,.07f));
                 Box(t,new Vector3(c.x,c.y,b.max.z-.01f),new Vector3(size.x,size.y,.02f));
@@ -68,7 +96,13 @@ namespace EscapeFromSahur
                 var body=t.gameObject.AddComponent<Rigidbody>();
                 body.isKinematic=true;
                 body.interpolation=RigidbodyInterpolation.Interpolate;
-                drawers.Add(body,new Drawer{body=body});
+                var drawer=new Drawer{body=body};
+                if(b.min.y>.65f)
+                {
+                    kitchenTop.Add(drawer);
+                    RegisterTray(drawer,new Vector3(c.x,b.min.y+.047f,b.min.z+.16f),false);
+                }
+                drawers.Add(body,drawer);
             }
             void Dish(int id,float x,float y,float z,float yaw)
             {
@@ -81,13 +115,133 @@ namespace EscapeFromSahur
             Dish(31,-1.79f,.864f,-.32f,57);
         }
 
+        readonly Dictionary<Collider,Drawer> storage=new();
+        internal bool BehindFridge(Vector3 feet)
+        {
+            var p=yard.InverseTransformPoint(feet)-cottage;
+            return Mathf.Abs(p.y-Down)<.22f && p.z<6.07f && p.z>5.2f && p.x>-4.15f && p.x< -1.78f;
+        }
+
+        // A single sliding front and tray per unit. The case and vase stay still.
+        void Storage(Transform root,float width,float height,float depth,bool glazed,bool clue=false)
+        {
+            var wood=Surface("21_22");
+            var trim=Surface("21_38");
+            var front=Node("Фасад",root);
+            float w=width*.5f,d=depth*.5f;
+            Block(root,new Vector3(0,height*.5f,d-.02f),new Vector3(width,height,.04f),wood);
+            foreach(int sign in new[]{-1,1})
+            {
+                Block(root,new Vector3(sign*(w-.027f),height*.5f,0),new Vector3(.054f,height,depth),wood);
+                Block(root,new Vector3(0,sign<0?.035f:height-.035f,0),new Vector3(width,.07f,depth),trim);
+            }
+            int rows=glazed?4:3;
+            float step=(height-.14f)/rows;
+            for(int i=0;i<rows;i++)
+            {
+                var row=i==(glazed?0:rows-1)?front:root;
+                float y=.07f+step*i;
+                Block(row,new Vector3(0,y+.016f,0),new Vector3(width-.115f,.032f,depth-.08f),wood);
+                Block(row,new Vector3(0,y+step*.5f,-d),new Vector3(width-.11f,step-.012f,.032f),
+                    glazed && i>0?Surface("21_25"):wood);
+                Block(row,new Vector3(0,y+.023f,-d-.014f),new Vector3(width-.095f,.046f,.041f),trim);
+                if(i==0 || !glazed)Block(row,new Vector3(0,y+step*.55f,-d-.047f),new Vector3(.18f,.035f,.07f),trim);
+            }
+            if(glazed)foreach(int side in new[]{-1,1})
+                Block(root,new Vector3(side*(w-.077f),height*.5f,-d-.014f),new Vector3(.044f,height-.12f,.044f),trim);
+            if(!physics)return;
+            var size=new Vector3(width,height,depth);
+            Box(root,Vector3.up*(height*.5f),size);
+            float baseY=.07f+step*(glazed?0:rows-1);
+            TraySides(front,new Vector3(-w+.06f,baseY,-d),new Vector3(w-.06f,baseY+step,d-.044f),wood);
+            Box(front,new Vector3(0,baseY+step*.5f,-d),new Vector3(width,step,.055f));
+            var body=front.gameObject.AddComponent<Rigidbody>();
+            body.isKinematic=true;
+            var tray=new Drawer{body=body,travel=depth*.69f};
+            drawers.Add(body,tray);
+            RegisterTray(tray,new Vector3(0,baseY+.063f,-d+.115f),clue);
+            storage.Add(root.GetComponent<Collider>(),tray);
+        }
+
+        void TraySides(Transform root,Vector3 min,Vector3 max,Material wood)
+        {
+            float height=(max.y-min.y)*.71f;
+            float depth=max.z-min.z-.032f;
+            foreach(float x in new[]{min.x+.013f,max.x-.013f})
+                Block(root,new Vector3(x,min.y+height*.5f,(min.z+max.z)*.5f),
+                    new Vector3(.026f,height,depth),wood);
+            Block(root,new Vector3((min.x+max.x)*.5f,min.y+height*.5f,max.z-.016f),
+                new Vector3(max.x-min.x,height,.026f),wood);
+        }
+
+        readonly List<Drawer> trays=new();
+        readonly Dictionary<Collider,Drawer> trayItems=new();
+        void RegisterTray(Drawer tray,Vector3 point,bool clue)
+        {
+            tray.id=trays.Count;
+            tray.itemPoint=point;
+            tray.note=clue;
+            trays.Add(tray);
+        }
+
+        void FillTrays()
+        {
+            foreach(var tray in trays)
+            {
+                tray.note&=lockerPin!=null;
+                if(!tray.note && (tray.id%3!=1 || !Exploring && run.cells.Contains(tray.id)))continue;
+                var item=Node(tray.note?"Записка":"Батарея",tray.body.transform,tray.itemPoint);
+                tray.contents=item;
+                if(tray.note)
+                {
+                    Block(item,Vector3.zero,new Vector3(.18f,.008f,.13f),Finish(new Color(.98f,.84f,.58f)));
+                    var ink=Finish(new Color(.2f,.075f,.02f));
+                    for(int i=0;i<4;i++)Block(item,new Vector3(0,.005f,-.04f+i*.023f),new Vector3(.14f-.012f*i,.002f,.006f),ink);
+                }
+                else
+                {
+                    Block(item,Vector3.zero,new Vector3(.141f,.046f,.048f),Finish(new Color(.98f,.53f,.05f)));
+                    Block(item,Vector3.right*.052f,new Vector3(.039f,.05f,.05f),Finish(Color.black));
+                }
+                trayItems.Add(Sensor(item,new Vector3(.2f,.093f,.14f)),tray);
+                Highlight(item);
+                item.gameObject.SetActive(false);
+            }
+        }
+
+        internal bool TrayAction(Collider hit,bool use,out string prompt,out string message)
+        {
+            prompt=message=null;
+            if(!hit || !trayItems.TryGetValue(hit,out var tray) || tray.taken)return false;
+            prompt=tray.note?T("Прочитать","Read"):T("Взять батарею","Take battery");
+            if(!use)return true;
+            if(tray.note)
+            {
+                run.readCode=true;
+                message=T("Код шкафа в гараже  •  ","Garage locker PIN  •  ")+lockerPin;
+            }
+            else
+            {
+                Charge=1;
+                tray.taken=true;
+                if(!Exploring)run.cells.Add(tray.id);
+                tray.contents.gameObject.SetActive(false);
+                message=T("Новая батарея • заряд 100%","New battery • 100%");
+            }
+            SoundStage.Play("World.switch_click",hit.transform.position);
+            return true;
+        }
+
         void Pictures()
         {
-            foreach(var part in Read(18))
+            var art=Read(18);
+            for(int i=0;i<=art.Count;i++)
             {
+                var part=art[i%art.Count];
                 bool left=part.mat==Surface("18_0");
                 var position=left?new Vector3(-6.30f,Up+1.39f,1.61f):new Vector3(4.03f,Down+1.42f,4.99f);
-                var frame=Node("Картина",yard,cottage+position,left?-90:0);
+                if(i==art.Count)position=new Vector3(4.28f,Up+1.49f,6.83f);
+                var frame=Node("Картина",yard,cottage+position,i==art.Count?180:left?-90:0);
                 Visual(frame,part.mesh,part.mat);
                 if(!physics) continue;
                 Box(frame,part.mesh.bounds.center,part.mesh.bounds.size);

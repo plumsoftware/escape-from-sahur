@@ -14,7 +14,8 @@ namespace EscapeFromSahur
         public int revision,shards=300,xp,games,rankedGames,wins,exits,skin,gift,day,lastGift;
         public bool english,configured,subtitles=true,flashes=true,invert,left,large,eco,motion=true;
         public int volume=8,sensitivity=5,brightness=5,alpha=8;
-        public int music=7,effects=9,threat=9;
+        public int music=7,effects=9,threat=4;
+        public bool threatDefaultUpdated;
         public string spent="";
         public int missionCoins;
         public List<string> pendingAwards=new();
@@ -47,6 +48,9 @@ namespace EscapeFromSahur
             }
             result??=new PlayerProfile();
             result.pendingAwards??=new List<string>();
+            // Migrate only the old default. Preserve quieter settings and subsequent edits.
+            if(!result.threatDefaultUpdated && result.threat==9)result.threat=4;
+            result.threatDefaultUpdated=true;
             return result;
         }
         internal bool Save()

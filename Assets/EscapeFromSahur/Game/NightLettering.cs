@@ -11,7 +11,8 @@ namespace EscapeFromSahur
             const int width=924,height=190;
             var pixels=new Color32[width*height];
             var random=new System.Random(179);
-            int x=28;
+            int x=106;
+            float scale=.79f;
             void Stroke(params int[] points)
             {
                 for(int i=2;i<points.Length;i+=2)
@@ -21,7 +22,7 @@ namespace EscapeFromSahur
                     for(int j=0;j<=length;j++)
                     {
                         float t=j/(float)length;
-                        var p=Vector2.Lerp(a,b,t);
+                        var p=Vector2.Lerp(a,b,t)*scale+Vector2.up*(70*(1-scale));
                         float r=5.8f+Mathf.Sin((x+p.y)*.083f)+.6f*Mathf.Cos(p.x*.31f);
                         if(i==points.Length-2) r*=1-.76f*Mathf.Pow(t,7);
                         int cx=x+Mathf.RoundToInt(p.x+5-.07f*p.y),cy=height-25-Mathf.RoundToInt(p.y);
@@ -48,19 +49,22 @@ namespace EscapeFromSahur
                 }
             }
             Stroke(3,0,1,144);Stroke(68,-3,66,141);Stroke(-3,68,73,63);
-            x+=94;
+            x+=75;
             Stroke(37,0,16,6,3,34,0,80,7,117,24,137,45,135,63,111,70,63,64,19,51,3,29,0);
-            x+=97;
+            x+=77;
             Stroke(1,1,2,47,14,67,39,69,66,51);Stroke(67,-2,65,146);
-            x+=96;
+            x+=76;
             Stroke(2,-4,1,138,39,135,63,120,67,91,54,73,30,67,1,70);
-            x+=126;
+            x+=108;
+            scale=1;
             Digit(night);
-            x+=126;
+            x+=121;
+            scale=.79f;
             Stroke(1,0,3,138,67,0,67,141);
-            x+=96;
+            x+=76;
             Digit(3);
-            x+=125;
+            x+=108;
+            scale=1;
             Digit(5);
             var texture=new Texture2D(width,height,TextureFormat.RGBA32,false);
             texture.SetPixels32(pixels);

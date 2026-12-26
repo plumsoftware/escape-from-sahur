@@ -59,6 +59,7 @@ namespace EscapeFromSahur
             capsule.height=2.28f;
             capsule.isTrigger=true;
             bellPose=model.gameObject.AddComponent<SahurRig>();
+            model.gameObject.AddComponent<SwampVoice>();
             chest=bellPose.Bind();
             chest.EnableKeyword("_EMISSION");
             var lever=System.Array.Find(fixtures,t=>t.kind=="net");

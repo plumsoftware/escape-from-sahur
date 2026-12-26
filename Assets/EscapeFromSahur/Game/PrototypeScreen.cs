@@ -107,7 +107,7 @@ namespace EscapeFromSahur
         }
         void Render()
         {
-            GetComponent<ManorPortrait>().SetMenuState(page==Page.Settings,page==Page.Home);
+            GetComponent<ManorPortrait>().SetMenuState(page==Page.Settings);
             float position=activeList && page==renderedPage && tab==renderedTab?activeList.verticalNormalizedPosition:1;
             activeList=null;renderedPage=page;renderedTab=tab;
             if(screen) {screen.gameObject.SetActive(false);Destroy(screen.gameObject);}

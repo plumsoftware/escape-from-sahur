@@ -9,20 +9,34 @@ namespace EscapeFromSahur
         internal Vector3 Eyes=>view.transform.position;
         internal Vector3 Feet=>walker.transform.position;
         internal bool InCover=>shelter!=null;
+        internal Vector3 Entrance=>outside;
+        internal bool Exiting=>leaving;
         SwampPatrol hunter;
         Transform mess;
         Vector3 home;
         enum Phase { Title,Wake,Hall,Hide,Play,Caught,Escaped }
         Phase phase;
-        bool Guiding=>phase==Phase.Hide;
+        bool enteredCover;
+        bool Guiding=>phase==Phase.Hide && !enteredCover && !IsHidden;
         float elapsed;
         float Pulse=>P.flashes?.55f+.45f*Mathf.Sin(Time.time*6):.85f;
         bool Campaign=>PrototypeScreen.modeId!="free" && PrototypeScreen.modeId!="ghost";
         bool Intro=>Campaign && Night==1;
         Texture2D lettering;
+        float ContactTime=>shelter==null?.91f:shelter.bed?1.05f:1.36f;
+        Vector3 attackStart;
+        Quaternion attackRotation;
+        Quaternion caughtLook;
+        Vector3 caughtEye,attackEye;
+        bool struck;
+        bool restoreTorch;
+        Light captureLight;
+        AudioSource scare;
+        AudioClip sting,impact;
 
         void BeginNight()
         {
+            if(Campaign)Debug.Log($"[Swamp] Night {Night} scene ready");
             home=transform.TransformPoint(map.cottage);
             hunter=GetComponentInChildren<SwampPatrol>();
             if(hunter)
@@ -30,15 +44,17 @@ namespace EscapeFromSahur
                 hunter.player=this;
                 mess=map.SeatMess();
                 mess.gameObject.SetActive(!Intro);
-                if(Intro)
-                {
-                    if(map.bedroomDoor) map.bedroomDoor.isKinematic=true;
-                    hunter.Sit(home,0);
-                }
+                if(Intro) hunter.Sit(home,0);
             }
             if(!Campaign) Change(Phase.Play);
             else
             {
+                scare=view.gameObject.AddComponent<AudioSource>();
+                scare.playOnAwake=false;
+                scare.spatialBlend=0;
+                scare.priority=12;
+                sting=Resources.Load<AudioClip>("NightCapture");
+                impact=Resources.Load<AudioClip>("BatImpact");
                 lettering=NightLettering.Make(Night);
                 Change(Phase.Title);
             }
@@ -49,6 +65,12 @@ namespace EscapeFromSahur
             phase=next;
             elapsed=0;
             if(next==Phase.Play && hunter) hunter.Scripted=false;
+            if(next==Phase.Play && Intro)
+            {
+                Say(T("В записке сказано, что синий ключ спрятан в доме. Откройте журнал.",
+                    "The note says the blue key is in the house. Open your journal."));
+                noticeUntil=Time.time+7;
+            }
             if(next!=Phase.Hide && next!=Phase.Play) return;
             if(next==Phase.Hide)
             {
@@ -62,10 +84,87 @@ namespace EscapeFromSahur
 
         internal void Capture()
         {
-            if(phase!=Phase.Play || !Campaign) return;
+            if((phase!=Phase.Play && phase!=Phase.Hide) || !Campaign) return;
             Change(Phase.Caught);
-            var hit=Resources.Load<AudioClip>("NightCapture");
-            if(hit) AudioSource.PlayClipAtPoint(hit,Eyes);
+            restoreTorch=torch.enabled;
+            torch.enabled=false;
+            captureLight=new GameObject("Capture light").AddComponent<Light>();
+            captureLight.transform.SetParent(view.transform,false);
+            captureLight.type=LightType.Point;
+            captureLight.color=new Color(1,.83f,.68f);
+            captureLight.range=4.5f;
+            captureLight.intensity=2.1f;
+            caughtLook=view.transform.rotation;
+            caughtEye=Eyes;
+            attackStart=hunter.Actor.position;
+            attackRotation=hunter.Actor.rotation;
+            if(shelter!=null && !shelter.bed) SoundStage.Play("Closet.Open",shelter.root.position);
+            // Leave room for the raised bat even when the player ran into Sahur.
+            var away=Vector3.ProjectOnPlane(caughtEye-hunter.Actor.position,Vector3.up);
+            float back=Mathf.Max(0,1.04f-away.magnitude);
+            away=away.sqrMagnitude>.0001f?away.normalized:hunter.Actor.forward;
+            if(back>0 && Physics.SphereCast(caughtEye,.09f,away,out var wall,back,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                back=Mathf.Max(0,wall.distance-.025f);
+            attackEye=shelter==null?caughtEye+away*back:caughtEye;
+            struck=false;
+            moveId=lookId=-1;
+            stick=Vector2.zero;
+            scare.volume=P.threat*.1f;
+            if(sting) scare.PlayOneShot(sting,.8f);
+        }
+
+        void ShowStrike()
+        {
+            if(shelter!=null && shelter.bed)
+            {
+                ShowBedAttack();
+                return;
+            }
+            float swingTime=elapsed;
+            if(shelter!=null)
+            {
+                float open=Mathf.SmoothStep(0,1,elapsed/.48f);
+                shelter.Open(20+88*open);
+                var door=shelter.root;
+                hunter.Actor.position=Vector3.Lerp(attackStart,door.TransformPoint(0,0,1.08f),open);
+                swingTime-=.45f;
+            }
+            hunter.Strike(attackEye,Mathf.InverseLerp(.12f,1.02f,swingTime));
+            float turn=Mathf.SmoothStep(0,1,elapsed/.32f);
+            var eye=Vector3.Lerp(caughtEye,attackEye,turn);
+            var direction=hunter.Actor.position+Vector3.up*1.48f-eye;
+            var facing=direction.sqrMagnitude>.001f?Quaternion.LookRotation(direction):caughtLook;
+            float recoil=Mathf.SmoothStep(0,1,(elapsed-ContactTime)/.26f);
+            var rotation=Quaternion.Slerp(caughtLook,facing,turn);
+            if(P.motion) rotation*=Quaternion.Euler(-18*recoil,6*recoil,23*recoil);
+            view.transform.SetPositionAndRotation(eye-Vector3.up*(P.motion?.27f*recoil:0),rotation);
+            view.fieldOfView=65+turn*12;
+            if(struck || elapsed<ContactTime) return;
+            struck=true;
+            if(impact) scare.PlayOneShot(impact);
+        }
+
+        void ShowBedAttack()
+        {
+            var actor=hunter.Actor;
+            var outward=walker.transform.forward;
+            var right=walker.transform.right;
+            float drop=Mathf.SmoothStep(0,1,(elapsed-.08f)/.43f);
+            float rush=Mathf.SmoothStep(0,1,(elapsed-.49f)/.62f);
+            // Roll onto one shoulder so the face stays turned toward the camera.
+            var prone=Quaternion.LookRotation(-outward, right);
+            var head=caughtEye+outward*Mathf.Lerp(1.02f,.21f,rush);
+            actor.SetPositionAndRotation(Vector3.Lerp(attackStart,head-right*1.43f,drop),
+                Quaternion.Slerp(attackRotation,prone,drop));
+            hunter.FallPose();
+            view.transform.rotation=Quaternion.Slerp(caughtLook,Quaternion.LookRotation(outward),drop);
+            view.fieldOfView=65+12*rush;
+            if(!struck && elapsed>=.5f)
+            {
+                struck=true;
+                SoundStage.Play("World.item_drop",head);
+            }
         }
 
         void Escape()
@@ -83,16 +182,16 @@ namespace EscapeFromSahur
             switch(phase)
             {
                 case Phase.Title:
-                    if(elapsed>=2.8f) Change(Intro?Phase.Wake:Phase.Play);
+                    if(elapsed>=2.8f) Change(Phase.Wake);
                     return true;
                 case Phase.Wake:
                     float sit=Ease(0,1.48f),stand=Ease(1.25f,3.05f);
-                    var pillow=home+new Vector3(-4.99f,4.91f,.92f);
-                    var edge=home+new Vector3(-4.38f,5.17f,1.35f);
+                    var pillow=home+new Vector3(-5.65f,4.91f,.45f);
+                    var edge=home+new Vector3(-5.02f,5.17f,.91f);
                     var eye=Vector3.Lerp(Vector3.Lerp(pillow,edge,sit),Feet+Vector3.up*1.6f,stand);
                     var facing=Quaternion.Slerp(Quaternion.Euler(-64,23,-14),Quaternion.Euler(17,91,3),sit);
-                    view.transform.SetPositionAndRotation(eye,Quaternion.Slerp(facing,Quaternion.Euler(0,62,0),stand));
-                    if(elapsed>=3.3f) Change(Phase.Hall);
+                    view.transform.SetPositionAndRotation(eye,Quaternion.Slerp(facing,walker.transform.rotation,stand));
+                    if(elapsed>=3.3f) Change(Intro?Phase.Hall:Phase.Play);
                     return true;
                 case Phase.Hall:
                     // Descend from the ceiling into a three-quarter view of the sofa.
@@ -106,9 +205,9 @@ namespace EscapeFromSahur
                     if(elapsed>=4.38f) Change(Phase.Hide);
                     return true;
                 case Phase.Hide:
-                    if(IsHidden && map.bedroomDoor && map.bedroomDoor.isKinematic)
-                        map.bedroomDoor.isKinematic=false;
-                    if(hunter.Visit(home,IsHidden)) Change(Phase.Play);
+                    enteredCover|=IsHidden;
+                    if(enteredCover && (leaving || shelter==null) && hunter.CatchAtExit(leaving?outside:Feet))return true;
+                    if(hunter.Visit(home,enteredCover)) Change(Phase.Play);
                     return false;
                 case Phase.Escaped:
                     if(elapsed>=3.5f)
@@ -117,13 +216,22 @@ namespace EscapeFromSahur
                     }
                     return true;
                 case Phase.Caught:
+                    ShowStrike();
                     if(elapsed>=2.6f)
                     {
                         int previous=Night;
                         bool over=Night>=5;
                         Night=over?1:Night+1;
+                        Debug.Log($"[Swamp] Leaving night {previous}, loading {(over?"menu":Night.ToString())}");
                         ScreenTransition.Open(gameObject,over?"Frontend":"Manor",failed:()=>{
                             Night=previous;
+                            captureLight.enabled=false;
+                            torch.enabled=restoreTorch;
+                            hunter.Actor.SetPositionAndRotation(attackStart,attackRotation);
+                            if(shelter!=null) shelter.Open(20);
+                            hunter.ResumeAfterCapture();
+                            view.transform.SetPositionAndRotation(caughtEye,caughtLook);
+                            view.fieldOfView=65;
                             Change(Phase.Play);
                         });
                     }
@@ -145,7 +253,13 @@ namespace EscapeFromSahur
                 Fade(1);
                 float alpha=Mathf.Clamp01(Mathf.Min(elapsed,2.8f-elapsed)*2);
                 GUI.color=new Color(1,1,1,alpha);
-                if(P.english) Letter(new Rect(0,250,1280,220),$"NIGHT {Night} OF 5",96,Color.white);
+                if(P.english)
+                {
+                    Letter(new Rect(275,250,298,220),"NIGHT",78,Color.white);
+                    Letter(new Rect(578,250,115,220),Night.ToString(),110,Color.white);
+                    Letter(new Rect(704,250,138,220),"OF",78,Color.white);
+                    Letter(new Rect(852,250,115,220),"5",110,Color.white);
+                }
                 else GUI.DrawTexture(new Rect(178,265,924,190),lettering);
                 GUI.color=Color.white;
                 return true;
@@ -162,8 +276,8 @@ namespace EscapeFromSahur
             }
             if(phase==Phase.Caught)
             {
-                Fade(elapsed*3);
-                if(Night==5 && elapsed>.48f)
+                Fade((elapsed-ContactTime)*4.5f);
+                if(Night==5 && elapsed>1.3f)
                     Letter(new Rect(0,250,1280,220),T("ИГРА ОКОНЧЕНА","GAME OVER"),82,MenuVisuals.Paper);
                 return true;
             }

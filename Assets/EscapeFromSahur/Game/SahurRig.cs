@@ -137,7 +137,29 @@ namespace EscapeFromSahur
             step=now;
             return foot;
         }
-        void OnDestroy() { if(mesh) Destroy(mesh); if(wood) Destroy(wood); }
+        Material red;
+        internal void NightEyes(int night)
+        {
+            if(night<3)return;
+            bool neon=night>=4;
+            red=new Material(wood.shader);
+            red.SetColor("_BaseColor",new Color(.88f,.006f,.002f));
+            red.EnableKeyword("_EMISSION");
+            red.SetColor("_EmissionColor",Color.red*(neon?5:.6f));
+            foreach(int side in new[]{-1,1})
+            {
+                var eye=GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                eye.name="Красный глаз";
+                eye.GetComponent<Collider>().enabled=false;
+                eye.transform.SetParent(joints[0],false);
+                eye.transform.localPosition=Fit(.021f+side*.056f,.948f,.076f)-rest;
+                eye.transform.localRotation=Quaternion.Euler(0,side*21,0);
+                eye.transform.localScale=neon?new Vector3(.131f,.101f,.045f):new Vector3(.052f,.055f,.031f);
+                eye.GetComponent<Renderer>().sharedMaterial=red;
+                // HDR emission keeps the neon eyes visible without two additional real-time lights.
+            }
+        }
+        void OnDestroy() { if(red) Destroy(red); if(mesh) Destroy(mesh); if(wood) Destroy(wood); }
     }
 }
 

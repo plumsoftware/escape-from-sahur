@@ -7,7 +7,36 @@ namespace EscapeFromSahur
         const float Down=.76f,Up=3.915f;
         internal Vector3 BedroomStart=>cottage+new Vector3(-2.44f,Up+.06f,1.35f);
         internal Vector3 HallStart=>cottage+new Vector3(4.54f,Down+.04f,2.25f);
-        internal Rigidbody bedroomDoor;
+
+        Material DoorWood()
+        {
+            // One small mipmapped texture for the entire house, no per-door images.
+            const int w=128,h=256;
+            var pixels=new Color32[w*h];
+            var rng=new System.Random(184);
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                float u=x%32;
+                float knotX=u-13,knotY=(y-51-41*(x/32))*.4f;
+                float radius=Mathf.Sqrt(knotX*knotX+knotY*knotY);
+                float grain=u+Mathf.Sin(y*.043f+x/32)*1.3f+Mathf.Exp(-radius*.12f)*7;
+                float value=.73f+.12f*Mathf.Sin(3.8f*grain)+.11f*Mathf.Sin(.87f*grain)
+                    +.13f*(float)rng.NextDouble()-.085f*(x/32%2);
+                if(radius<6)value*=.64f+.28f*Mathf.Cos(radius*3);
+                if(u==0)value=.19f;
+                if(u==1)value=1.04f;
+                pixels[y*w+x]=new Color(.57f*value,.365f*value,.216f*value);
+            }
+            var tex=new Texture2D(w,h,TextureFormat.RGBA32,true){name="Доски"};
+            tex.SetPixels32(pixels);
+            tex.Apply(true,true);
+            owned.Add(tex);
+            var material=Finish(Color.white);
+            material.SetTexture("_BaseMap",tex);
+            material.SetFloat("_Cull",0);
+            return material;
+        }
 
         void NightHouse()
         {
@@ -16,31 +45,42 @@ namespace EscapeFromSahur
             {
                 if(part.leaf==1)
                 {
+                    var wood=DoorWood();
+                    var slab=Instantiate(part.mesh);
+                    owned.Add(slab);
+                    var vertices=slab.vertices;
+                    var uv=new Vector2[vertices.Length];
+                    for(int i=0;i<uv.Length;i++)uv[i]=new Vector2(vertices[i].x+.5f,vertices[i].y);
+                    slab.uv=uv;
                     // The panel is in unit coordinates. Scale only its visual child.
-                    Transform Panel(float x,float floor,float z,float yaw,float width,bool right=false,float height=2.18f)
+                    void Panel(float x,float floor,float z,float yaw,float width,bool right=false,float height=2.18f)
                     {
                         var hinge=Node("Дверь особняка",home,new Vector3(x,floor+.025f,z),yaw);
                         var panel=Node("Полотно",hinge);
                         panel.localScale=new Vector3(width,height,1);
-                        Visual(panel,part.mesh,part.mat);
+                        Visual(panel,slab,wood);
                         if(physics) Door(hinge,new Bounds(Vector3.up*(height*.5f),new Vector3(width-.07f,height,.055f)),21,right?3:1);
-                        return hinge;
                     }
                     Panel(-2.17f,Down,-.32f,180,1.19f,false,2.28f);
-                    Panel(-.07f,Down,-.31f,180,1.01f,true,2.48f);
-                    Panel(.98f,Down,-.31f,180,1.01f,false,2.48f);
+                    Panel(-.07f,Down,-.31f,180,1.01f,true,2.20f);
+                    Panel(.98f,Down,-.31f,180,1.01f,false,2.20f);
                     Panel(1.87f,Down,.85f,90,1.01f,true);
                     Panel(1.87f,Down,1.89f,90,1.01f);
                     Panel(1.09f,Down,3.59f,0,.98f);
                     Panel(-5.71f,Down,3.59f,0,1.02f,true);
                     Panel(2.65f,Down,5.16f,180,.99f);
                     Panel(1.87f,Down,6.39f,90,1.02f);
-                    bedroomDoor=Panel(1.24f,Up,3.59f,180,.98f,true).GetComponent<Rigidbody>();
+                    Panel(-4.23f,Down,9.10f,-90,1.01f);
+                    Panel(1.87f,Down,9.28f,-90,1.05f,true);
+                    Panel(1.24f,Up,3.59f,180,.98f,true);
                     Panel(-5.71f,Up,3.59f,180,1.02f);
                     Panel(2.03f,Up,4.36f,90,1.01f);
                     Panel(3.8f,Up,5.14f,0,1.01f);
                     Panel(1.22f,Up,6.66f,0,1.01f);
                     Panel(.49f,Up,9.525f,90,1.01f,true);
+                    Panel(.49f,Up,5.90f,-90,1.01f);
+                    Panel(8.46f,Up,1.34f,-90,1.01f);
+                    Panel(-4.72f,Up,-1.74f,19,1.01f);
                     continue;
                 }
                 var t=Node(part.mat.name,home);
@@ -59,34 +99,54 @@ namespace EscapeFromSahur
             owned.Add(landing);
             Visual(porch,landing,Surface("21_38"));
             if(physics) Box(porch,Vector3.down*.27f,new Vector3(2.18f,.54f,2.2f));
+            // Continue the rear landing over the gaps between the original joists.
+            void Step(float x,float z,float height,float width,float depth)
+            {
+                var step=Node("Заднее крыльцо",home,new Vector3(x,height*.5f,z));
+                var block=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                block.transform.SetParent(step,false);
+                block.transform.localScale=new Vector3(width,height,depth);
+                block.GetComponent<Renderer>().sharedMaterial=Surface("21_38");
+                block.GetComponent<Collider>().enabled=physics;
+            }
+            Step(3.82f,9.72f,.713f,3.69f,2.27f);
+            Step(3.82f,11.06f,.48f,1.74f,.42f);
+            Step(3.82f,11.48f,.24f,1.74f,.42f);
 
             void Prop(int id,string label,float x,float y,float z,float yaw,Vector3 size)
             {
                 var root=Node(label,home,new Vector3(x,y,z),yaw);
+                if(id==22){Storage(root,size.x,size.y,size.z,true);return;}
                 foreach(var p in Read(id))
                     if(p.leaf==0) Visual(Node(p.mat.name,root),p.mesh,p.mat);
-                if(physics) Box(root,Vector3.up*(size.y*.5f),size);
+                if(physics && id==25)
+                {
+                    // The pickup must sit outside the cushion collider.
+                    Box(root,new Vector3(0,.16f,.08f),new Vector3(2.36f,.32f,1.02f));
+                    Box(root,new Vector3(0,.39f,-.43f),new Vector3(2.36f,.78f,.24f));
+                }
+                else if(physics) Box(root,Vector3.up*(size.y*.5f),size);
                 if(physics && id==23)
                     wardrobes.Add(root.GetComponent<BoxCollider>(),new Wardrobe{root=root,bed=true});
             }
             void Bed(float x,float z,float yaw)=>Prop(23,"Больничная кровать",x,Up,z,yaw,new Vector3(1.17f,.83f,1.96f));
             void Chair(float x,float z,float yaw)=>Prop(24,"Кресло",x,Down,z,yaw,new Vector3(.94f,.94f,.9f));
-            Bed(-4.99f,1.38f,0);
+            Bed(-5.65f,.91f,0);
             Bed(-3.13f,8.94f,180);
             PlaceWardrobe(cottage+new Vector3(-2.88f,Up,3.1f),180);
             PlaceWardrobe(cottage+new Vector3(-1.04f,Up,10.36f),180);
-            PlaceWardrobe(cottage+new Vector3(7.5f,Down,-1.88f),0);
+            PlaceWardrobe(cottage+new Vector3(4.91f,Down,-.62f),90);
             Prop(25,"Продавленный диван",6f,Down,4.18f,180,new Vector3(2.38f,.76f,1.15f));
             Chair(7.37f,1.05f,55);
             Chair(5.58f,.52f,-16);
             Place(10,"Журнальный стол",cottage+new Vector3(6.65f,Down,2.31f),90);
-            Prop(22,"Запертый сервант",3.42f,Down,.27f,180,new Vector3(.9f,1.65f,.65f));
+            Prop(22,"Стеклянный сервант",3.42f,Down,.27f,180,new Vector3(.9f,1.65f,.65f));
             Prop(22,"Сервант в спальне",-.25f,Up,.26f,180,new Vector3(.9f,1.65f,.65f));
-            Place(13,"Этажерка",cottage+new Vector3(-5.96f,Down,.58f),90);
-            Place(13,"Этажерка",cottage+new Vector3(-5.96f,Down,2.83f),90);
-            Dresser(home,new Vector3(-5.97f,Down,1.7f),90,27);
+            Place(13,"Этажерка",cottage+new Vector3(-6.08f,Down,.58f),90);
+            Place(13,"Этажерка",cottage+new Vector3(-6.08f,Down,5.8f),90);
+            Dresser(home,new Vector3(-5.97f,Down,1.7f),90,26);
             Dresser(home,new Vector3(-3.96f,Up,.25f),0,26);
-            Dresser(home,new Vector3(-2.09f,Up,10.44f),180,27);
+            Dresser(home,new Vector3(-2.09f,Up,10.44f),180,26);
             Dresser(home,new Vector3(7.8f,Down,3.12f),-90,26);
             Place(10,"Письменный стол",cottage+new Vector3(2.69f,Up,1.94f),0);
             Place(13,"Книжный шкаф",cottage+new Vector3(4.18f,Up,.8f),0);
@@ -101,10 +161,33 @@ namespace EscapeFromSahur
                     Visual(Node("Старый хлам",pile,new Vector3(-b.center.x,-b.min.y,-b.center.z)),p.mesh,p.mat);
                 }
                 Debris(cottage+new Vector3(7.53f,Down,4.35f),12,.59f);
-                Debris(new Vector3(-11,0,1.7f),-28,.88f);
-                Debris(new Vector3(9.4f,0,-6.8f),69,.68f);
-                Debris(new Vector3(-4.8f,0,-5.5f),108,.45f);
             }
+            var play=Node("Комната с клетками",home,new Vector3(6.37f,Down,-1.12f),180);
+            var nightlight=Node("Свет над клетками",play,new Vector3(0,2.38f,-.15f)).gameObject.AddComponent<Light>();
+            nightlight.type=LightType.Point;
+            nightlight.range=3.45f;
+            nightlight.color=new Color(.64f,.78f,1);
+            nightlight.intensity=.93f*HouseLight;
+            var wire=Finish(new Color(.23f,.18f,.12f));
+            for(int i=0;i<3;i++)
+            {
+                float y=i==1?1.52f:1.26f;
+                var cage=Model(65,play,new Vector3((i-1)*1.13f,y,.79f));
+                Block(cage,Vector3.up*((3-y+.65f)/2),new Vector3(.014f,3-y-.65f,.014f),wire);
+                if(physics)Box(cage,Vector3.zero,new Vector3(.85f,1.24f,.85f));
+                var toy=Model(i==0?62:i==1?64:63,cage,i==0?new Vector3(0,-.38f,0):
+                    i==1?new Vector3(0,-.259f,-.21f):new Vector3(0,-.397f,0));
+                if(i==2)toy.localRotation=Quaternion.Euler(0,0,90);
+                if(physics)toy.gameObject.AddComponent<SwampToy>().Bind(i,GetComponentInChildren<Camera>().transform);
+            }
+            for(int i=0;i<2;i++)
+            {
+                var anchor=Node("Нить",play,new Vector3(-1.48f+i*.52f,.08f,-.65f));
+                Block(anchor,Vector3.up*.69f,new Vector3(.006f,1.38f,.006f),wire);
+                Model(60+i,anchor,Vector3.up*1.72f);
+                if(physics)anchor.gameObject.AddComponent<SwampBalloon>().offset=i*2.7f;
+            }
+            Dresser(play,new Vector3(-1.53f,0,-.055f),90,26);
             Trees();
             WindowLight(home,new Vector3(-3,Up+2.25f,.6f),false);
             WindowLight(home,new Vector3(6,Down+2.1f,2.3f),true);
@@ -114,20 +197,23 @@ namespace EscapeFromSahur
 
         void Trees()
         {
-            Vector3[] places={new(-7,0,-8),new(-9,0,-9),new(-9,0,6),new(-8,0,8),
-                new(11,0,2),new(2,0,14),new(-6,0,13.8f)};
+            Vector3[] places={new(-7,0,-8),new(-9,0,-9),new(-10.6f,0,6),new(-10.1f,0,8),
+                new(10.9f,0,4.7f),new(1,0,16.9f),new(-6,0,16.5f)};
             foreach(var p in Read(28))
             {
-                var tree=Node("Дерево",yard,places[p.leaf]);
-                Visual(tree,p.mesh,p.mat);
-                if(physics)
+                void Plant(Vector3 at,float yaw)
                 {
-                    // Only the trunk blocks walking. Low branches must not catch the controller.
+                    var tree=Node("Дерево",yard,at,yaw);
+                    Visual(tree,p.mesh,p.mat);
+                    if(!physics) return;
                     var trunk=tree.gameObject.AddComponent<CapsuleCollider>();
                     trunk.radius=.19f;
                     trunk.height=2.2f;
                     trunk.center=Vector3.up*1.1f;
                 }
+                Plant(places[p.leaf],0);
+                Plant(new Vector3(-21+6.6f*p.leaf,0,18.3f+Mathf.Sin(p.leaf)),p.leaf*47);
+                Plant(new Vector3(p.leaf%2==0?21:-21,0,-15+4.5f*p.leaf),p.leaf*71);
             }
         }
 
@@ -137,18 +223,19 @@ namespace EscapeFromSahur
             light.type=LightType.Point;
             light.color=warm?new Color(1,.62f,.34f):new Color(.44f,.64f,1);
             light.range=warm?5:4.5f;
-            light.intensity=parent==yard?.84f:warm?1.38f:1.01f;
+            light.intensity=parent==yard?.42f:(warm?1.38f:1.01f)*HouseLight;
         }
 
         void Dresser(Transform home,Vector3 point,float yaw,int vase)
         {
             var stand=Node("Комод",home,point,yaw);
             var part=Read(12)[0];
-            Visual(stand,part.mesh,part.mat);
+            stand.localRotation*=Quaternion.Euler(0,180,0);
+            Storage(stand,.68f,.86f,.38f,false,home.name=="Комната с клетками");
             var pot=Node("Ваза",home,point+Vector3.up*(part.mesh.bounds.max.y+.012f),yaw);
             foreach(var p in Read(vase)) Visual(Node(p.mat.name,pot),p.mesh,p.mat);
             if(!physics) return;
-            Box(stand,part.mesh.bounds.center,part.mesh.bounds.size);
+
             float radius=vase==26?.07f:.073f;
             var capsule=pot.gameObject.AddComponent<CapsuleCollider>();
             capsule.height=vase==26?.29f:.16f;

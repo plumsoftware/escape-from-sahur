@@ -229,7 +229,7 @@ namespace EscapeFromSahur
             light.type=LightType.Point;
             light.color=warm?new Color(1,.62f,.34f):new Color(.44f,.64f,1);
             light.range=warm?5:4.5f;
-            light.intensity=parent==yard?.42f:(warm?1.38f:1.01f)*HouseLight;
+            light.intensity=parent==yard ? .42f*OutdoorLightScale : (warm?1.38f:1.01f)*HouseLight;
         }
 
         void Dresser(Transform home,Vector3 point,float yaw,int vase)

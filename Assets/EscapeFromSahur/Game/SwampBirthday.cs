@@ -14,6 +14,12 @@ namespace EscapeFromSahur
             {
                 if(v.y>1.21f)
                 {
+                    // Blend the eye sockets into the same curved surface as the lids.
+                    float u=(Mathf.Abs(v.x)-.16f)/.115f;
+                    float h=(v.y-1.58f)/.103f;
+                    float weight=Mathf.Clamp01((1.32f-u*u-h*h)/.45f);
+                    if(v.z<-.19f && weight>0)
+                        v.z=Mathf.Lerp(v.z,SwampBirthday.FaceDepth(u,h),weight);
                     var neck=new Vector3(0,1.23f,0);
                     return neck+Quaternion.Euler(-30,0,0)*(v-neck);
                 }
@@ -33,19 +39,23 @@ namespace EscapeFromSahur
                 mesh.RecalculateBounds();
                 Visual(Node("Фигура",dancer),mesh,p.mat);
             }
-            var lid=Node("Закрытое веко",dancer,Pose(new Vector3(.143f,1.513f,-.351f)));
-            lid.localRotation=Quaternion.Euler(-30,0,0)*Quaternion.Euler(0,-22,0);
-            var ball=Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
-            var skin=Node("Веко",lid);
-            skin.localScale=new Vector3(.188f,.153f,.103f);
-            Visual(skin,ball,Finish(new Color(.79f,.57f,.44f)));
             var lash=Finish(new Color(.04f,.016f,.012f));
-            for(int i=-5;i<=5;i++)
+            var skin=Finish(new Color(.91f,.705f,.525f));
+            var eyes=Node("Веки",dancer,Vector3.up*1.23f);
+            eyes.localRotation=Quaternion.Euler(-30,0,0);
+            Mesh Eyelid(int side)
             {
-                var arc=Node("Ресницы",lid,new Vector3(i*.015f,-.02f+.00085f*i*i,-.053f+.00072f*i*i));
-                arc.localScale=new Vector3(.022f,.011f,.013f);
-                Visual(arc,ball,lash);
+                var lid=new Mesh{name="Веко"};
+                owned.Add(lid);
+                var eye=Node(side>0?"Закрытый глаз":"Прикрытый глаз",eyes);
+                eye.gameObject.AddComponent<MeshFilter>().sharedMesh=lid;
+                eye.gameObject.AddComponent<MeshRenderer>().sharedMaterials=new[]{skin,lash};
+                SwampBirthday.ShapeLid(lid,side);
+                return lid;
             }
+            Eyelid(1);
+            var halfLid=Eyelid(-1);
+
             if(physics) Box(room,Vector3.up*1.3f,new Vector3(.58f,1.88f,.59f));
             var wrists=new Transform[2];
             var chains=new Transform[2];
@@ -95,20 +105,72 @@ namespace EscapeFromSahur
             glow.color=new Color(1,.49f,.17f);
             glow.range=3.45f;
             glow.intensity=2.3f;
-            if(physics) room.gameObject.AddComponent<SwampBirthday>().Bind(pivot,chains,wrists,flames,glow,HouseLight);
+            if(physics) room.gameObject.AddComponent<SwampBirthday>().Bind(pivot,chains,wrists,flames,glow,HouseLight,halfLid);
         }
     }
 
     public sealed class SwampBirthday : MonoBehaviour
     {
+        // Coordinates in the original, untilted head of model 46.
+        internal static float FaceDepth(float u,float h)
+            =>-.302f+.05f*u*u*u-.017f*h*h-.004f*h;
+
+        const int Segments=24;
+        Mesh halfLid;
+        readonly Vector3[] movingLid=new Vector3[(Segments+1)*4];
+        float lastTwitch;
+
+        static void LidPoints(Vector3[] points,int side,float twitch)
+        {
+            for(int i=0;i<=Segments;i++)
+            {
+                float u=2f*i/Segments-1;
+                float arc=Mathf.Sqrt(Mathf.Max(0,1-u*u));
+                float line=side>0 ? -.21f*arc*arc : (.06f+twitch)*arc;
+                for(int row=0;row<4;row++)
+                {
+                    float h=row switch
+                    {
+                        0=>side>0 ? -arc : line-.055f*arc,
+                        1=>line-.055f*arc,
+                        2=>line+.055f*arc,
+                        _=>arc
+                    };
+                    points[4*i+row]=new Vector3(side*(.16f+.115f*u),.35f+.103f*h,
+                        FaceDepth(u,h)-.004f);
+                }
+            }
+        }
+
+        internal static void ShapeLid(Mesh mesh,int side)
+        {
+            var points=new Vector3[(Segments+1)*4];
+            LidPoints(points,side,0);
+            mesh.vertices=points;
+            mesh.subMeshCount=2;
+            var skin=new System.Collections.Generic.List<int>();
+            var lashes=new System.Collections.Generic.List<int>();
+            for(int i=0;i<Segments;i++)
+            for(int row=side>0?0:1;row<3;row++)
+            {
+                int a=4*i+row;
+                var indices=row==1?lashes:skin;
+                indices.AddRange(side>0 ? new[]{a,a+1,a+4,a+4,a+1,a+5}
+                                        : new[]{a,a+4,a+1,a+4,a+5,a+1});
+            }
+            mesh.SetTriangles(skin,0);
+            mesh.SetTriangles(lashes,1);
+            mesh.RecalculateNormals();
+        }
+
         Transform pivot;
         Transform[] chains,wrists,flames;
         Light glow;
         float brightness;
 
-        internal void Bind(Transform p,Transform[] links,Transform[] hands,Transform[] fire,Light light,float factor)
+        internal void Bind(Transform p,Transform[] links,Transform[] hands,Transform[] fire,Light light,float factor,Mesh lid)
         {
-            pivot=p; chains=links; wrists=hands; flames=fire; glow=light;brightness=factor;
+            halfLid=lid; pivot=p; chains=links; wrists=hands; flames=fire; glow=light;brightness=factor;
         }
 
         internal static void Attach(Transform chain,Transform wrist)
@@ -121,6 +183,15 @@ namespace EscapeFromSahur
         void Update()
         {
             float t=Time.time;
+            float pulse=Mathf.Repeat(t,3.7f);
+            float twitch=pulse<.32f ? -.048f*Mathf.Sin(39f*pulse)*Mathf.Sin(Mathf.PI*pulse/.32f) : 0;
+            if(twitch!=lastTwitch)
+            {
+                LidPoints(movingLid,-1,twitch);
+                halfLid.vertices=movingLid;
+                halfLid.RecalculateNormals();
+                lastTwitch=twitch;
+            }
             pivot.localRotation=Quaternion.Euler(1.65f*Mathf.Sin(t*2.12f),0,0);
             for(int i=0;i<2;i++)
             {

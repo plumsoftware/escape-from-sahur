@@ -249,13 +249,8 @@ namespace EscapeFromSahur
                 var ink=Finish(new Color(.2f,.075f,.02f));
                 for(int i=0;i<4;i++)Block(item,new Vector3(0,.005f,-.04f+i*.023f),new Vector3(.14f-.012f*i,.002f,.006f),ink);
             }
-            else
-            {
-                Block(item,Vector3.zero,new Vector3(.141f,.046f,.048f),Finish(new Color(.98f,.53f,.05f)));
-                Block(item,Vector3.right*.052f,new Vector3(.039f,.05f,.05f),Finish(Color.black));
-            }
-            trayItems.Add(Sensor(item,new Vector3(.2f,.093f,.14f)),tray);
-            Highlight(item);
+            else Model(68,item,Vector3.zero);
+            trayItems.Add(PickupSensor(item,new Vector3(.2f,.093f,.14f)),tray);
             item.gameObject.SetActive(visible);
         }
 

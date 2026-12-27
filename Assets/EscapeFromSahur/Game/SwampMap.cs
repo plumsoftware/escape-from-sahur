@@ -8,7 +8,7 @@ namespace EscapeFromSahur
     [ExecuteAlways]
     public sealed partial class SwampMap : MonoBehaviour
     {
-        internal const float OutdoorLightScale=.9f;
+        internal static float OutdoorLightScale=>(PrototypeScreen.modeId is "easy" or "normal") ? .99f : .9f;
         public Vector3 cottage=new(0,0,2);
         public Vector3 brickBuilding=new(-12.4f,0,-1);
         public Vector3 wellPosition=new(9.65f,0,10.95f);
@@ -153,19 +153,15 @@ namespace EscapeFromSahur
                 return;
             }
             if(id==7) gate=site;
+            if(id==9)
+            {
+                workshopFloor=TimberFloor(site,new Vector3(0,.023f,2.56f),3.64f,5.06f,16);
+                CeilingFixture(site,new Vector3(0,2.43f,2.56f),4.6f,2.1f);
+            }
             if(id==17)
             {
-                // The original floor shares the cutout atlas used by the walls.
-                // Cover its interior at y=.069, below the .084 door sill.
-                var boards=new Mesh{name="Настил будки",
-                    vertices=new[]{new Vector3(-.77f,.078f,-1.037f),new Vector3(-.77f,.078f,1.052f),
-                        new Vector3(.77f,.078f,1.052f),new Vector3(.77f,.078f,-1.037f)},
-                    uv=new[]{Vector2.zero,Vector2.up,Vector2.one,Vector2.right},
-                    triangles=new[]{0,1,2,0,2,3}};
-                boards.RecalculateNormals();
-                boards.RecalculateTangents();
-                owned.Add(boards);
-                Visual(Node("Настил",site),boards,Surface("21_22"));
+                hutFloor=TimberFloor(site,new Vector3(0,.08f,.007f),1.54f,2.09f,7);
+                CeilingFixture(site,new Vector3(0,2.56f,.18f),3.25f,1.65f);
             }
             Transform panel=null,handles=null;
             foreach(var part in Read(id))
@@ -262,7 +258,8 @@ namespace EscapeFromSahur
             hinge.useLimits=true;
             hinge.spring=new JointSpring{spring=body.mass*(id==7?110:40),damper=body.mass*(id==7?14:9),targetPosition=0};
             hinge.useSpring=true;
-            if(id is 21 or 9 or 36)
+            // The workshop (9) and outhouse (17) already include their own handles.
+            if(id is 21 or 36)
             {
                 var wood=Surface("21_22");
                 var pin=box.center+Vector3.right*((right?-1:1)*(box.size.x*.5f-.105f));
@@ -607,6 +604,9 @@ namespace EscapeFromSahur
             trayItems.Clear();
             looseDoors.Clear();
             glints.Clear();
+            sparklingItems.Clear();
+            sparkleMesh=null;
+            sparkleMaterial=null;
         }
     }
 }

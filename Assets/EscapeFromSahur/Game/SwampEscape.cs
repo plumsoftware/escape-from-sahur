@@ -159,6 +159,12 @@ namespace EscapeFromSahur
             c.size=size;c.isTrigger=true;
             return c;
         }
+        BoxCollider PickupSensor(Transform item,Vector3 size)
+        {
+            Highlight(item,true);
+            // Double the projected area from every angle without scaling the model.
+            return Sensor(item,size*Mathf.Sqrt(2f));
+        }
         void Item(Gear g,Gear needs,Transform parent,Vector3 at,string ru,string en)
         {
             var t=Node(g.ToString(),parent,at);
@@ -167,9 +173,8 @@ namespace EscapeFromSahur
             clues.Add(g,new[]{ru,en});
             if(colors.TryGetValue(g,out var color))DoorKey(t,color);
             else Model(g switch {Gear.Taser=>59,Gear.Hammer=>51,Gear.Cutters=>50,Gear.Remote=>56,_=>55},t,Vector3.zero);
-            Highlight(t);
             float length=g==Gear.Cutters?.74f:g==Gear.Hammer?.49f:.24f;
-            pickups.Add(Sensor(t,new Vector3(.23f,length,.15f)),g);
+            pickups.Add(PickupSensor(t,new Vector3(.23f,length,.15f)),g);
             if(g==Gear.Remote)t.localRotation=Quaternion.identity;
             else t.localRotation=Quaternion.Euler(90,90,0);
             if(run.dropped.TryGetValue(g,out var pos))PlaceDrop(g,pos);
@@ -189,20 +194,16 @@ namespace EscapeFromSahur
 
             Item(Gear.Blue,Gear.None,yard,cottage+SofaSeat+new Vector3(.49f,.331f,.13f),
                 "На диване рядом с кучкой","Beside the mess on the sofa");
-            var bench=brickBuilding+new Vector3(-2.44f,1.012f,1.16f);
             var rack=Node("Полка инструментов",yard,brickBuilding+new Vector3(-2.87f,1.01f,-1.625f));
             Block(rack,Vector3.zero,new Vector3(1.86f,.08f,.48f),wood);
             Box(rack,Vector3.zero,new Vector3(1.86f,.08f,.48f));
-            var spots=new[]{bench+new Vector3(.49f,0,-.11f),bench+new Vector3(-.49f,0,-.11f),
-                rack.localPosition+new Vector3(.46f,.061f,0),rack.localPosition+new Vector3(-.46f,.061f,0)};
-            int first=rng.Next(4),second=(first+rng.Next(1,4))%4;
-            spots[first]+=Vector3.right*Offset(.07f);
-            spots[second]+=Vector3.right*Offset(.07f);
-            void Tool(Gear g,int spot)=>Item(g,Gear.Blue,yard,spots[spot],
-                spot<2?"Верстак в мастерской":"Полка напротив верстака",
-                spot<2?"Workshop bench":"Shelf opposite the workbench");
-            Tool(Gear.Hammer,first);
-            if(!StockFridgeWithKeyOrBattery())Tool(Gear.Yellow,second);
+            float hammerSide=rng.Next(2)==0?1f:-1f;
+            // Keep four random draws so other seeded loot stays in place on reload.
+            float depth=Offset(.04f),hammerX=hammerSide*.46f+Offset(.07f),keyX=-hammerSide*.46f+Offset(.07f);
+            void Tool(Gear g,float x)=>Item(g,Gear.Blue,rack,new Vector3(x,.061f,depth),
+                "Полка напротив верстака","Shelf opposite the workbench");
+            Tool(Gear.Hammer,hammerX);
+            if(!StockFridgeWithKeyOrBattery())Tool(Gear.Yellow,keyX);
             var hooks=Node("Полка для ключей",yard,new Vector3(19.36f,1.02f,-11.86f),-90);
             Block(hooks,Vector3.zero,new Vector3(1.68f,.08f,.4f),wood);
             Box(hooks,Vector3.zero,new Vector3(1.68f,.08f,.4f));

@@ -215,7 +215,6 @@ namespace EscapeFromSahur
             WindowLight(home,new Vector3(-3,Up+2.25f,.6f),false);
             WindowLight(home,new Vector3(6,Down+2.1f,2.3f),true);
             WindowLight(home,new Vector3(-1.4f,Down+2.12f,8.6f),false);
-            WindowLight(yard,brickBuilding+new Vector3(-2.55f,1.96f,0),false);
         }
 
         void Trees()
@@ -246,7 +245,7 @@ namespace EscapeFromSahur
             light.type=LightType.Point;
             light.color=warm?new Color(1,.62f,.34f):new Color(.44f,.64f,1);
             light.range=warm?5:4.5f;
-            light.intensity=parent==yard ? .42f*OutdoorLightScale : (warm?1.38f:1.01f)*HouseLight;
+            light.intensity=(warm?1.38f:1.01f)*HouseLight;
         }
 
         void Dresser(Transform home,Vector3 point,float yaw,int vase)

@@ -1,8 +1,10 @@
 // node Tools/PackEscape.cjs <directory containing the user GLBs>
 const fs=require('fs'),path=require('path'),read=require('./ReadSwamp.cjs');
 const names=["bolt_cutters","low_poly_hummer","rusty_steel_door_lock","electric_door_key_-_5mb","electric_meter_with_fuse_boxes","electronic_fuse","electronic_car_key","old_chest","old_iron_safe","pulse_taser_project_breakdown","6_3d_number_-_6_six","number_7_3d_number_-_7_seven","labubu_-_farmer","c02db1caf1e84770bbadfd6c5c98ff08","labubu","bird_cage","lock","metal_locker"];
+names.push("battery");
 for(const [i,name] of names.entries()){
-  if(process.argv.includes("--locks") ? i<16 :
+  if(process.argv.includes("--chest") ? i!==7 && i!==18 :
+     process.argv.includes("--locks") ? i<16 || i>17 :
      process.argv.includes("--room") ? i<10 || i>=16 :
      i>=10 || (process.argv.includes("--extras") && i<7))continue;
   const id=50+i,{all,j,bytes}=read(0,path.join(process.argv[2],'/'),[name]);
@@ -11,7 +13,7 @@ for(const [i,name] of names.entries()){
     const coords=points.map(v=>v[d]);
     return (coords.reduce((a,b)=>Math.max(a,b))+coords.reduce((a,b)=>Math.min(a,b)))/2;
   });
-  const scale=[.89,.032,.24,.31,.215,.016,2.1,.008,.214,1.58,.44,.44,.29,.55,.92,.008,.019,1][i];
+  const scale=[.89,.032,.24,.31,.215,.016,2.1,.008,.214,1.58,.44,.44,.29,.55,.92,.008,.019,1,.041][i];
   j.materials.forEach((m,k)=>{
     const p=m.pbrMetallicRoughness??={};
     p.metallicRoughnessTexture=undefined;
@@ -20,7 +22,7 @@ for(const [i,name] of names.entries()){
   });
   for(const a of all){
     if(a.v.length>65535)throw Error(name);
-    const v=a.v.flatMap(([X,Y,Z,u,v])=>{
+    const vertices=a.v.map(([X,Y,Z,u,v])=>{
       let [x,y,z]=[X,Y,Z].map((n,k)=>(n-mid[k])*scale);
       // Bend the seated farmer at the hips, curl the lying figure and reach for the bars.
       if(i===12){
@@ -42,10 +44,16 @@ for(const [i,name] of names.entries()){
       if(i===16)[x,z]=[z,-x];
       if(i===17){y=Y;z=Z;}
       if(i===7)[x,z]=[z,-x];
+      if(i===18)[x,y,z]=[y,x,-z];
       if(i===1)[y,z]=[z,-y];
       if(i===5)[x,y]=[-y,x];
       return [x,y,z,u,v];
     });
+    if(i===7){
+      for(const part of splitChest({v:vertices,idx:a.idx}))
+        append(part.leaf,part.v,part.idx);
+      continue;
+    }
     // The exported locker has a single mesh. Put front faces and handle on the moving door.
     const groups=new Map();
     for(let n=0;n<a.idx.length;n+=3){
@@ -54,14 +62,41 @@ for(const [i,name] of names.entries()){
       if(!groups.has(key))groups.set(key,[]);
       groups.get(key).push(...tri);
     }
-    for(const [leaf,indices] of groups){
-    const faces=Uint16Array.from(indices);
-    for(let n=0;n<faces.length;n+=3)[faces[n+1],faces[n+2]]=[faces[n+2],faces[n+1]];
-    chunks.push(Buffer.from(new Int32Array([10*a.mat+leaf,a.v.length,faces.length]).buffer),
-      Buffer.from(new Float32Array(v).buffer),Buffer.from(faces.buffer));
+    for(const [leaf,indices] of groups)append(leaf,vertices,indices);
+    function append(leaf,points,indices){
+      if(points.length>65535)throw Error(name);
+      const faces=Uint16Array.from(indices);
+      for(let n=0;n<faces.length;n+=3)[faces[n+1],faces[n+2]]=[faces[n+2],faces[n+1]];
+      chunks.push(Buffer.from(new Int32Array([10*a.mat+leaf,points.length,faces.length]).buffer),
+        Buffer.from(new Float32Array(points.flat()).buffer),Buffer.from(faces.buffer));
     }
   }
   const file='Assets/EscapeFromSahur/Resources/Swamp/'+id+'.bytes';
   fs.writeFileSync(file,Buffer.concat(chunks));
   if(!fs.existsSync(file+'.meta'))fs.writeFileSync(file+'.meta','fileFormatVersion: 2\nguid: '+require('crypto').randomUUID().replaceAll('-','')+'\n');
+}
+// The wooden shell crosses the rear hinges. Clip in game space, preserving UVs.
+function splitChest(mesh){
+  const seam=.145;
+  return [0,1].map(leaf=>{
+    const v=[],idx=[],points=new Map();
+    function vertex(key,p){
+      if(!points.has(key)){points.set(key,v.length);v.push(p);}
+      return points.get(key);
+    }
+    for(let n=0;n<mesh.idx.length;n+=3){
+      const polygon=[];
+      for(let j=0;j<3;j++){
+        const i=mesh.idx[n+j],k=mesh.idx[n+(j+1)%3];
+        const a=mesh.v[i],b=mesh.v[k];
+        if(leaf?a[1]>=seam:a[1]<=seam)polygon.push(vertex(i,a));
+        if((a[1]-seam)*(b[1]-seam)<0){
+          const t=(seam-a[1])/(b[1]-a[1]);
+          polygon.push(vertex(Math.min(i,k)+'/'+Math.max(i,k),a.map((x,d)=>x+(b[d]-x)*t)));
+        }
+      }
+      for(let j=2;j<polygon.length;j++)idx.push(polygon[0],polygon[j-1],polygon[j]);
+    }
+    return {v,idx,leaf};
+  }).filter(part=>part.idx.length);
 }

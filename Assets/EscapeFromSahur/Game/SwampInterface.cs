@@ -26,7 +26,8 @@ namespace EscapeFromSahur
             var p=transform.InverseTransformPoint(Feet)-map.cottage;
             bool house=SwampMap.InCageRoom(p) || (p.y>.68f && p.x> -6.4f && p.x<8.5f && p.z>-.3f &&
                 p.z<(p.x>1.92f && p.y<3.8f?8.56f:10.8f));
-            indoors=Mathf.MoveTowards(indoors,house?1:0,Time.deltaTime*2);
+            bool inside=house || map.InsideOutbuilding(Feet);
+            indoors=Mathf.MoveTowards(indoors,inside?1:0,Time.deltaTime*2);
             float outside=(PrototypeScreen.modeId is "easy" or "normal") ? .375f : .5f;
             float strength=Mathf.Lerp(outside*SwampMap.OutdoorLightScale,map.HouseLight,indoors);
             if(RenderSettings.sun)RenderSettings.sun.intensity=.26f*strength;
@@ -38,7 +39,7 @@ namespace EscapeFromSahur
         float Drain=>DifficultyStats.Drain(PrototypeScreen.modeId);
         void UpdateBattery()
         {
-            map.Glint();
+            map.Glint(view);
             if(torch.enabled && phase==Phase.Play)
             {
                 map.Charge=Mathf.Max(0,map.Charge-Time.deltaTime*Drain/DifficultyStats.BatterySeconds);

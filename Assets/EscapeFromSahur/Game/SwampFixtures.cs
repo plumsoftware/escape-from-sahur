@@ -6,16 +6,58 @@ namespace EscapeFromSahur
     {
         static readonly Vector3 FieldCenter=new(5.525f,0,5.6f);
 
+        Transform workshopFloor,hutFloor;
+
+        internal bool InsideOutbuilding(Vector3 feet)
+        {
+            bool Inside(Transform floor)
+            {
+                if(!floor)return false;
+                var p=floor.InverseTransformPoint(feet);
+                return p.y>-.25f && p.y<2.5f && Mathf.Abs(p.x)<.5f && Mathf.Abs(p.z)<.5f;
+            }
+            return Inside(workshopFloor) || Inside(hutFloor);
+        }
+
+        Transform TimberFloor(Transform site,Vector3 center,float width,float depth,int count)
+        {
+            var floor=Node("Дощатый настил",site,center);
+            floor.localScale=new Vector3(width,1,depth);
+            var wood=Finish(new Color(.54f,.39f,.26f));
+            var pale=Finish(new Color(.61f,.46f,.32f));
+            Block(floor,Vector3.down*.036f,new Vector3(1,.024f,1),Finish(new Color(.22f,.15f,.1f)));
+            for(int i=0;i<count;i++)
+                Block(floor,new Vector3((i+.5f)/count-.5f,-.012f,0),
+                    new Vector3(1f/count-.005f/width,.024f,1),i%3==1?pale:wood);
+            if(physics)Box(floor,Vector3.down*.024f,new Vector3(1,.048f,1));
+            return floor;
+        }
+
+        void CeilingFixture(Transform site,Vector3 ceiling,float range,float power)
+        {
+            var root=Node("Потолочный светильник",site,ceiling);
+            var steel=Finish(new Color(.21f,.22f,.22f));
+            var warm=new Color(1,.78f,.52f);
+            Block(root,Vector3.down*.06f,new Vector3(.055f,.12f,.055f),steel);
+            Block(root,Vector3.down*.14f,new Vector3(.48f,.05f,.24f),steel);
+            Block(root,Vector3.down*.19f,new Vector3(.4f,.06f,.18f),Finish(warm,2));
+            var lamp=Node("Тёплый свет",root,Vector3.down*.36f).gameObject.AddComponent<Light>();
+            lamp.type=LightType.Point;
+            lamp.color=warm;
+            lamp.range=range;
+            lamp.intensity=power*HouseLight;
+        }
+
         void Fixtures()
         {
-            var floor=Node("Настил мастерской",yard,brickBuilding+new Vector3(-2.56f,.002f,0));
-            var deck=new Vector3(5.06f,.042f,3.64f);
-            Block(floor,Vector3.zero,deck,Surface("21_38"));
-            if(physics)Box(floor,Vector3.zero,deck);
             // The workbench faces local +X in its GLB. The workshop faces east.
-            var bench=Node("Верстак с инструментами",yard,brickBuilding+new Vector3(-2.44f,.024f,1.16f),90);
-            foreach(var p in Read(35)) Visual(Node(p.mat.name,bench),p.mesh,p.mat);
+            var bench=Node("Верстак",yard,brickBuilding+new Vector3(-2.44f,.024f,1.16f),90);
+            // Only the wooden frame and worktop, without the vise and tool sets.
+            var frame=Surface("35_2");
+            foreach(var p in Read(35))
+                if(p.mat==frame)Visual(Node("Стол",bench),p.mesh,p.mat);
             var lamp=Node("Свет над верстаком",bench,new Vector3(-.21f,1.63f,.44f));
+            Block(lamp,new Vector3(-.23f,.16f,0),new Vector3(.5f,.04f,.04f),Finish(new Color(.2f,.19f,.17f)));
             var light=lamp.gameObject.AddComponent<Light>();
             light.type=LightType.Point;
             light.color=new Color(1,.72f,.4f);
@@ -31,11 +73,7 @@ namespace EscapeFromSahur
                 glass.localScale=Vector3.one*.55f;
                 Visual(glass,part.mesh,filament);
             }
-            if(physics)
-            {
-                Box(bench,new Vector3(-.04f,.4835f,0),new Vector3(.69f,.967f,2.32f));
-                Box(bench,new Vector3(-.34f,1.61f,-.27f),new Vector3(.13f,1.06f,1.66f));
-            }
+            if(physics)Box(bench,new Vector3(-.04f,.4835f,0),new Vector3(.69f,.967f,2.32f));
 
             var field=Node("Кукуруза",yard,new Vector3(LeftFence+.48f,0,Entrance+.48f));
             corn=field;

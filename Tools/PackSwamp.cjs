@@ -36,8 +36,10 @@ const selected=process.argv.includes('--night')?[8,9,20,21,22,23,24,25,26,27,28,
     process.argv.includes('--wardrobe')?[11]:process.argv.includes('--table')?[10]:
     process.argv.includes('--brick')?[9]:courtyard?[5,6,7,8]:[0,1,2,3,4];
 for(let id of selected){
+ if([13,22,27].includes(id))continue; // Procedural cabinets and the retired plant pot.
  const {all,j,bytes}=load(id===28?5:id),groups=new Map();
  j.materials.forEach((m,k)=>{
+   if(id===35 && k!==2)return; // Only the bare wooden bench is used.
    if(id===28)return; // Reuse the original 5_8 tree material.
    if(id===5&&[1,2].includes(k) || id===18&&![0,4].includes(k))return;
    if(id===19&&![1,2,4].includes(k))return;
@@ -47,6 +49,7 @@ for(let id of selected){
  if(process.argv.includes('--materials-only'))continue;
  if(id===4||id===8)continue;
  for(let a of all){
+  if(id===35 && a.mat!==2)continue;
   // Connected components in the supplied OBJ export. Keep the handle on the door.
   if(id===5 && [1,2].includes(a.mat))continue;
   const leaves=new Map();

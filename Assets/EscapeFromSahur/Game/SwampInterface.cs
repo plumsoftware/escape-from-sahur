@@ -175,6 +175,8 @@ namespace EscapeFromSahur
             GUI.color=Color.white;
         }
 
+        (string stance,int charge,bool english) shownStatus;
+        string statusText;
         void DrawStatus()
         {
             bool full=!Campaign || PrototypeScreen.modeId=="easy";
@@ -184,7 +186,13 @@ namespace EscapeFromSahur
             if(full)Letter(new Rect(r.x+8,r.y+2,r.width-12,54),SessionLabel,34,MenuVisuals.Paper);
             string stance=crouched?T("Тихий шаг","Sneaking"):T("Ходьба","Walking");
             if(IsHidden)stance=T("В укрытии","Hidden");
-            Letter(new Rect(r.x+7,r.y+(full?52:7),r.width-10,40),stance+"   /   "+(Drain>0?T("Заряд ","Charge ")+Mathf.CeilToInt(map.Charge*100)+"%":torch.enabled?T("Свет","Light"):T("Темно","Dark")),24,MenuVisuals.Gold);
+            int charge=Drain>0?Mathf.CeilToInt(map.Charge*100):torch.enabled?-1:-2;
+            if(shownStatus!=(stance,charge,P.english))
+            {
+                shownStatus=(stance,charge,P.english);
+                statusText=stance+"   /   "+(charge>=0?T("Заряд ","Charge ")+charge+"%":charge==-1?T("Свет","Light"):T("Темно","Dark"));
+            }
+            Letter(new Rect(r.x+7,r.y+(full?52:7),r.width-10,40),statusText,24,MenuVisuals.Gold);
             if(!full)return;
             if(Campaign)Meter(new Rect(r.x+14,r.yMax-9,r.width-28,6),map.Completion,MenuVisuals.CoinGold);
             if(Guiding)return;

@@ -28,8 +28,7 @@ namespace EscapeFromSahur
                 float x=kitchenRoot.InverseTransformPoint(point).x;
                 Drawer nearest=kitchenTop[0];
                 foreach(var tray in kitchenTop)
-                    if(Mathf.Abs(tray.body.GetComponent<BoxCollider>().center.x-x)<
-                       Mathf.Abs(nearest.body.GetComponent<BoxCollider>().center.x-x))nearest=tray;
+                    if(Mathf.Abs(tray.itemPoint.x-x)<Mathf.Abs(nearest.itemPoint.x-x))nearest=tray;
                 return nearest;
             }
             if(storage.TryGetValue(hit,out var unit))return unit;
@@ -50,7 +49,8 @@ namespace EscapeFromSahur
                 if(drawer.progress==end) continue;
                 drawer.progress=Mathf.MoveTowards(drawer.progress,end,Time.fixedDeltaTime/.46f);
                 float distance=Mathf.SmoothStep(0,drawer.travel,drawer.progress);
-                if(drawer.contents && !drawer.taken)drawer.contents.gameObject.SetActive(drawer.progress>.68f);
+                if(drawer.contents && !drawer.taken && drawer.contents.gameObject.activeSelf!=(drawer.progress>.68f))
+                    drawer.contents.gameObject.SetActive(drawer.progress>.68f);
                 drawer.body.MovePosition(drawer.body.transform.parent.TransformPoint(0,0,-distance));
             }
         }

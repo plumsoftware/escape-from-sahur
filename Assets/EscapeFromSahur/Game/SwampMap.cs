@@ -73,15 +73,6 @@ namespace EscapeFromSahur
             if(tutorialCloset==null) tutorialCloset=cabinet;
         }
 
-        internal bool CrossedGate(Vector3 before,Vector3 after)
-        {
-            var a=gate.InverseTransformPoint(before);
-            var b=gate.InverseTransformPoint(after);
-            if(a.z<0 || b.z>=0) return false;
-            float x=Mathf.Lerp(a.x,b.x,a.z/(a.z-b.z));
-            return Mathf.Abs(x)<1.22f && b.y<.55f;
-        }
-
         internal Vector3 GateCenter=>gate.position;
 
         void OnEnable()

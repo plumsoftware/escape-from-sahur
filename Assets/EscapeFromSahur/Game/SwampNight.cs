@@ -169,12 +169,52 @@ namespace EscapeFromSahur
             }
         }
 
+        float cryDuration;
+        bool victorySound;
+        const float PorchCut=.85f,VictoryTitle=5.6f;
         void Escape()
         {
             Change(Phase.Escaped);
-            hunter.Scripted=true;
             hunter.StopAtEscape();
-            SoundStage.Play("UI.win");
+            map.HandVisible(false);
+            torch.enabled=false;
+            moveId=lookId=-1;
+            stick=Vector2.zero;
+            cryDuration=0;
+            victorySound=false;
+        }
+
+        void ShowEscape()
+        {
+            if(elapsed<PorchCut)return;
+            float t=elapsed-PorchCut;
+            var feet=map.PorchCenter;
+            var outward=Vector3.ProjectOnPlane(map.GateCenter-feet,Vector3.up).normalized;
+            if(cryDuration==0)
+            {
+                hunter.Actor.SetPositionAndRotation(feet,Quaternion.LookRotation(outward));
+                var voice=hunter.Actor.GetComponentInParent<SwampVoice>();
+                cryDuration=voice?Mathf.Clamp(voice.Shout(),1.5f,3.8f):2.4f;
+                var light=new GameObject("Свет крыльца").AddComponent<Light>();
+                light.transform.SetParent(transform,false);
+                light.transform.position=feet+outward*1.65f+Vector3.up*2.35f+transform.right*.65f;
+                light.color=new Color(1,.74f,.48f);
+                light.range=4.2f;
+                light.intensity=2.7f;
+            }
+            float cry=Mathf.SmoothStep(0,1,t/.35f)*Mathf.SmoothStep(1,0,(t-cryDuration)/.65f);
+            hunter.ShoutPose(cry);
+            float travel=Mathf.SmoothStep(0,1,t/(VictoryTitle-PorchCut));
+            float distance=P.motion?Mathf.Lerp(1.05f,6.1f,travel):3.1f;
+            var focus=feet+Vector3.up*(P.motion?Mathf.Lerp(1.64f,1.08f,travel):1.12f);
+            var eye=feet+outward*distance+Vector3.up*(P.motion?1.55f+.32f*travel:1.55f);
+            view.fieldOfView=54;
+            view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus-eye));
+            if(elapsed>=VictoryTitle && !victorySound)
+            {
+                victorySound=true;
+                SoundStage.Play("UI.win");
+            }
         }
 
         bool UpdateNight()
@@ -216,9 +256,10 @@ namespace EscapeFromSahur
                     }
                     return false;
                 case Phase.Escaped:
-                    if(elapsed>=3.5f)
+                    ShowEscape();
+                    if(elapsed>=VictoryTitle+3)
                     {
-                        ScreenTransition.Open(gameObject,"Frontend",failed:()=>Change(Phase.Play));
+                        ScreenTransition.Open(gameObject,"Frontend",failed:()=>elapsed=VictoryTitle);
                     }
                     return true;
                 case Phase.Caught:
@@ -290,8 +331,9 @@ namespace EscapeFromSahur
             }
             if(phase==Phase.Escaped)
             {
-                Fade(elapsed*1.7f);
-                if(elapsed>.45f)
+                float cut=1-Mathf.Clamp01(Mathf.Abs(elapsed-PorchCut)/.32f);
+                Fade(Mathf.Max(cut,Mathf.InverseLerp(VictoryTitle-.52f,VictoryTitle,elapsed)));
+                if(elapsed>=VictoryTitle)
                 {
                     Letter(new Rect(0,225,1280,160),T("ВЫ СБЕЖАЛИ","YOU ESCAPED"),88,MenuVisuals.Paper);
                     Letter(new Rect(0,397,1280,64),SessionLabel,32,MenuVisuals.Gold);

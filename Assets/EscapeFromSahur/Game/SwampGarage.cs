@@ -18,10 +18,11 @@ namespace EscapeFromSahur
 
         System.Collections.IEnumerator AlarmPulse(SwampPatrol hunter)
         {
+            var interval=new WaitForSeconds(1.25f);
             while(carAlarm && carAlarm.isPlaying && hunter)
             {
                 hunter.Hear(garageApproach,23,true);
-                yield return new WaitForSeconds(1.25f);
+                yield return interval;
             }
         }
 

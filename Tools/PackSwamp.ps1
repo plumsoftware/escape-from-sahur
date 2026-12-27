@@ -37,3 +37,5 @@ Get-ChildItem $stage -Filter '*_Mask.png' | ForEach-Object {
         $bitmap.Save("$pwd/Assets/EscapeFromSahur/SwampTextures/$($_.Name)",[Drawing.Imaging.ImageFormat]::Png)
     } finally { $bitmap.Dispose();$source.Dispose() }
 }
+node Tools/OptimizeSwamp.cjs
+if($LASTEXITCODE){throw 'Could not apply Android texture settings'}

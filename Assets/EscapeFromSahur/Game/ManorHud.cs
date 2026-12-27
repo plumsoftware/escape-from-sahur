@@ -47,18 +47,38 @@ namespace EscapeFromSahur
             GUI.DrawTexture(new Rect(box.x,box.yMax-3,box.width,3),Texture2D.whiteTexture);
             GUI.color=Color.white;
         }
+        // Moving labels can reuse the same layout. Bound the cache even when
+        // charge percentages and distance markers change throughout a night.
+        const int LayoutLimit=96;
+        readonly System.Collections.Generic.Dictionary<(string,bool,int,float,float),(GUIContent content,int size)> layouts=new(LayoutLimit);
+        readonly System.Collections.Generic.Queue<(string,bool,int,float,float)> layoutOrder=new(LayoutLimit);
         protected void Letter(Rect rect,string text,int size,Color color)
         {
             style.font=MenuVisuals.Title;
-            style.fontSize=size;
-            string value=LocalText.Render(text);
-            while(style.fontSize>15 && style.CalcHeight(new GUIContent(value),rect.width)>rect.height)
-                style.fontSize-=2;
+            var key=(text,P.english,size,rect.width,rect.height);
+            if(!layouts.TryGetValue(key,out var layout))
+            {
+                if(layoutOrder.Count==LayoutLimit)
+                {
+                    var oldest=layoutOrder.Dequeue();
+                    layout=layouts[oldest];
+                    layouts.Remove(oldest);
+                }
+                else layout.content=new GUIContent();
+                layout.content.text=LocalText.Render(text);
+                style.fontSize=size;
+                while(style.fontSize>15 && style.CalcHeight(layout.content,rect.width)>rect.height)
+                    style.fontSize-=2;
+                layout.size=style.fontSize;
+                layouts.Add(key,layout);
+                layoutOrder.Enqueue(key);
+            }
+            style.fontSize=layout.size;
             style.clipping=TextClipping.Clip;
             style.normal.textColor=Color.black;
-            GUI.Label(new Rect(rect.x+1,rect.y+2,rect.width,rect.height),value,style);
+            GUI.Label(new Rect(rect.x+1,rect.y+2,rect.width,rect.height),layout.content,style);
             style.normal.textColor=color;
-            GUI.Label(rect,value,style);
+            GUI.Label(rect,layout.content,style);
         }
         protected void ActionKey(Rect rect,int icon,string caption,bool active)
         {

@@ -207,15 +207,21 @@ namespace EscapeFromSahur
             var hooks=Node("Полка для ключей",yard,new Vector3(19.36f,1.02f,-11.86f),-90);
             Block(hooks,Vector3.zero,new Vector3(1.68f,.08f,.4f),wood);
             Box(hooks,Vector3.zero,new Vector3(1.68f,.08f,.4f));
-            bool onDesk=rng.Next(2)==0;
-            Item(Gear.Remote,Gear.Yellow,yard,(onDesk?new Vector3(19.14f,1.07f,-7.96f):new Vector3(19.36f,1.11f,-11.86f))
-                +Vector3.forward*Offset(.68f),onDesk?"Стол за машиной":"Полка в крайнем боксе у переднего забора",
-                onDesk?"Garage table behind the car":"Shelf in the end bay nearest the front fence");
+            void GarageKey(Gear key,bool onDesk,float offset)
+            {
+                var spot=onDesk?new Vector3(19.14f,1.07f,-7.96f):hooks.localPosition+Vector3.up*.09f;
+                Item(key,Gear.Yellow,yard,spot+Vector3.forward*offset,
+                    onDesk?"Стол за машиной":"Полка в крайнем боксе у переднего забора",
+                    onDesk?"Garage table behind the car":"Shelf in the end bay nearest the front fence");
+            }
+            bool remoteOnDesk=rng.Next(2)==0;
+            GarageKey(Gear.Remote,remoteOnDesk,Offset(.68f));
             bool rear=rng.Next(2)==0;
             Item(Gear.Fuse,Gear.Remote,yard,new Vector3(rear?16.93f:15.96f,.71f,-8.76f),
                 rear?"На заднем сиденье":"На переднем сиденье",rear?"Rear seat":"Front seat");
 
             int location=rng.Next(3);
+            GarageKey(Gear.Green,!remoteOnDesk,Offset(.37f));
             Vector3[] sites={new(RightFence-.42f,0,9),new(-13,0,Back-.42f),new(9,0,Back-.42f)};
             panelHint=location==0?T("У забора за гаражом","Fence beyond garage"):
                 location==1?T("Задний забор за будкой","Back fence beyond outhouse"):T("Задний забор за колодцем","Back fence beyond well");
@@ -224,9 +230,6 @@ namespace EscapeFromSahur
             Block(panel,new Vector3(0,1.23f,0),new Vector3(1.24f,1.33f,.09f),metal);
             Box(panel,new Vector3(0,1.23f,0),new Vector3(1.24f,1.33f,.09f));
             Model(54,panel,new Vector3(0,1.27f,.11f),180);
-            var tray=Node("Лоток",panel,new Vector3(0,.61f,.16f));
-            Block(tray,Vector3.zero,new Vector3(1.2f,.05f,.4f),metal);
-            Item(Gear.Green,Gear.Fuse,tray,new Vector3(Offset(.37f),.044f,.09f),"Лоток под электрощитом","Tray below the fuse box");
             controls[Sensor(Node("Питание",panel,new Vector3(0,1.32f,.11f)),new Vector3(1.23f,1.16f,.32f))]=Gear.Fuse;
             var keypad=Node("Привод",yard,new Vector3(1.43f,1.23f,Entrance+.43f));
             Block(keypad,new Vector3(0,0,-.082f),new Vector3(.29f,.83f,.11f),metal);
@@ -414,7 +417,19 @@ namespace EscapeFromSahur
             }
             return default;
         }
+        (Gear gear,bool pickup,Gear held,bool english) promptState;
+        string promptText;
         internal string Prompt(Interaction a)
+        {
+            var state=(a.gear,a.pickup,Held,P.english);
+            if(promptText==null || state!=promptState)
+            {
+                promptState=state;
+                promptText=FormatPrompt(a);
+            }
+            return promptText;
+        }
+        string FormatPrompt(Interaction a)
         {
             if(a.pickup)return T("Взять • ","Take • ")+Label(a.gear);
             if(a.gear==Gear.Remote)return Held==Gear.Remote?T("Открыть ключом","Unlock quietly"):T("Открыть • сработает сигнализация","Open • triggers alarm");
@@ -470,7 +485,7 @@ namespace EscapeFromSahur
                 ((door && locks.ContainsKey(door)) || g==Gear.Switch)?"Door.Open":"World.switch_click",at);
             if(hunter && g!=Gear.Remote)hunter.Hear(at,loud?18:7,loud);
             if(Hard)return "";
-            return g==Gear.Switch?T("Бегите за ворота!","Run through the gate!"):Goal();
+            return Goal();
         }
         void ReleaseBoards()
         {
@@ -513,9 +528,21 @@ namespace EscapeFromSahur
             foreach(var g in order)if(!Done(g))return g;
             return Gear.None;
         }
+        (int used,Gear held,bool unlocked,bool read,bool english) goalState;
+        string goalText;
         internal string Goal()
         {
-            if(CanEscape)return T("Бегите за ворота","Run through the gate");
+            var state=(run.used.Count,Held,run.lockerUnlocked,run.readCode,P.english);
+            if(goalText==null || state!=goalState)
+            {
+                goalState=state;
+                goalText=FormatGoal();
+            }
+            return goalText;
+        }
+        string FormatGoal()
+        {
+            if(CanEscape)return T("Ворота открыты","Gate open");
             if(Held!=Gear.None)return Destination(Held);
             if(NeedsPin)return LockerObjective;
             var next=NextGear();
@@ -546,8 +573,8 @@ namespace EscapeFromSahur
         {
             string note=T("На обороте схемы ворот чужой почерк. «Я спрятал синий ключ на диване в зале. Если услышишь сирену, не беги к воротам. Пережди в дальнем боксе. У тебя пять ночей».",
                 "On the gate diagram someone wrote: “I hid the blue key on the sofa. When the alarm sounds, hide in the far bay. You have five nights.”");
-            if(Done(Gear.Remote))note+=T("\nНа брелоке нацарапано: «Щит у забора выдаст зелёный ключ. Не забудь про цепь».",
-                "\nScratched into the fob: “The fuse box by the fence releases the green key. Remember the chain.”");
+            if(Done(Gear.Remote))note+=T("\nНа брелоке нацарапано: «Щит у забора питает ворота. Зелёный ключ от шкафа я оставил в гараже».",
+                "\nScratched into the fob: “The fuse box by the fence powers the gate. I left the green locker key in the garage.”");
             if(Hard && Done(Gear.Green))note+=T("\nНа дверце шкафа вырезан силуэт будки. Под ним видны следы фиолетовой краски.",
                 "\nAn outhouse is carved into the cabinet door. Flecks of violet paint remain.");
             if(lockerPin!=null && (NeedsPin || run.readCode))note+="\n"+LockerObjective;

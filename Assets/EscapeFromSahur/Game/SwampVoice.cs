@@ -6,6 +6,17 @@ namespace EscapeFromSahur
     {
         AudioSource voice;
         float next;
+        internal float Shout()
+        {
+            enabled=false;
+            if(!voice || !voice.clip)return 2.4f;
+            voice.Stop();
+            voice.volume=PlayerProfile.P.threat*.1f;
+            voice.spatialBlend=0;
+            voice.pitch=.94f;
+            voice.Play();
+            return voice.clip.length/voice.pitch;
+        }
         void Start()
         {
             var clip=Resources.Load<AudioClip>("SahurCall");

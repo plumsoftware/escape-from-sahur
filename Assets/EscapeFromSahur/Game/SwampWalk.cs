@@ -43,6 +43,7 @@ namespace EscapeFromSahur
         void Start()
         {
             map=GetComponent<SwampMap>();
+            stickTicks=MakeStickTicks();
             view=GetComponentInChildren<Camera>();
             view.backgroundColor=RenderSettings.fogColor;
             view.fieldOfView=65;
@@ -98,6 +99,7 @@ namespace EscapeFromSahur
         {
             Screen.sleepTimeout=previousSleepTimeout;
             if(lettering) Destroy(lettering);
+            if(stickTicks)Destroy(stickTicks);
 
             Time.timeScale=1;
             AudioListener.pause=false;
@@ -405,11 +407,6 @@ namespace EscapeFromSahur
                 P.Save();
                 Say(T("Достижение • Закулисье","Achievement • Backstage"));
             }
-            if(Campaign && phase==Phase.Play && map.CanEscape && map.CrossedGate(before,Feet))
-            {
-                Escape();
-                return;
-            }
             if(walker.isGrounded && fall< -4.5f)
             {
                 SoundStage.Play("World.item_drop",Feet);
@@ -432,7 +429,7 @@ namespace EscapeFromSahur
             var aim=new Ray(view.transform.position,view.transform.forward);
             if(Physics.Raycast(aim,out var hit,reach))
             {
-                target=hit.collider.GetComponent<HingeJoint>();
+                hit.collider.TryGetComponent(out target);
                 drawer=map.FindDrawer(hit.collider,hit.point);
                 nearbyCabinet=map.FindWardrobe(hit,walker.transform.position);
 
@@ -451,7 +448,12 @@ namespace EscapeFromSahur
                 interaction=map.Inspect(hit.collider,target,drawer);
                 if(interaction.Valid)
                 {
-                    if(use)Say(map.Act(interaction,hit.collider,target,hit.point,hunter));
+                    if(use)
+                    {
+                        var result=map.Act(interaction,hit.collider,target,hit.point,hunter);
+                        if(map.CanEscape)Escape();
+                        else Say(result);
+                    }
                     return;
                 }
             }
@@ -541,8 +543,21 @@ namespace EscapeFromSahur
             }
         }
 
-        string SessionLabel=>Campaign?T($"Ночь {Night} из 5",$"Night {Night} of 5"):
-            PrototypeScreen.modeId=="free"?T("Свободный режим","Free roam"):T("Без Сахура","No Sahur");
+        (int night,bool english) shownNight;
+        string nightText;
+        string SessionLabel
+        {
+            get
+            {
+                if(!Campaign)return PrototypeScreen.modeId=="free"?T("Свободный режим","Free roam"):T("Без Сахура","No Sahur");
+                if(shownNight!=(Night,P.english))
+                {
+                    shownNight=(Night,P.english);
+                    nightText=P.english?$"Night {Night} of 5":$"Ночь {Night} из 5";
+                }
+                return nightText;
+            }
+        }
 
         Rect KeyBounds(int index)
         {
@@ -565,6 +580,35 @@ namespace EscapeFromSahur
         };
 
         const float StickRadius=116f*1.1f;
+        Texture2D stickTicks;
+        static Texture2D MakeStickTicks()
+        {
+            // Bake the stationary tick marks once, independent of tint and screen scale.
+            const int size=256;
+            var texture=new Texture2D(size,size,TextureFormat.Alpha8,false){wrapMode=TextureWrapMode.Clamp};
+            var pixels=new byte[size*size];
+            for(int i=0;i<24;i++)
+            {
+                float angle=i*Mathf.PI/12;
+                var axis=new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
+                bool major=i%6==0;
+                float half=major?10.5f:4f;
+                var center=Vector2.one*(size*.5f)+axis*(StickRadius-6-half);
+                int cx=Mathf.RoundToInt(center.x),cy=Mathf.RoundToInt(center.y);
+                for(int y=cy-12;y<=cy+12;y++)
+                for(int x=cx-12;x<=cx+12;x++)
+                {
+                    if(x<0 || y<0 || x>=size || y>=size)continue;
+                    var d=new Vector2(x+.5f,y+.5f)-center;
+                    float end=half-Mathf.Abs(Vector2.Dot(d,axis));
+                    float side=(major?3:1)-Mathf.Abs(d.x*axis.y-d.y*axis.x);
+                    pixels[y*size+x]=(byte)(255*Mathf.Clamp01(.5f+Mathf.Min(end,side)));
+                }
+            }
+            texture.LoadRawTextureData(pixels);
+            texture.Apply(false,true);
+            return texture;
+        }
         void DrawStick()
         {
             bool dragging=moveId!=-1;
@@ -582,21 +626,17 @@ namespace EscapeFromSahur
                 GUI.color=Color.white;
             }
             Disc(pad,StickRadius,dark);
-            var old=GUI.matrix;
-            for(int i=0;i<24;i++)
-            {
-                GUI.matrix=old;
-                GUIUtility.RotateAroundPivot(15*i,pad);
-                bool major=i%6==0;
-                Fill(new Rect(pad.x-(major?3:1),pad.y-StickRadius+6,major?6:2,major?21:8),brass);
-            }
-            GUI.matrix=old;
+            GUI.color=brass;
+            GUI.DrawTexture(new Rect(pad.x-128,pad.y-128,256,256),stickTicks);
+            GUI.color=Color.white;
             Vector2 thumb=pad+stick;
             Disc(thumb,46.2f,brass);
             Disc(thumb,42,dark);
             Disc(thumb,13,brass);
         }
 
+        (int metres,bool english) shownDistance;
+        string distanceText;
         void DrawWalk()
         {
             string action=IsHidden?T("Выйти","Exit"):nearbyCabinet!=null?T("Спрятаться","Hide"):
@@ -649,7 +689,13 @@ namespace EscapeFromSahur
                     spot.y=Mathf.Clamp(spot.y,140,572);
                     var mark=new Rect(spot.x-57,spot.y-24,114,48);
                     Plaque(mark,1,.9f);
-                    Letter(mark,"◆  "+Mathf.CeilToInt(Vector3.Distance(world,Feet))+T(" м"," m"),22,MenuVisuals.Gold);
+                    int metres=Mathf.CeilToInt(Vector3.Distance(world,Feet));
+                    if(distanceText==null || shownDistance!=(metres,P.english))
+                    {
+                        shownDistance=(metres,P.english);
+                        distanceText="◆  "+metres+T(" м"," m");
+                    }
+                    Letter(mark,distanceText,22,MenuVisuals.Gold);
                 }
             }
             DrawStick();

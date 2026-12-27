@@ -7,7 +7,7 @@ namespace EscapeFromSahur
     // Source coordinates are in metres before fitting to the existing agent capsule.
     public sealed class SahurRig : MonoBehaviour
     {
-        readonly Transform[] joints=new Transform[8];
+        readonly Transform[] joints=new Transform[9];
         Mesh mesh;
         Material wood;
         Vector3 rest;
@@ -49,6 +49,7 @@ namespace EscapeFromSahur
             Joint(5,"Hip R",0,Fit(.077f,.37f,-.03f));
             Joint(6,"Knee L",4,Fit(-.033f,.19f,-.06f));
             Joint(7,"Knee R",5,Fit(.077f,.19f,-.03f));
+            Joint(8,"Jaw",0,Fit(.016f,.794f,.024f));
             rest=joints[0].localPosition;
             using var input=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Sahur").bytes));
             int count=input.ReadInt32(),length=input.ReadInt32();
@@ -68,7 +69,7 @@ namespace EscapeFromSahur
                 vertices[i]=Fit(x,y,z);
                 normals[i]=new Vector3(Read(),Read(),Read()).normalized;
                 uv[i]=new Vector2(Read(),Read());
-                skin[i]=Weights(x,y,arms[i]);
+                skin[i]=Weights(x,y,z,arms[i]);
             }
             for(int i=0;i<length;i++) triangles[i]=input.ReadInt32();
             // Set the index format before assigning triangles: the detailed mesh exceeds 65,535 vertices.
@@ -155,7 +156,7 @@ namespace EscapeFromSahur
                 new Vector3(.038f,-.17f,-.077f));
         }
 
-        static BoneWeight Weights(float x,float y,byte arm)
+        static BoneWeight Weights(float x,float y,float z,byte arm)
         {
             BoneWeight Blend(int a,int b,float t)
             {
@@ -165,6 +166,12 @@ namespace EscapeFromSahur
             }
             if(arm==1) return Blend(2,1,(y-.468f)/.066f);
             if(arm==3) return Blend(3,0,0);
+            if(y>.70f && y<.80f && z>.036f)
+            {
+                float jaw=Mathf.InverseLerp(.80f,.777f,y)*Mathf.InverseLerp(.70f,.753f,y);
+                jaw*=Mathf.InverseLerp(.073f,.032f,Mathf.Abs(x-.016f))*Mathf.InverseLerp(.036f,.077f,z);
+                return Blend(0,8,jaw);
+            }
             if(y>=.54f && y<.70f)
             {
                 float outwards=Mathf.InverseLerp(.088f,.112f,Mathf.Abs(x-.02f));
@@ -179,7 +186,7 @@ namespace EscapeFromSahur
             return Blend(0,0,0);
         }
 
-        internal bool Pose(float speed,float dt,float swing,bool stunned=false,bool portrait=false,float recovery=0,float seated=0)
+        internal bool Pose(float speed,float dt,float swing,bool stunned=false,bool portrait=false,float recovery=0,float seated=0,float shout=0)
         {
             clock+=portrait?Mathf.Min(dt,.05f):dt;
             move=Mathf.MoveTowards(move,Mathf.Clamp01(speed*2),dt*8);
@@ -212,6 +219,15 @@ namespace EscapeFromSahur
                 16*hit,-9-16*raise+41*hit);
             joints[2].localRotation=Quaternion.Euler(9*breath-12*grip-38*raise+85*hit,0,0);
             joints[3].localRotation=Quaternion.Euler(-22*stride-6-40*seated-9*watch-2*breath-39*raise+48*hit,0,7);
+            joints[8].localRotation=Quaternion.Euler(shout*(21+3*Mathf.Sin(clock*14)),0,0);
+            if(shout>0)
+            {
+                float heave=Mathf.Sin(clock*11)*shout;
+                joints[0].localRotation*=Quaternion.Euler(-11*shout+2*heave,0,0);
+                joints[1].localRotation*=Quaternion.Euler(-58*shout,0,-34*shout);
+                joints[2].localRotation*=Quaternion.Euler(-29*shout,0,0);
+                joints[3].localRotation*=Quaternion.Euler(-36*shout,0,53*shout+3*heave);
+            }
             int now=Mathf.FloorToInt(cycle/Mathf.PI+.5f);
             bool foot=now!=step && move>.15f;
             step=now;

@@ -39,6 +39,7 @@ namespace EscapeFromSahur
             }
         }
         MaterialPropertyBlock flash;
+        static readonly int EmissionColor=Shader.PropertyToID("_EmissionColor");
         bool fading;
         void DrawSparkles(Camera camera,float pulse)
         {
@@ -79,7 +80,8 @@ namespace EscapeFromSahur
             {
                 if(!r)continue;
                 if(!fading || hand && r.transform.IsChildOf(hand)){r.SetPropertyBlock(null);continue;}
-                flash.SetColor("_EmissionColor",r.sharedMaterial.GetColor("_EmissionColor")+MenuVisuals.Paper*amount);
+                if(!r.isVisible)continue;
+                flash.SetColor(EmissionColor,r.sharedMaterial.GetColor(EmissionColor)+MenuVisuals.Paper*amount);
                 r.SetPropertyBlock(flash);
             }
         }

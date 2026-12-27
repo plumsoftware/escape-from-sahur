@@ -30,6 +30,7 @@ namespace EscapeFromSahur
         int track;
         float fade=1;
         Transform listener;
+        int worldMask;
         static SoundStage stage;
         public static void Play(string key,Vector3 position=default)
         {
@@ -54,6 +55,7 @@ namespace EscapeFromSahur
         {
             var config=GetComponent<PrototypeScreen>();
             stage=this;
+            worldMask=LayerMask.GetMask("World");
             listener=GetComponentInChildren<AudioListener>().transform;
             // PrototypeBuilder serializes variants in catalog order. Asset names can change on import.
             int index=0;
@@ -161,7 +163,7 @@ namespace EscapeFromSahur
             src.clip=cue.variants[cue.index++%cue.variants.Count];
             bool blocked=footstepRadius>0
                 ?Physics.Linecast(listener.position,position+Vector3.up*.35f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
-                :distance>0 && Physics.Linecast(listener.position,position,LayerMask.GetMask("World"));
+                :distance>0 && Physics.Linecast(listener.position,position,worldMask);
             v.filter.enabled=blocked;
             if(blocked) v.filter.cutoffFrequency=1400;
             v.gain=cue.gain*(blocked?.47f:1);

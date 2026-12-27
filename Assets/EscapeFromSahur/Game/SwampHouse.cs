@@ -8,6 +8,8 @@ namespace EscapeFromSahur
         internal static readonly Vector3 SofaCenter=new(6f,Down,4.18f);
         internal static Vector3 SofaSeat=>SofaCenter+Vector3.back*.51f;
         internal Vector3 BedroomStart=>cottage+new Vector3(-2.44f,Up+.06f,1.35f);
+        static readonly Vector3 Porch=new(-2.19f,.542f,-1.53f);
+        internal Vector3 PorchCenter=>transform.TransformPoint(cottage+Porch);
         internal Vector3 HallStart=>cottage+new Vector3(4.54f,Down+.04f,2.25f);
         // South of the two hall doors at z=-.31. The room extends to z=-6.8.
         static readonly Vector3 CageRow=new(1.25f,Down,-5.45f);
@@ -110,7 +112,7 @@ namespace EscapeFromSahur
                     t.gameObject.AddComponent<MeshCollider>().sharedMesh=part.mesh;
             }
             // Landing between the two stone steps and the raised entrance.
-            var porch=Node("Крыльцо",home,new Vector3(-2.19f,.542f,-1.53f));
+            var porch=Node("Крыльцо",home,Porch);
             var landing=new Mesh {name="Площадка",
                 vertices=new[]{new Vector3(-1.09f,0,-1.10f),new Vector3(-1.09f,0,1.11f),
                     new Vector3(1.09f,0,1.11f),new Vector3(1.09f,0,-1.10f)},

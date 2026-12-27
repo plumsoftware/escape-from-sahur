@@ -75,6 +75,8 @@ for(const [i,name] of names.entries()){
   fs.writeFileSync(file,Buffer.concat(chunks));
   if(!fs.existsSync(file+'.meta'))fs.writeFileSync(file+'.meta','fileFormatVersion: 2\nguid: '+require('crypto').randomUUID().replaceAll('-','')+'\n');
 }
+require('./OptimizeSwamp.cjs')();
+
 // The wooden shell crosses the rear hinges. Clip in game space, preserving UVs.
 function splitChest(mesh){
   const seam=.145;

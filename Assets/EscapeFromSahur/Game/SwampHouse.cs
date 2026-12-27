@@ -7,6 +7,8 @@ namespace EscapeFromSahur
         const float Down=.76f,Up=3.915f;
         internal Vector3 BedroomStart=>cottage+new Vector3(-2.44f,Up+.06f,1.35f);
         internal Vector3 HallStart=>cottage+new Vector3(4.54f,Down+.04f,2.25f);
+        static readonly Vector3 CageRow=new(-1.32f,Down,2.85f);
+        internal Vector3 CagePatrolStop=>cottage+CageRow+new Vector3(.32f,0,-1.02f);
 
         Material DoorWood()
         {
@@ -162,8 +164,9 @@ namespace EscapeFromSahur
                 }
                 Debris(cottage+new Vector3(7.53f,Down,4.35f),12,.59f);
             }
-            var play=Node("Комната с клетками",home,new Vector3(6.37f,Down,-1.12f),180);
-            var nightlight=Node("Свет над клетками",play,new Vector3(0,2.38f,-.15f)).gameObject.AddComponent<Light>();
+            // Ground-floor hall. Face the entrance and keep the stair approach clear.
+            var play=Node("Комната с клетками",home,CageRow);
+            var nightlight=Node("Свет над клетками",play,new Vector3(0,2.38f,-.8f)).gameObject.AddComponent<Light>();
             nightlight.type=LightType.Point;
             nightlight.range=3.45f;
             nightlight.color=new Color(.64f,.78f,1);
@@ -172,8 +175,9 @@ namespace EscapeFromSahur
             for(int i=0;i<3;i++)
             {
                 float y=i==1?1.52f:1.26f;
-                var cage=Model(65,play,new Vector3((i-1)*1.13f,y,.79f));
-                Block(cage,Vector3.up*((3-y+.65f)/2),new Vector3(.014f,3-y-.65f,.014f),wire);
+                var cage=Model(65,play,new Vector3((i-1)*1.03f,y,0));
+                const float ceiling=3.63f-Down;
+                Block(cage,Vector3.up*((ceiling-y+.65f)/2),new Vector3(.014f,ceiling-y-.65f,.014f),wire);
                 if(physics)Box(cage,Vector3.zero,new Vector3(.85f,1.24f,.85f));
                 var toy=Model(i==0?62:i==1?64:63,cage,i==0?new Vector3(0,-.38f,0):
                     i==1?new Vector3(0,-.259f,-.21f):new Vector3(0,-.397f,0));
@@ -182,12 +186,12 @@ namespace EscapeFromSahur
             }
             for(int i=0;i<2;i++)
             {
-                var anchor=Node("Нить",play,new Vector3(-1.48f+i*.52f,.08f,-.65f));
+                var anchor=Node("Нить",play,new Vector3(-3.10f-i*.57f,0,-2.54f),180);
                 Block(anchor,Vector3.up*.69f,new Vector3(.006f,1.38f,.006f),wire);
                 Model(60+i,anchor,Vector3.up*1.72f);
                 if(physics)anchor.gameObject.AddComponent<SwampBalloon>().offset=i*2.7f;
             }
-            Dresser(play,new Vector3(-1.53f,0,-.055f),90,26);
+            Dresser(play,new Vector3(-2.41f,0,-2.80f),0,26);
             Trees();
             WindowLight(home,new Vector3(-3,Up+2.25f,.6f),false);
             WindowLight(home,new Vector3(6,Down+2.1f,2.3f),true);

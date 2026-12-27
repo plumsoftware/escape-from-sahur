@@ -80,8 +80,8 @@ namespace EscapeFromSahur
                     tour.Add(hit.position);
             }
             var h=map.cottage;
-            Stop(h+new Vector3(-2,.76f,1.55f));
-            Stop(h+new Vector3(6.4f,.76f,-.85f));
+            Stop(map.CagePatrolStop);
+            Stop(h+new Vector3(-2.5f,.76f,1.55f));
             Stop(h+new Vector3(-2.87f,.76f,7.36f));
             Stop(h+new Vector3(-2,3.92f,1.62f));
             Stop(h+new Vector3(-1.3f,3.92f,8));

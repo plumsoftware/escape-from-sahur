@@ -13,6 +13,10 @@ namespace EscapeFromSahur
         float clock,cycle,move;
         int step;
         static Vector3 Fit(float x,float y,float z)=>new Vector3(x-.02f,y,z+.04f)*2;
+        // Hip to knee is .36 rig units. At 80 degrees the hips sit .378 m
+        // above the floor at patrol scale, just above the .315 m cushion.
+        const float SeatedBend=80f,Thigh=.36f;
+        internal static float SeatReach=>Thigh*Mathf.Sin(SeatedBend*Mathf.Deg2Rad);
 
         internal Material Bind(Material template=null)
         {
@@ -118,15 +122,21 @@ namespace EscapeFromSahur
             float hit=swing<0?0:Mathf.SmoothStep(0,1,(swing-.64f)/.36f);
             if(swing<0 && recovery>0) raise=hit=Mathf.SmoothStep(0,1,recovery);
             float angle=24+10*Mathf.Clamp01(speed/4);
-            joints[0].localPosition=rest+Vector3.up*(.008f*breath-.29f*seated+.038f*stride*stride);
-            joints[0].localRotation=Quaternion.Euler(stunned?19:move*4+9*seated+breath-6*raise+12*hit,
+            float flex=SeatedBend*seated;
+            float radians=flex*Mathf.Deg2Rad;
+            float drop=Thigh*(1-Mathf.Cos(radians));
+            float lean=12*Mathf.Sin(Mathf.PI*seated);
+            float idle=breath*(1-seated);
+            joints[0].localPosition=rest+Vector3.up*(.008f*idle-drop+.038f*stride*stride)
+                -Vector3.forward*(Thigh*Mathf.Sin(radians));
+            joints[0].localRotation=Quaternion.Euler(stunned?19:move*4+lean+idle-6*raise+12*hit,
                 watch*24+stride*4-22*raise+28*hit,2*stride);
             for(int i=0;i<2;i++)
             {
                 float phase=cycle+i*Mathf.PI;
                 float bend=Mathf.Max(0,Mathf.Cos(phase))*move*32;
-                joints[4+i].localRotation=Quaternion.Euler(-angle*Mathf.Sin(phase)*move-bend*.45f-93*seated,0,0);
-                joints[6+i].localRotation=Quaternion.Euler(bend+87*seated,0,0);
+                joints[4+i].localRotation=Quaternion.Euler(-angle*Mathf.Sin(phase)*move-bend*.45f-flex-lean,0,0);
+                joints[6+i].localRotation=Quaternion.Euler(bend+flex,0,0);
             }
             joints[1].localRotation=Quaternion.Euler(13*stride-4-36*seated+2*breath-34*grip-151*raise+51*hit,
                 16*hit,-9-16*raise+41*hit);

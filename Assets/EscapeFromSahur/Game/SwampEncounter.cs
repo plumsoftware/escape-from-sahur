@@ -161,11 +161,10 @@ namespace EscapeFromSahur
         bool returning;
         internal void Sit(Vector3 home,float rise)
         {
-            // Slide to the cushion edge before putting weight on the feet.
-            float forward=Mathf.SmoothStep(0,1,rise/.72f);
-            float lift=Mathf.SmoothStep(0,1,(rise-.12f)/.88f);
-            Actor.SetPositionAndRotation(home+new Vector3(5.64f,.76f+.09f*(1-lift),3.91f-.59f*forward),Quaternion.Euler(0,180,0));
-            rig.Pose(0,Time.deltaTime,-1,seated:1-lift);
+            // Keep the feet fixed in front of the cushion as the hips rise.
+            var feet=home+SwampMap.SofaSeat+Vector3.back*(SahurRig.SeatReach*Actor.localScale.z);
+            Actor.SetPositionAndRotation(feet,Quaternion.Euler(0,180,0));
+            rig.Pose(0,Time.deltaTime,-1,seated:1-rise);
         }
 
         float introBlocked;

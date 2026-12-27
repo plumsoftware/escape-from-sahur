@@ -125,7 +125,7 @@ namespace EscapeFromSahur
             if(Nightmare)order.AddRange(new[]{Gear.Orange,Gear.Spare});
             order.Add(Gear.Red);order.Add(Gear.Switch);
 
-            Item(Gear.Blue,Gear.None,yard,cottage+new Vector3(6.13f,Down+.389f,3.8f),
+            Item(Gear.Blue,Gear.None,yard,cottage+SofaSeat+new Vector3(.49f,.389f,.13f),
                 "На диване рядом с кучкой","Beside the mess on the sofa");
             var bench=brickBuilding+new Vector3(-2.44f,1.17f,1.16f);
             var rack=Node("Полка инструментов",yard,brickBuilding+new Vector3(-2.87f,1.01f,-1.625f));

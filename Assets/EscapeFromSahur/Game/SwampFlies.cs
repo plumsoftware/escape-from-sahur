@@ -6,7 +6,7 @@ namespace EscapeFromSahur
     {
         internal Transform SeatMess()
         {
-            var root=Node("На диване",yard,cottage+new Vector3(5.64f,Down+.298f,3.91f));
+            var root=Node("На диване",yard,cottage+SofaSeat+new Vector3(0,.315f,.12f));
             var parts=Read(32);
             foreach(var p in parts) Visual(Node("Кучка",root),p.mesh,p.mat);
             if(parts.Count==0) return root;

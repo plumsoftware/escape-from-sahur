@@ -197,9 +197,9 @@ namespace EscapeFromSahur
                     // Descend from the ceiling into a three-quarter view of the sofa.
                     float crane=Ease(0,2.1f),rise=Ease(2.15f,3.66f);
                     var cameraAt=home+Vector3.Lerp(new Vector3(3.84f,3.36f,1.23f),new Vector3(3.96f,1.92f,2.69f),crane);
-                    var focus=home+new Vector3(5.64f,1.54f+.14f*rise,3.88f-.28f*rise);
+                    var focus=home+SwampMap.SofaSeat+new Vector3(0,.78f+.25f*rise,-.3f*rise);
                     view.transform.SetPositionAndRotation(cameraAt,Quaternion.LookRotation(focus-cameraAt));
-                    if(elapsed<3.66f) hunter.Sit(home,rise);
+                    if(elapsed-Time.deltaTime<3.66f) hunter.Sit(home,rise);
                     else hunter.Visit(home,false);
                     if(rise>.32f && !mess.gameObject.activeSelf) mess.gameObject.SetActive(true);
                     if(elapsed>=4.38f) Change(Phase.Hide);

@@ -5,6 +5,8 @@ namespace EscapeFromSahur
     public sealed partial class SwampMap
     {
         const float Down=.76f,Up=3.915f;
+        internal static readonly Vector3 SofaCenter=new(6f,Down,4.18f);
+        internal static Vector3 SofaSeat=>SofaCenter+Vector3.back*.51f;
         internal Vector3 BedroomStart=>cottage+new Vector3(-2.44f,Up+.06f,1.35f);
         internal Vector3 HallStart=>cottage+new Vector3(4.54f,Down+.04f,2.25f);
         static readonly Vector3 CageRow=new(-1.32f,Down,2.85f);
@@ -138,7 +140,7 @@ namespace EscapeFromSahur
             PlaceWardrobe(cottage+new Vector3(-2.88f,Up,3.1f),180);
             PlaceWardrobe(cottage+new Vector3(-1.04f,Up,10.36f),180);
             PlaceWardrobe(cottage+new Vector3(4.91f,Down,-.62f),90);
-            Prop(25,"Продавленный диван",6f,Down,4.18f,180,new Vector3(2.38f,.76f,1.15f));
+            Prop(25,"Продавленный диван",SofaCenter.x,SofaCenter.y,SofaCenter.z,180,new Vector3(2.38f,.76f,1.15f));
             Chair(7.37f,1.05f,55);
             Chair(5.58f,.52f,-16);
             Place(10,"Журнальный стол",cottage+new Vector3(6.65f,Down,2.31f),90);

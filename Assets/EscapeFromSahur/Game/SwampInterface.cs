@@ -24,8 +24,8 @@ namespace EscapeFromSahur
         void UpdateExposure()
         {
             var p=transform.InverseTransformPoint(Feet)-map.cottage;
-            bool house=p.y>.68f && p.x> -6.4f && p.x<8.5f && p.z>-.3f &&
-                p.z<(p.x>1.92f && p.y<3.8f?8.56f:10.8f);
+            bool house=SwampMap.InCageRoom(p) || (p.y>.68f && p.x> -6.4f && p.x<8.5f && p.z>-.3f &&
+                p.z<(p.x>1.92f && p.y<3.8f?8.56f:10.8f));
             indoors=Mathf.MoveTowards(indoors,house?1:0,Time.deltaTime*2);
             float outside=(PrototypeScreen.modeId is "easy" or "normal") ? .375f : .5f;
             float strength=Mathf.Lerp(outside*SwampMap.OutdoorLightScale,map.HouseLight,indoors);
@@ -126,7 +126,7 @@ namespace EscapeFromSahur
             if(lockerInput?map.EnterLockerPin(entry):map.Unlock(entry))
             {
                 SetPage(Page.Walk);
-                Say(lockerInput?T("Шкаф открыт","Locker open"):T("Сейф открыт • возьмите электрошокер","Safe open • pick up the taser"));
+                Say(lockerInput?T("Шкаф открыт","Locker open"):T("Сейф открыт","Safe open"));
             }
             else {entry="";wrongUntil=Time.unscaledTime+1.25f;}
         }
@@ -148,7 +148,7 @@ namespace EscapeFromSahur
             bool error=Time.unscaledTime<wrongUntil;
             Letter(new Rect(390,36,500,44),error?T("НЕВЕРНЫЙ КОД","WRONG CODE"):lockerInput?T("ГАРАЖ   /   ШКАФ","GARAGE   /   LOCKER"):T("СЕЙФ   /   КОД","SAFE   /   PIN"),
                 38,error?MenuVisuals.Gold:MenuVisuals.Paper);
-            Letter(new Rect(392,77,496,28),lockerInput?map.LockerObjective:T("Ищите красные цифры на стене","Look for red digits on a wall"),20,brass);
+            if(Hints)Letter(new Rect(392,77,496,28),lockerInput?map.LockerObjective:T("Ищите красные цифры на стене","Look for red digits on a wall"),20,brass);
             for(int i=0;i<4;i++)
             {
                 var slot=new Rect(414+116*i,126,104,90);
@@ -176,13 +176,15 @@ namespace EscapeFromSahur
 
         void DrawStatus()
         {
-            var r=Control(new Rect(14,12,320,103));
+            bool full=!Campaign || PrototypeScreen.modeId=="easy";
+            var r=Control(new Rect(14,12,320,full?103:55));
             Fill(r,new Color(.035f,.055f,.065f,P.alpha*.108f));
             Fill(new Rect(r.x,r.y,6,r.height),MenuVisuals.Gold);
-            Letter(new Rect(r.x+8,r.y+2,r.width-12,54),SessionLabel,34,MenuVisuals.Paper);
+            if(full)Letter(new Rect(r.x+8,r.y+2,r.width-12,54),SessionLabel,34,MenuVisuals.Paper);
             string stance=crouched?T("Тихий шаг","Sneaking"):T("Ходьба","Walking");
             if(IsHidden)stance=T("В укрытии","Hidden");
-            Letter(new Rect(r.x+7,r.y+52,r.width-10,40),stance+"   /   "+(Drain>0?T("Заряд ","Charge ")+Mathf.CeilToInt(map.Charge*100)+"%":torch.enabled?T("Свет","Light"):T("Темно","Dark")),24,MenuVisuals.Gold);
+            Letter(new Rect(r.x+7,r.y+(full?52:7),r.width-10,40),stance+"   /   "+(Drain>0?T("Заряд ","Charge ")+Mathf.CeilToInt(map.Charge*100)+"%":torch.enabled?T("Свет","Light"):T("Темно","Dark")),24,MenuVisuals.Gold);
+            if(!full)return;
             if(Campaign)Meter(new Rect(r.x+14,r.yMax-9,r.width-28,6),map.Completion,MenuVisuals.CoinGold);
             if(Guiding)return;
             var goal=Control(new Rect(350,12,510,103));

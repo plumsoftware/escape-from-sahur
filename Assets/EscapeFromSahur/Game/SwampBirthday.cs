@@ -173,6 +173,15 @@ namespace EscapeFromSahur
             halfLid=lid; pivot=p; chains=links; wrists=hands; flames=fire; glow=light;brightness=factor;
         }
 
+        internal Transform[] SwapWrists(Transform[] next,bool showDancer)
+        {
+            var previous=wrists;
+            wrists=next;
+            pivot.gameObject.SetActive(showDancer);
+            for(int i=0;i<2;i++)Attach(chains[i],wrists[i]);
+            return previous;
+        }
+
         internal static void Attach(Transform chain,Transform wrist)
         {
             var delta=wrist.position-chain.position;
@@ -193,13 +202,13 @@ namespace EscapeFromSahur
                 lastTwitch=twitch;
             }
             pivot.localRotation=Quaternion.Euler(1.65f*Mathf.Sin(t*2.12f),0,0);
-            for(int i=0;i<2;i++)
-            {
-                Attach(chains[i],wrists[i]);
-
-            }
             flames[0].localScale=new Vector3(.028f,.066f+.011f*Mathf.Sin(t*17),.028f);
             glow.intensity=(1.65f+Mathf.PerlinNoise(t*7,2)*1.25f)*brightness;
+        }
+
+        void LateUpdate()
+        {
+            for(int i=0;i<2;i++)Attach(chains[i],wrists[i]);
         }
     }
 }

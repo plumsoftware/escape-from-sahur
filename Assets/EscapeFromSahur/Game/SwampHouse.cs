@@ -9,28 +9,32 @@ namespace EscapeFromSahur
         internal static Vector3 SofaSeat=>SofaCenter+Vector3.back*.51f;
         internal Vector3 BedroomStart=>cottage+new Vector3(-2.44f,Up+.06f,1.35f);
         internal Vector3 HallStart=>cottage+new Vector3(4.54f,Down+.04f,2.25f);
-        static readonly Vector3 CageRow=new(-1.32f,Down,2.85f);
-        internal Vector3 CagePatrolStop=>cottage+CageRow+new Vector3(.32f,0,-1.02f);
+        // South of the two hall doors at z=-.31. The room extends to z=-6.8.
+        static readonly Vector3 CageRow=new(1.25f,Down,-5.45f);
+        internal Vector3 CagePatrolStop=>cottage+CageRow+Vector3.forward*1.35f;
+        internal static bool InCageRoom(Vector3 p)=>p.y>.68f && p.y<4.75f &&
+            p.x>-.8f && p.x<4.55f && p.z>=-6.82f && p.z<=-.3f;
 
         Material DoorWood()
         {
             // One small mipmapped texture for the entire house, no per-door images.
-            const int w=128,h=256;
+            const int w=96,h=192;
             var pixels=new Color32[w*h];
             var rng=new System.Random(184);
             for(int y=0;y<h;y++)
             for(int x=0;x<w;x++)
             {
-                float u=x%32;
-                float knotX=u-13,knotY=(y-51-41*(x/32))*.4f;
-                float radius=Mathf.Sqrt(knotX*knotX+knotY*knotY);
-                float grain=u+Mathf.Sin(y*.043f+x/32)*1.3f+Mathf.Exp(-radius*.12f)*7;
-                float value=.73f+.12f*Mathf.Sin(3.8f*grain)+.11f*Mathf.Sin(.87f*grain)
-                    +.13f*(float)rng.NextDouble()-.085f*(x/32%2);
-                if(radius<6)value*=.64f+.28f*Mathf.Cos(radius*3);
-                if(u==0)value=.19f;
-                if(u==1)value=1.04f;
-                pixels[y*w+x]=new Color(.57f*value,.365f*value,.216f*value);
+                int plank=x/24;
+                float dx=x-61,dy=(y-69)*.43f;
+                float knot=Mathf.Sqrt(dx*dx+dy*dy);
+                float grain=x+.93f*Mathf.Sin(y*.057f+plank)+.53f*Mathf.Sin(y*.13f+x*.07f)
+                    +Mathf.Sign(dx)*3.3f*Mathf.Exp(-knot*.18f);
+                float value=.76f+.08f*Mathf.Sin(1.8f*grain)+.075f*Mathf.Sin(.71f*grain)
+                    +.09f*(float)rng.NextDouble()-.068f*(plank%2);
+                if(knot<7)value=knot<2.4f?.29f:value+.16f*Mathf.Sin(3*knot);
+                if(x%24==0)value=.29f;
+                if(x%24==1)value+=.17f;
+                pixels[y*w+x]=new Color(.61f*value,.392f*value,.237f*value);
             }
             var tex=new Texture2D(w,h,TextureFormat.RGBA32,true){name="Доски"};
             tex.SetPixels32(pixels);
@@ -57,8 +61,21 @@ namespace EscapeFromSahur
                     for(int i=0;i<uv.Length;i++)uv[i]=new Vector2(vertices[i].x+.5f,vertices[i].y);
                     slab.uv=uv;
                     // The panel is in unit coordinates. Scale only its visual child.
-                    void Panel(float x,float floor,float z,float yaw,float width,bool right=false,float height=2.18f)
+                    var trim=Surface("21_38");
+                    void Panel(float x,float floor,float z,float yaw,float width,bool right=false,float height=2.18f,bool paired=false)
                     {
+                        var frame=Node("Коробка двери",home,new Vector3(x,floor,z),yaw);
+                        foreach(int side in new[]{-1,1})
+                        {
+                            if(paired && side!=(right?1:-1))continue;
+                            Block(frame,new Vector3(side*(width*.5f+.045f),height*.5f,0),
+                                new Vector3(.098f,height+.04f,.148f),trim);
+                        }
+                        float cap=paired?.16f:.082f;
+                        float extra=paired?.095f:.19f;
+                        float offset=paired?(right?.0475f:-.0475f):0;
+                        Block(frame,new Vector3(offset,height+.022f+cap*.5f,0),new Vector3(width+extra,cap,.148f),trim);
+                        Block(frame,new Vector3(0,.0125f,0),new Vector3(width,.025f,.11f),trim);
                         var hinge=Node("Дверь особняка",home,new Vector3(x,floor+.025f,z),yaw);
                         var panel=Node("Полотно",hinge);
                         panel.localScale=new Vector3(width,height,1);
@@ -66,10 +83,10 @@ namespace EscapeFromSahur
                         if(physics) Door(hinge,new Bounds(Vector3.up*(height*.5f),new Vector3(width-.07f,height,.055f)),21,right?3:1);
                     }
                     Panel(-2.17f,Down,-.32f,180,1.19f,false,2.28f);
-                    Panel(-.07f,Down,-.31f,180,1.01f,true,2.20f);
-                    Panel(.98f,Down,-.31f,180,1.01f,false,2.20f);
-                    Panel(1.87f,Down,.85f,90,1.01f,true);
-                    Panel(1.87f,Down,1.89f,90,1.01f);
+                    Panel(-.07f,Down,-.31f,180,1.05f,true,2.20f,true);
+                    Panel(.98f,Down,-.31f,180,1.05f,false,2.20f,true);
+                    Panel(1.87f,Down,.85f,90,1.04f,true,2.20f,true);
+                    Panel(1.87f,Down,1.89f,90,1.04f,false,2.20f,true);
                     Panel(1.09f,Down,3.59f,0,.98f);
                     Panel(-5.71f,Down,3.59f,0,1.02f,true);
                     Panel(2.65f,Down,5.16f,180,.99f);
@@ -166,8 +183,8 @@ namespace EscapeFromSahur
                 }
                 Debris(cottage+new Vector3(7.53f,Down,4.35f),12,.59f);
             }
-            // Ground-floor hall. Face the entrance and keep the stair approach clear.
-            var play=Node("Комната с клетками",home,CageRow);
+            // Face the double doors. The entire group is in the room beyond the hall.
+            var play=Node("Комната с клетками",home,CageRow,180);
             var nightlight=Node("Свет над клетками",play,new Vector3(0,2.38f,-.8f)).gameObject.AddComponent<Light>();
             nightlight.type=LightType.Point;
             nightlight.range=3.45f;
@@ -178,7 +195,7 @@ namespace EscapeFromSahur
             {
                 float y=i==1?1.52f:1.26f;
                 var cage=Model(65,play,new Vector3((i-1)*1.03f,y,0));
-                const float ceiling=3.63f-Down;
+                const float ceiling=4.758f-Down;
                 Block(cage,Vector3.up*((ceiling-y+.65f)/2),new Vector3(.014f,ceiling-y-.65f,.014f),wire);
                 if(physics)Box(cage,Vector3.zero,new Vector3(.85f,1.24f,.85f));
                 var toy=Model(i==0?62:i==1?64:63,cage,i==0?new Vector3(0,-.38f,0):
@@ -188,12 +205,12 @@ namespace EscapeFromSahur
             }
             for(int i=0;i<2;i++)
             {
-                var anchor=Node("Нить",play,new Vector3(-3.10f-i*.57f,0,-2.54f),180);
+                var anchor=Node("Нить",play,new Vector3(-2.24f+i*.61f,0,-.96f));
                 Block(anchor,Vector3.up*.69f,new Vector3(.006f,1.38f,.006f),wire);
                 Model(60+i,anchor,Vector3.up*1.72f);
                 if(physics)anchor.gameObject.AddComponent<SwampBalloon>().offset=i*2.7f;
             }
-            Dresser(play,new Vector3(-2.41f,0,-2.80f),0,26);
+            Dresser(play,new Vector3(-2.79f,0,-2.80f),90,26);
             Trees();
             WindowLight(home,new Vector3(-3,Up+2.25f,.6f),false);
             WindowLight(home,new Vector3(6,Down+2.1f,2.3f),true);

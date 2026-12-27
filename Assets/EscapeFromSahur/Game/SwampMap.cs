@@ -232,6 +232,7 @@ namespace EscapeFromSahur
             var box=o.AddComponent<BoxCollider>();
             box.center=bounds.center;
             box.size=new Vector3(bounds.size.x-.05f,bounds.size.y-.06f,id==7?.08f:.07f);
+            if(id==21)box.size=new Vector3(bounds.size.x-.05f,bounds.size.y-.025f,.054f);
             if(id==7)
             {
                 // Leave the post and hinge pin outside the moving collision box.
@@ -453,6 +454,14 @@ namespace EscapeFromSahur
         void Well()
         {
             var root=Node("Заброшенный колодец",yard,wellPosition);
+            if(physics)
+            {
+                for(int i=0;i<4;i++)
+                    Box(Node("Каменное основание",root,Vector3.zero,i*45),
+                        Vector3.up*1.12f,new Vector3(1.48f,1.9f,.61f));
+                foreach(int side in new[]{-1,1})
+                    Box(root,new Vector3(0,1.53f,side*.73f),new Vector3(.19f,1.99f,.21f));
+            }
             var soil=Surface("20_1");
             foreach(var part in Read(20))
             {
@@ -587,6 +596,7 @@ namespace EscapeFromSahur
             foreach(var item in owned) Release(item);
             owned.Clear();
             models.Clear();
+            keyHead=keyBlade=null;
             tutorialCloset=null;
             wardrobes.Clear();
             drawers.Clear();

@@ -181,7 +181,7 @@ namespace EscapeFromSahur
                 return T("Батарея установлена • заряд 100%","Battery fitted • 100%");
             }
             if(padlocked && Held!=Gear.Hammer && !Done(Gear.Hammer))
-                return T("Заперто • нужен молоток","Locked • find the hammer");
+                return !Exploring && Hard?T("Заперто","Locked"):T("Заперто • нужен молоток","Locked • find the hammer");
             if(chestLock)chestLock.SetActive(false);
             openingChest=true;
             StartCoroutine(LiftLid());

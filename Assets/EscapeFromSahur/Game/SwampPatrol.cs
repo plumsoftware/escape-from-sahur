@@ -14,6 +14,9 @@ namespace EscapeFromSahur
         readonly List<Vector3> tour=new();
         NavMeshPath route;
         int next;
+        Vector3 lastRoom;
+        Vector3 bedroom;
+        float bedroomWait;
         float pause,checkAt,stalled,blockedSince,stunnedUntil;
         Vector3 last;
 
@@ -28,8 +31,7 @@ namespace EscapeFromSahur
             actor.SetParent(walker,false);
             actor.localScale=Vector3.one*.855f;
             rig=actor.gameObject.AddComponent<SahurRig>();
-            rig.Bind(material);
-            rig.NightEyes(SwampWalk.Night);
+            rig.Bind(material,SwampWalk.Night);
 
             foreach(var hinge in GetComponentsInChildren<HingeJoint>())
                 if(hinge.transform.parent.name is "Старый особняк"
@@ -39,6 +41,16 @@ namespace EscapeFromSahur
             NavMeshBuilder.CollectSources(transform,~0,NavMeshCollectGeometry.PhysicsColliders,0,
                 new List<NavMeshBuildMarkup>(),geometry);
             geometry.RemoveAll(s=>s.component is Collider c && (c.isTrigger || c.attachedRigidbody));
+            // Block the controller, but keep sight rays and the taser clear.
+            var blocker=new GameObject("Граница Сахура");
+            blocker.transform.SetParent(actor,false);
+            blocker.layer=LayerMask.NameToLayer("Ignore Raycast");
+            var solid=blocker.AddComponent<CapsuleCollider>();
+            solid.center=Vector3.up*1.08f;
+            solid.height=2.16f;
+            solid.radius=.33f;
+            blocker.AddComponent<Rigidbody>().isKinematic=true;
+            foreach(var door in doors)Physics.IgnoreCollision(solid,door.GetComponent<BoxCollider>());
             // This wall exists only in the navigation mesh. It remains in place
             // when either physical gate leaf swings open for the player.
             geometry.Add(new NavMeshBuildSource{
@@ -83,37 +95,41 @@ namespace EscapeFromSahur
             Stop(map.CagePatrolStop);
             Stop(h+new Vector3(-2.5f,.76f,1.55f));
             Stop(h+new Vector3(-2.87f,.76f,7.36f));
-            Stop(h+new Vector3(-2,3.92f,1.62f));
+            Stop(map.BedroomStart);
+            bedroom=transform.TransformPoint(map.BedroomStart);
+            // Night one already has a scripted visit. On later nights check the
+            // starting room once if the player is still standing there.
+            if(SwampWalk.Night>1 && PrototypeScreen.modeId!="free")bedroomWait=Random.Range(9f,14f);
+            Stop(h+new Vector3(3.43f,.76f,6.24f));
             Stop(h+new Vector3(-1.3f,3.92f,8));
             Stop(h+new Vector3(4,3.92f,2.4f));
-            Stop(new Vector3(0,0,-16.7f));
-            Stop(new Vector3(-19,0,-12));
-            Stop(new Vector3(-10,0,-4));
             Stop(map.brickBuilding+new Vector3(-2.65f,0,0));
-            Stop(new Vector3(-12,0,9));
-            Stop(new Vector3(-20,0,16));
-            Stop(new Vector3(-8.8f,0,13.3f));
-            Stop(new Vector3(.35f,0,14.2f));
             Stop(map.wellPosition+new Vector3(1.7f,.45f,-.5f));
-            Stop(new Vector3(16,0,18));
-            Stop(new Vector3(16,0,-4.04f));
             Stop(new Vector3(11.9f,0,-3.8f));
-            Stop(new Vector3(17,0,-14));
-            Stop(h+new Vector3(2,.76f,-3.4f));
+            Stop(new Vector3(0,0,-16.7f));
+            Stop(h+new Vector3(-1.32f,.76f,1.83f));
             Stop(map.HallStart);
+            next=tour.Count;
             pause=3;
             last=walker.position;
         }
 
         void ChooseRoute()
         {
+            investigating=chasing=false;
+            agent.speed=1.42f;
             for(int i=0;i<tour.Count;i++)
             {
-                var destination=tour[next];
-                next=(next+1)%tour.Count;
+                // Shuffle each round, so every reachable room gets a visit.
+                if(next>=tour.Count)next=0;
+                int pick=Random.Range(next,tour.Count);
+                var destination=tour[pick];
+                tour[pick]=tour[next];
+                tour[next++]=destination;
+                if(destination==lastRoom)continue;
                 if((agent.transform.position-destination).sqrMagnitude<1) continue;
                 if(!agent.CalculatePath(destination,route)||route.status!=NavMeshPathStatus.PathComplete) continue;
-                if(agent.SetPath(route)) return;
+                if(agent.SetPath(route)) {lastRoom=destination;return;}
             }
             // A disconnected island can still contain a locally walkable area.
             for(int i=0;i<8;i++)
@@ -127,9 +143,27 @@ namespace EscapeFromSahur
         }
 
         internal bool Stunned=>Time.time<stunnedUntil;
+        void CheckBedroom()
+        {
+            if(bedroomWait<=0 || !player || chasing || investigating)return;
+            if(player.InCover || (player.Feet-bedroom).sqrMagnitude>2.25f)
+            {
+                bedroomWait=0;
+                return;
+            }
+            bedroomWait-=Time.deltaTime;
+            if(bedroomWait>0 || !NavMesh.SamplePosition(bedroom,out var spot,.85f,NavMesh.AllAreas) ||
+               !agent.CalculatePath(spot.position,route) || route.status!=NavMeshPathStatus.PathComplete)return;
+            if(agent.SetPath(route))
+            {
+                pause=blockedSince=stalled=0;
+                lastRoom=spot.position;
+            }
+        }
         internal void Stun()
         {
             stunnedUntil=Time.time+8;
+            investigating=false;
             chasing=false;
             witnessed=false;
             if(!agent || !agent.isOnNavMesh)return;
@@ -205,7 +239,21 @@ namespace EscapeFromSahur
             if(rig.Pose(agent.velocity.magnitude,Time.deltaTime,-1))
                 SoundStage.SahurStep(agent.transform.position);
             if(Hunt()) return;
-            if(pause>0) { pause-=Time.deltaTime;return; }
+            CheckBedroom();
+            if(pause>0)
+            {
+                pause-=Time.deltaTime;
+                if(investigating)
+                {
+                    var face=Vector3.ProjectOnPlane(disturbance-agent.transform.position,Vector3.up);
+                    if(face.sqrMagnitude>.01f)agent.transform.rotation=Quaternion.RotateTowards(
+                        agent.transform.rotation,Quaternion.LookRotation(face),320*Time.deltaTime);
+                    if(pause<=0)investigating=false;
+                }
+                else if(agent.isStopped)
+                    agent.transform.Rotate(0,125f*Time.deltaTime,0);
+                return;
+            }
             if(agent.hasPath && DoorAcross(agent.transform.position,agent.steeringTarget-agent.transform.position))
             {
                 agent.isStopped=true;
@@ -227,6 +275,12 @@ namespace EscapeFromSahur
                 agent.remainingDistance<=agent.stoppingDistance+.06f)
             {
                 agent.ResetPath();
+                if(investigating)
+                {
+                    pause=1.45f;
+                    agent.isStopped=true;
+                    return;
+                }
                 ChooseRoute();
                 stalled=0;
                 pause=1.1f;

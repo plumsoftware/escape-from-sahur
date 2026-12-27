@@ -33,7 +33,7 @@ namespace EscapeFromSahur
             }
             if(physics)
             {
-                Box(bench,new Vector3(-.04f,.54f,0),new Vector3(.69f,1.08f,2.32f));
+                Box(bench,new Vector3(-.04f,.4835f,0),new Vector3(.69f,.967f,2.32f));
                 Box(bench,new Vector3(-.34f,1.61f,-.27f),new Vector3(.13f,1.06f,1.66f));
             }
 

@@ -92,7 +92,7 @@ namespace EscapeFromSahur
             coldShelf.gameObject.SetActive(false);
             if(roll==2)
             {
-                Item(Gear.Yellow,Gear.Blue,coldShelf,Vector3.up*.012f,
+                Item(Gear.Yellow,Gear.Blue,coldShelf,Vector3.up*.019f,
                     freezer?"Полка в морозилке":"Полка в холодильнике",
                     freezer?"Freezer shelf":"Fridge shelf");
                 return true;

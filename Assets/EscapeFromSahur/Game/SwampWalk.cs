@@ -157,6 +157,7 @@ namespace EscapeFromSahur
 
         void Say(string text)
         {
+            if(string.IsNullOrEmpty(text))return;
             notice=text;
             noticeUntil=Time.time+3;
         }
@@ -259,7 +260,7 @@ namespace EscapeFromSahur
                 SetPage(page==Page.Walk || page==Page.Settings?Page.Pause:Page.Walk);
                 return;
             }
-            if(k?.tabKey.wasPressedThisFrame==true && (page==Page.Walk || page==Page.Journal))
+            if(Hints && k?.tabKey.wasPressedThisFrame==true && (page==Page.Walk || page==Page.Journal))
             {
                 SetPage(page==Page.Walk?Page.Journal:Page.Walk);
                 return;
@@ -274,7 +275,7 @@ namespace EscapeFromSahur
                 else if(mouse?.leftButton.wasPressedThisFrame==true) MenuClick(Point(mouse.position.ReadValue()));
                 return;
             }
-            if(mobile && (phase is Phase.Wake or Phase.Hall))
+            if(mobile && (phase is Phase.Wake or Phase.Hall or Phase.Finale))
                 foreach(var touch in Touchscreen.current.touches)
                     if(touch.press.wasPressedThisFrame && Control(Keys[0].box).Contains(Point(touch.position.ReadValue())))
                     {
@@ -319,7 +320,7 @@ namespace EscapeFromSahur
                         if(moveId==id) moveId=-1;
                         if(lookId==id) lookId=-1;
                         int index=0;
-                        while(index<GlyphIds.Length && !KeyBounds(index).Contains(p)) index++;
+                        while(index<GlyphIds.Length && (!ShowKey(index) || !KeyBounds(index).Contains(p))) index++;
                         if(index<GlyphIds.Length)
                         {
                             switch(Keys[index].key)
@@ -341,7 +342,7 @@ namespace EscapeFromSahur
                     {
                         moving=true;
                         Vector2 drag=p-origin;
-                        stick=Vector2.ClampMagnitude(drag,116);
+                        stick=Vector2.ClampMagnitude(drag,StickRadius*.64f);
                         move+=new Vector2(drag.x,-drag.y)/68;
                     }
                     if(id==lookId)
@@ -353,13 +354,14 @@ namespace EscapeFromSahur
                 if(!moving) { moveId=-1;stick=Vector2.zero; }
                 if(!looking) lookId=-1;
             }
+            help&=Hints;
             if(help && Campaign && phase==Phase.Play)locateUntil=Time.time+12;
             if(help) Say(shelter!=null?T("Нажмите «Выйти», чтобы покинуть укрытие.","Use Exit to leave cover."):
                 Campaign && phase==Phase.Play?map.Hint():
-                T("Наведите прицел на дверь, шкаф, кровать или ящик и нажмите «Действие».","Aim at a door, wardrobe, bed or drawer and press Action."));
+                T("Наведите прицел на дверь, шкаф, кровать или ящик.","Aim at a door, wardrobe, bed or drawer."));
             if(drop && Campaign && phase==Phase.Play && shelter==null)
             {
-                if(!map.Drop(Feet,walker.transform.forward,hunter)) Say(T("Руки свободны","Hands free"));
+                map.Drop(Feet,walker.transform.forward,hunter);
                 use=false;
             }
             if(lamp)
@@ -411,7 +413,7 @@ namespace EscapeFromSahur
             if(walker.isGrounded && fall< -4.5f)
             {
                 SoundStage.Play("World.item_drop",Feet);
-                if(hunter) hunter.Hear(Feet,9);
+                if(hunter) hunter.Hear(Feet,12,true);
                 stride=0;
             }
             stride+=Vector3.ProjectOnPlane(walker.transform.position-before,Vector3.up).magnitude;
@@ -460,12 +462,12 @@ namespace EscapeFromSahur
                 if(hunter)hunter.Hear(hit.point,3);
                 return;
             }
-            if(Guiding)
+            if(phase==Phase.Hide && !enteredCover)
             {
                 var closet=map.tutorialCloset;
                 var local=closet.root.InverseTransformPoint(walker.transform.position);
-                nearbyCabinet=Mathf.Abs(local.y)<.25f && Mathf.Abs(local.x)<.8f &&
-                    local.z>.45f && local.z<1.34f ? closet:null;
+                if(Mathf.Abs(local.y)<.25f && Mathf.Abs(local.x)<.8f &&
+                    local.z>.45f && local.z<1.34f)nearbyCabinet=closet;
             }
             if(use && nearbyCabinet!=null) { EnterWardrobe(); return; }
             if(Campaign && phase!=Phase.Play && target && target.GetComponent<Rigidbody>().constraints==RigidbodyConstraints.FreezeAll)return;
@@ -550,16 +552,61 @@ namespace EscapeFromSahur
             return new Rect(key.x-grow,key.y-grow,key.width+2*grow,key.height+2*grow);
         }
 
+        bool CanUse=>shelter!=null?IsHidden:nearbyCabinet!=null ||
+            target && (phase==Phase.Play || target.GetComponent<Rigidbody>().constraints!=RigidbodyConstraints.FreezeAll) ||
+            phase==Phase.Play && (extraAction!=null || drawer!=null || Campaign && interaction.Valid);
+
+        bool ShowKey(int i)=>i switch
+        {
+            1 or 2=>Hints,
+            4=>CanUse,
+            5=>Campaign && phase==Phase.Play && shelter==null && map.Held!=Gear.None,
+            _=>true
+        };
+
+        const float StickRadius=116f*1.1f;
+        void DrawStick()
+        {
+            bool dragging=moveId!=-1;
+            Vector2 pad=dragging?origin:Control(new Rect(44,410,StickRadius*2,StickRadius*2)).center;
+            float half=Area.width/(2*Scale);
+            pad.x=Mathf.Clamp(pad.x,640-half+StickRadius,640+half-StickRadius);
+            pad.y=Mathf.Clamp(pad.y,StickRadius,720-StickRadius);
+            float alpha=(dragging?.097f:.072f)*P.alpha;
+            var brass=new Color(.91f,.71f,.44f,alpha);
+            var dark=new Color(.036f,.054f,.062f,alpha);
+            void Disc(Vector2 p,float radius,Color color)
+            {
+                GUI.color=color;
+                GUI.DrawTexture(new Rect(p.x-radius,p.y-radius,2*radius,2*radius),MenuVisuals.Disc.texture);
+                GUI.color=Color.white;
+            }
+            Disc(pad,StickRadius,dark);
+            var old=GUI.matrix;
+            for(int i=0;i<24;i++)
+            {
+                GUI.matrix=old;
+                GUIUtility.RotateAroundPivot(15*i,pad);
+                bool major=i%6==0;
+                Fill(new Rect(pad.x-(major?3:1),pad.y-StickRadius+6,major?6:2,major?21:8),brass);
+            }
+            GUI.matrix=old;
+            Vector2 thumb=pad+stick;
+            Disc(thumb,46.2f,brass);
+            Disc(thumb,42,dark);
+            Disc(thumb,13,brass);
+        }
+
         void DrawWalk()
         {
             string action=IsHidden?T("Выйти","Exit"):nearbyCabinet!=null?T("Спрятаться","Hide"):
-                drawer!=null?(drawer.open?T("Закрыть","Close"):T("Открыть","Open")):T("Действие","Action");
+                drawer!=null?(drawer.open?T("Закрыть","Close"):T("Открыть","Open")):"";
             bool quest=Campaign && phase==Phase.Play && shelter==null && interaction.Valid;
             if(quest)action=interaction.pickup?T("Взять","Take"):T("Применить","Use");
             bool extra=shelter==null && extraAction!=null;
             if(extra)action=extraAction;
             else if(target && !quest && nearbyCabinet==null)action=target.spring.targetPosition==0?T("Открыть","Open"):T("Закрыть","Close");
-            bool canUse=extra || quest || target || IsHidden || nearbyCabinet!=null || drawer!=null;
+            bool canUse=CanUse;
             var art=IsHidden?ActionArt.Exit:extra?extraArt:quest?(interaction.pickup?ActionArt.Take:ActionArt.Key):
                 nearbyCabinet!=null?ActionArt.Enter:drawer!=null?(drawer.open?ActionArt.Close:ActionArt.Drawer):
                 target?(target.spring.targetPosition==0?ActionArt.Open:ActionArt.Close):ActionArt.Hand;
@@ -567,6 +614,7 @@ namespace EscapeFromSahur
             if(Guiding) DrawGuide();
             for(int i=0;i<GlyphIds.Length;i++)
             {
+                if(!ShowKey(i))continue;
                 string caption=i switch
                 {
                     3=>crouched?T("Встать","Stand"):T("Присесть","Crouch"),
@@ -586,10 +634,13 @@ namespace EscapeFromSahur
             }
             if(Campaign && !Guiding)
             {
-                var belt=new Rect(454,627,372,72);
-                Plaque(belt,map.Held==Gear.None?1:0,P.alpha*.1f);
-                Letter(belt,SwampMap.Label(map.Held),P.large?27:24,MenuVisuals.Paper);
-                if(Time.time<locateUntil && map.DroppedTarget(out var world))
+                if(map.Held!=Gear.None)
+                {
+                    var belt=new Rect(454,627,372,72);
+                    Plaque(belt,0,P.alpha*.1f);
+                    Letter(belt,SwampMap.Label(map.Held),P.large?27:24,MenuVisuals.Paper);
+                }
+                if(Hints && Time.time<locateUntil && map.DroppedTarget(out var world))
                 {
                     var screen=view.WorldToScreenPoint(world);
                     Vector2 spot=Point(screen);
@@ -601,18 +652,10 @@ namespace EscapeFromSahur
                     Letter(mark,"◆  "+Mathf.CeilToInt(Vector3.Distance(world,Feet))+T(" м"," m"),22,MenuVisuals.Gold);
                 }
             }
-            bool dragging=moveId!=-1;
-            Vector2 pad=dragging?origin:Control(new Rect(116,435,205,205)).center;
-            float half=Area.width/(2*Scale);
-            pad.x=Mathf.Clamp(pad.x,640-half+116,640+half-116);
-            pad.y=Mathf.Clamp(pad.y,116,604);
-            Vector2 thumb=pad+stick;
-            var tint=new Color(1,1,1,(dragging?.1f:.052f)*P.alpha);
-            Glyph(new Rect(pad.x-116,pad.y-116,232,232),12,tint);
-            Glyph(new Rect(thumb.x-42,thumb.y-42,84,84),13,tint);
+            DrawStick();
             Glyph(new Rect(622,342,36,36),14,canUse?Color.white:MenuVisuals.Gold);
             if(Guiding && shelter!=null && !IsHidden) return;
-            if(quest)
+            if(quest && Hints)
             {
                 var key=KeyBounds(4);
                 Letter(new Rect(Mathf.Clamp(key.center.x-165,0,950),key.y-76,330,72),map.Prompt(interaction),23,MenuVisuals.Paper);

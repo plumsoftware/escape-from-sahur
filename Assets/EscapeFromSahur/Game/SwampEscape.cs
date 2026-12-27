@@ -50,7 +50,7 @@ namespace EscapeFromSahur
             Gear.Cutters=>T("Болторез","Bolt cutters"),Gear.Violet=>T("Фиолетовый ключ","Violet key"),
             Gear.Orange=>T("Оранжевый ключ","Orange key"),Gear.Spare=>T("Запасной предохранитель","Backup fuse"),
             Gear.Red=>T("Красный ключ","Red key"),Gear.Switch=>T("Включить привод","Activate drive"),
-            _=>T("Руки свободны","Hands free")
+            _=>""
         };
 
         Material Finish(Color color,float glow=0)
@@ -91,6 +91,68 @@ namespace EscapeFromSahur
             }
             return model;
         }
+        Mesh keyHead,keyBlade;
+        void DoorKey(Transform parent,Color color)
+        {
+            if(!keyHead)
+            {
+                // Asset 53 has a long wire. Keep the detailed housing for the portable key.
+                keyHead=Instantiate(Read(53)[0].mesh);
+                owned.Add(keyHead);
+                var v=keyHead.vertices;
+                var indices=keyHead.triangles;
+                var keep=new List<int>();
+                for(int i=0;i<indices.Length;i+=3)
+                {
+                    int a=indices[i],b=indices[i+1],c=indices[i+2];
+                    if(Mathf.Min(v[a].y,Mathf.Min(v[b].y,v[c].y))<.185f)continue;
+                    keep.Add(a);keep.Add(b);keep.Add(c);
+                }
+                for(int i=0;i<v.Length;i++)
+                    v[i]=v[i].y<.185f?Vector3.zero:new Vector3(v[i].z*2.35f,
+                        (v[i].y-.186f)*1.38f+.007f,-v[i].x*1.53f);
+                keyHead.vertices=v;
+                keyHead.triangles=keep.ToArray();
+                keyHead.RecalculateNormals();
+                keyHead.RecalculateTangents();
+                keyHead.RecalculateBounds();
+
+                // Extrude the notched blade, including the edges visible in the hand.
+                var cuts=new[]{.016f,.016f,.008f,.016f,.016f,.005f,.016f,.009f,.016f,.016f,.003f};
+                var points=new Vector3[cuts.Length*4];
+                var faces=new List<int>();
+                void Quad(int a,int b,int c,int d)
+                {
+                    faces.Add(a);faces.Add(b);faces.Add(c);
+                    faces.Add(a);faces.Add(c);faces.Add(d);
+                }
+                for(int i=0;i<cuts.Length;i++)
+                {
+                    int j=i*4;
+                    float y=.025f-i*.015f;
+                    points[j]=new Vector3(-.013f,y,-.007f);
+                    points[j+1]=new Vector3(cuts[i],y,-.007f);
+                    points[j+2]=new Vector3(cuts[i],y,.007f);
+                    points[j+3]=new Vector3(-.013f,y,.007f);
+                    if(i==0)continue;
+                    for(int k=0;k<4;k++)
+                    {
+                        int a=j+k,b=j+(k+1)%4;
+                        Quad(a-4,b-4,b,a);
+                    }
+                }
+                int last=points.Length-4;
+                Quad(3,2,1,0);Quad(last,last+1,last+2,last+3);
+                keyBlade=new Mesh{name="Полотно ключа",vertices=points,triangles=faces.ToArray()};
+                keyBlade.RecalculateNormals();
+                owned.Add(keyBlade);
+            }
+            Visual(Node("Головка ключа",parent),keyHead,Finish(color,.25f));
+            var brass=Finish(new Color(.89f,.68f,.34f),.07f);
+            brass.SetFloat("_Metallic",.54f);
+            Visual(Node("Зубцы",parent),keyBlade,brass);
+        }
+
         BoxCollider Sensor(Transform t,Vector3 size)
         {
             var c=t.gameObject.AddComponent<BoxCollider>();
@@ -103,7 +165,7 @@ namespace EscapeFromSahur
             gearModels.Add(g,t);
             requires.Add(g,needs);
             clues.Add(g,new[]{ru,en});
-            if(colors.TryGetValue(g,out var color))Tinted(53,t,Vector3.zero,color,.47f);
+            if(colors.TryGetValue(g,out var color))DoorKey(t,color);
             else Model(g switch {Gear.Taser=>59,Gear.Hammer=>51,Gear.Cutters=>50,Gear.Remote=>56,_=>55},t,Vector3.zero);
             Highlight(t);
             float length=g==Gear.Cutters?.74f:g==Gear.Hammer?.49f:.24f;
@@ -125,14 +187,14 @@ namespace EscapeFromSahur
             if(Nightmare)order.AddRange(new[]{Gear.Orange,Gear.Spare});
             order.Add(Gear.Red);order.Add(Gear.Switch);
 
-            Item(Gear.Blue,Gear.None,yard,cottage+SofaSeat+new Vector3(.49f,.389f,.13f),
+            Item(Gear.Blue,Gear.None,yard,cottage+SofaSeat+new Vector3(.49f,.331f,.13f),
                 "На диване рядом с кучкой","Beside the mess on the sofa");
-            var bench=brickBuilding+new Vector3(-2.44f,1.17f,1.16f);
+            var bench=brickBuilding+new Vector3(-2.44f,1.012f,1.16f);
             var rack=Node("Полка инструментов",yard,brickBuilding+new Vector3(-2.87f,1.01f,-1.625f));
             Block(rack,Vector3.zero,new Vector3(1.86f,.08f,.48f),wood);
             Box(rack,Vector3.zero,new Vector3(1.86f,.08f,.48f));
             var spots=new[]{bench+new Vector3(.49f,0,-.11f),bench+new Vector3(-.49f,0,-.11f),
-                rack.localPosition+new Vector3(.46f,.11f,0),rack.localPosition+new Vector3(-.46f,.11f,0)};
+                rack.localPosition+new Vector3(.46f,.061f,0),rack.localPosition+new Vector3(-.46f,.061f,0)};
             int first=rng.Next(4),second=(first+rng.Next(1,4))%4;
             spots[first]+=Vector3.right*Offset(.07f);
             spots[second]+=Vector3.right*Offset(.07f);
@@ -163,7 +225,7 @@ namespace EscapeFromSahur
             Model(54,panel,new Vector3(0,1.27f,.11f),180);
             var tray=Node("Лоток",panel,new Vector3(0,.61f,.16f));
             Block(tray,Vector3.zero,new Vector3(1.2f,.05f,.4f),metal);
-            Item(Gear.Green,Gear.Fuse,tray,new Vector3(Offset(.37f),.078f,.09f),"Лоток под электрощитом","Tray below the fuse box");
+            Item(Gear.Green,Gear.Fuse,tray,new Vector3(Offset(.37f),.044f,.09f),"Лоток под электрощитом","Tray below the fuse box");
             controls[Sensor(Node("Питание",panel,new Vector3(0,1.32f,.11f)),new Vector3(1.23f,1.16f,.32f))]=Gear.Fuse;
             var keypad=Node("Привод",yard,new Vector3(1.43f,1.23f,Entrance+.43f));
             Block(keypad,new Vector3(0,0,-.082f),new Vector3(.29f,.83f,.11f),metal);
@@ -197,7 +259,7 @@ namespace EscapeFromSahur
             Item(Gear.Cutters,Gear.Green,locker,new Vector3(Offset(.045f),upper?1.34f:.84f,.115f),
                 upper?"Верхняя полка зелёного шкафа":"Нижняя полка зелёного шкафа",
                 upper?"Green cabinet, upper shelf":"Green cabinet, lower shelf");
-            var otherShelf=new Vector3(Offset(.29f),upper?.84f:1.34f,.115f);
+            var otherShelf=new Vector3(Offset(.29f),upper?.772f:1.272f,.115f);
             string shelfRu=upper?"Нижняя полка зелёного шкафа":"Верхняя полка зелёного шкафа";
             string shelfEn=upper?"Green cabinet, lower shelf":"Green cabinet, upper shelf";
             if(Hard)
@@ -207,10 +269,10 @@ namespace EscapeFromSahur
                 var shelf=Node("Тайник",hut,new Vector3(0,1.49f,-.825f));
                 Block(shelf,Vector3.zero,new Vector3(1.35f,.04f,.48f),wood);
                 int sign=rng.Next(2)==0?1:-1;
-                Item(Gear.Red,Gear.Violet,shelf,new Vector3((.32f+Offset(.12f))*sign,.072f,.1f),"Полка в уличной будке","Outhouse shelf");
+                Item(Gear.Red,Gear.Violet,shelf,new Vector3((.32f+Offset(.12f))*sign,.039f,.1f),"Полка в уличной будке","Outhouse shelf");
                 if(Nightmare)
                 {
-                    Item(Gear.Orange,Gear.Violet,shelf,new Vector3(-(.32f+Offset(.12f))*sign,.072f,.1f),"Полка в уличной будке","Outhouse shelf");
+                    Item(Gear.Orange,Gear.Violet,shelf,new Vector3(-(.32f+Offset(.12f))*sign,.039f,.1f),"Полка в уличной будке","Outhouse shelf");
                     var badge=Tinted(66,drawerRoot,new Vector3(-.51f,.896f,-.373f),colors[Gear.Orange],.48f);
                     badge.localRotation=Quaternion.identity;
                     seals[Gear.Orange]=badge.gameObject;
@@ -320,12 +382,12 @@ namespace EscapeFromSahur
             if(!Physics.Raycast(pos,Vector3.down,out var ground,1.5f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
                 || ground.normal.y<.65f || ground.rigidbody)pos=feet;
             else pos=ground.point;
-            var local=yard.InverseTransformPoint(pos+Vector3.up*.069f);
+            var local=yard.InverseTransformPoint(pos+Vector3.up*(colors.ContainsKey(Held)?.018f:.069f));
             run.dropped[Held]=local;
             PlaceDrop(Held,local);
             run.held=Gear.None;
             SoundStage.Play("World.item_drop",pos);
-            if(hunter)hunter.Hear(pos,10);
+            if(hunter)hunter.Hear(pos,14,true);
             return true;
         }
 
@@ -368,10 +430,12 @@ namespace EscapeFromSahur
                 run.dropped.Remove(g);
                 ShowHand();
                 SoundStage.Play("World.switch_click",at);
-                return Label(g)+"  •  "+Destination(g);
+                return Hard?Label(g):Label(g)+"  •  "+Destination(g);
             }
             if(g==Gear.Switch)
             {
+                if(Hard && (GateStep!=Gear.Switch || !Done(Gear.Fuse) || Nightmare && !Done(Gear.Spare)))
+                    return T("Привод не работает","Drive inactive");
                 if(GateStep!=Gear.Switch)return T("На воротах ещё есть запоры","Gate still secured");
                 if(!Done(Gear.Fuse) || Nightmare && !Done(Gear.Spare))return T("Проверьте питание в щите","Check the fuse box");
                 if(!hit || !controls.TryGetValue(hit,out var panel) || panel!=Gear.Switch)
@@ -379,13 +443,13 @@ namespace EscapeFromSahur
             }
             else if(g!=Gear.Remote)
             {
-                if(Held!=g)return Prompt(a);
+                if(Held!=g)return Hard?T("Заперто","Locked"):Prompt(a);
                 run.held=Gear.None;
             }
             if(g==Gear.Hammer)ReleaseBoards();
             run.used.Add(g);
             RefreshLocks();
-            if(g==Gear.Green && NeedsPin)return LockerObjective;
+            if(g==Gear.Green && NeedsPin)return Hard?T("Замок открыт","Unlocked"):LockerObjective;
             if(g==Gear.Orange)
             {
                 toolDrawer.open=true;
@@ -403,7 +467,8 @@ namespace EscapeFromSahur
             bool loud=g is Gear.Hammer or Gear.Cutters or Gear.Switch;
             SoundStage.Play(g==Gear.Hammer?"Amb.timber_creak":g==Gear.Cutters?"World.item_drop":
                 ((door && locks.ContainsKey(door)) || g==Gear.Switch)?"Door.Open":"World.switch_click",at);
-            if(hunter && g!=Gear.Remote)hunter.Hear(at,loud?28:7);
+            if(hunter && g!=Gear.Remote)hunter.Hear(at,loud?18:7,loud);
+            if(Hard)return "";
             return g==Gear.Switch?T("Бегите за ворота!","Run through the gate!"):Goal();
         }
         void ReleaseBoards()

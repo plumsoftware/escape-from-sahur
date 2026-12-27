@@ -14,10 +14,12 @@ namespace EscapeFromSahur
         SwampPatrol hunter;
         Transform mess;
         Vector3 home;
-        enum Phase { Title,Wake,Hall,Hide,Play,Caught,Escaped }
+        enum Phase { Title,Wake,Hall,Hide,Play,Caught,Finale,Escaped }
+        SwampMap.Finale finale;
         Phase phase;
         bool enteredCover;
-        bool Guiding=>phase==Phase.Hide && !enteredCover && !IsHidden;
+        bool Hints=>PrototypeScreen.modeId is not ("hard" or "nightmare");
+        bool Guiding=>Hints && phase==Phase.Hide && !enteredCover && !IsHidden;
         float elapsed;
         float Pulse=>P.flashes?.55f+.45f*Mathf.Sin(Time.time*6):.85f;
         bool Campaign=>PrototypeScreen.modeId!="free" && PrototypeScreen.modeId!="ghost";
@@ -65,7 +67,7 @@ namespace EscapeFromSahur
             phase=next;
             elapsed=0;
             if(next==Phase.Play && hunter) hunter.Scripted=false;
-            if(next==Phase.Play && Intro)
+            if(next==Phase.Play && Intro && Hints)
             {
                 Say(T("В записке сказано, что синий ключ спрятан в доме. Откройте журнал.",
                     "The note says the blue key is in the house. Open your journal."));
@@ -207,7 +209,11 @@ namespace EscapeFromSahur
                 case Phase.Hide:
                     enteredCover|=IsHidden;
                     if(enteredCover && (leaving || shelter==null) && hunter.CatchAtExit(leaving?outside:Feet))return true;
-                    if(hunter.Visit(home,enteredCover)) Change(Phase.Play);
+                    if(hunter.Visit(home,true))
+                    {
+                        if(phase==Phase.Caught)return true;
+                        Change(Phase.Play);
+                    }
                     return false;
                 case Phase.Escaped:
                     if(elapsed>=3.5f)
@@ -217,27 +223,45 @@ namespace EscapeFromSahur
                     return true;
                 case Phase.Caught:
                     ShowStrike();
-                    if(elapsed>=2.6f)
+                    if(Night==5 && elapsed>=ContactTime+.55f)
                     {
-                        int previous=Night;
-                        bool over=Night>=5;
-                        Night=over?1:Night+1;
-                        Debug.Log($"[Swamp] Leaving night {previous}, loading {(over?"menu":Night.ToString())}");
-                        ScreenTransition.Open(gameObject,over?"Frontend":"Manor",failed:()=>{
-                            Night=previous;
-                            captureLight.enabled=false;
-                            torch.enabled=restoreTorch;
-                            hunter.Actor.SetPositionAndRotation(attackStart,attackRotation);
-                            if(shelter!=null) shelter.Open(20);
-                            hunter.ResumeAfterCapture();
-                            view.transform.SetPositionAndRotation(caughtEye,caughtLook);
-                            view.fieldOfView=65;
-                            Change(Phase.Play);
-                        });
+                        finale=new SwampMap.Finale(map,hunter.Actor);
+                        Change(Phase.Finale);
+                        captureLight.intensity=1.5f;
+                        finale.Animate(0,view,scare);
                     }
+                    else if(elapsed>=2.6f)LeaveNight();
+                    return true;
+                case Phase.Finale:
+                    finale.Animate(elapsed,view,scare);
+                    if(elapsed>=SwampMap.Finale.Shot+2.35f)LeaveNight();
                     return true;
                 default:return false;
             }
+        }
+
+        void LeaveNight()
+        {
+            int previous=Night;
+            bool over=Night>=5;
+            Night=over?1:Night+1;
+            Debug.Log($"[Swamp] Leaving night {previous}, loading {(over?"menu":Night.ToString())}");
+            ScreenTransition.Open(gameObject,over?"Frontend":"Manor",failed:()=>{
+                Night=previous;
+                if(finale!=null)
+                {
+                    finale.Restore();
+                    finale=null;
+                }
+                Destroy(captureLight.gameObject);
+                torch.enabled=restoreTorch;
+                hunter.Actor.SetPositionAndRotation(attackStart,attackRotation);
+                if(shelter!=null) shelter.Open(20);
+                hunter.ResumeAfterCapture();
+                view.transform.SetPositionAndRotation(caughtEye,caughtLook);
+                view.fieldOfView=65;
+                Change(Phase.Play);
+            });
         }
 
         bool DrawNight()
@@ -277,7 +301,22 @@ namespace EscapeFromSahur
             if(phase==Phase.Caught)
             {
                 Fade((elapsed-ContactTime)*4.5f);
-                if(Night==5 && elapsed>1.3f)
+                return true;
+            }
+            if(phase==Phase.Finale)
+            {
+                float after=elapsed-SwampMap.Finale.Shot;
+                Fade(Mathf.Max(1-Mathf.SmoothStep(0,1,elapsed/1.26f),Mathf.SmoothStep(0,1,after/.42f)));
+                if(P.motion && elapsed<1.42f)
+                {
+                    float gap=560*Mathf.SmoothStep(0,1,elapsed/1.42f);
+                    GUI.color=Color.black;
+                    GUI.DrawTexture(new Rect(-2048,360-gap-2048,5376,2048),Texture2D.whiteTexture);
+                    GUI.DrawTexture(new Rect(-2048,360+gap,5376,2048),Texture2D.whiteTexture);
+                    GUI.color=Color.white;
+                }
+                if(mobile && after<0)ActionKey(Control(Keys[0].box),GlyphIds[0],"",false);
+                if(after>.62f)
                     Letter(new Rect(0,250,1280,220),T("ИГРА ОКОНЧЕНА","GAME OVER"),82,MenuVisuals.Paper);
                 return true;
             }

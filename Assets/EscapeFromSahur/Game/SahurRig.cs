@@ -1,4 +1,5 @@
 using System.IO;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace EscapeFromSahur
@@ -18,7 +19,7 @@ namespace EscapeFromSahur
         const float SeatedBend=80f,Thigh=.36f;
         internal static float SeatReach=>Thigh*Mathf.Sin(SeatedBend*Mathf.Deg2Rad);
 
-        internal Material Bind(Material template=null)
+        internal Material Bind(Material template=null,int night=1)
         {
             wood=new Material(template?template:transform.Find("Harness").GetComponent<Renderer>().sharedMaterial);
             var albedo=Resources.Load<Texture2D>("SahurWood");
@@ -75,14 +76,83 @@ namespace EscapeFromSahur
                 indexFormat=count>65535?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16,
                 vertices=vertices,normals=normals,uv=uv,
                 triangles=triangles,bindposes=poses,boneWeights=skin};
-            mesh.UploadMeshData(true);
+            // Keep the eye material on separate faces when switching weapons.
             var body=gameObject.AddComponent<SkinnedMeshRenderer>();
             body.sharedMesh=mesh;
             body.bones=joints;
             body.rootBone=transform;
             body.sharedMaterial=wood;
+            if(night>=3)NightEyes(body,vertices,triangles,night>=4);
+            mesh.UploadMeshData(night!=5);
             body.localBounds=new Bounds(Vector3.up*1.35f,new Vector3(3.6f,3.8f,3.8f));
             return wood;
+        }
+
+        int[] patrolFaces;
+        internal void HoldShotgun(bool armed)
+        {
+            if(!armed)
+            {
+                if(patrolFaces!=null)mesh.SetTriangles(patrolFaces,0);
+                patrolFaces=null;
+                return;
+            }
+            var mask=Resources.Load<TextAsset>("SahurArms").bytes;
+            patrolFaces=mesh.GetTriangles(0);
+            var body=new System.Collections.Generic.List<int>(patrolFaces.Length);
+            for(int i=0;i<patrolFaces.Length;i+=3)
+            {
+                int a=patrolFaces[i],b=patrolFaces[i+1],c=patrolFaces[i+2];
+                if(mask[a]!=0 || mask[b]!=0 || mask[c]!=0)continue;
+                body.Add(a);body.Add(b);body.Add(c);
+            }
+            mesh.SetTriangles(body,0);
+        }
+
+        internal Material Wood=>wood;
+
+        // Reuse the sculpted free hand for both grips, with its original UVs.
+        internal Mesh GripMesh()
+        {
+            var mask=Resources.Load<TextAsset>("SahurArms").bytes;
+            var source=mesh.vertices;
+            var tex=mesh.uv;
+            var normals=mesh.normals;
+            var points=new List<Vector3>();
+            var uv=new List<Vector2>();
+            var dirs=new List<Vector3>();
+            var remap=new int[mask.Length];
+            var centre=Fit(.135f,.403f,-.009f);
+            for(int i=0;i<mask.Length;i++)
+            {
+                if(mask[i]!=3 || source[i].y>.938f)continue;
+                points.Add((source[i]-centre)*.78f);
+                uv.Add(tex[i]);
+                dirs.Add(normals[i]);
+                remap[i]=points.Count;
+            }
+            var triangles=mesh.GetTriangles(0);
+            var grip=new List<int>();
+            for(int i=0;i<triangles.Length;i+=3)
+            {
+                int a=remap[triangles[i]],b=remap[triangles[i+1]],c=remap[triangles[i+2]];
+                if(a==0 || b==0 || c==0)continue;
+                grip.Add(a-1);grip.Add(b-1);grip.Add(c-1);
+            }
+            var hand=new Mesh{name="Кисть Сахура"};
+            hand.SetVertices(points);
+            hand.SetUVs(0,uv);
+            hand.SetNormals(dirs);
+            hand.SetTriangles(grip,0);
+            return hand;
+        }
+
+        internal Vector3 Sleeve(int side)
+        {
+            int bone=side<0?1:3;
+            joints[bone].localRotation=Quaternion.Euler(-49,0,side*12);
+            return joints[bone].TransformPoint(side<0?new Vector3(-.064f,-.17f,-.048f):
+                new Vector3(.038f,-.17f,-.077f));
         }
 
         static BoneWeight Weights(float x,float y,byte arm)
@@ -148,26 +218,40 @@ namespace EscapeFromSahur
             return foot;
         }
         Material red;
-        internal void NightEyes(int night)
+        void NightEyes(SkinnedMeshRenderer body,Vector3[] vertices,int[] triangles,bool neon)
         {
-            if(night<3)return;
-            bool neon=night>=4;
-            red=new Material(wood.shader);
-            red.SetColor("_BaseColor",new Color(.88f,.006f,.002f));
-            red.EnableKeyword("_EMISSION");
-            red.SetColor("_EmissionColor",Color.red*(neon?5:.6f));
-            foreach(int side in new[]{-1,1})
+            // Trace the eye sockets in the original bind pose. Leave the dark pupils intact.
+            var plain=new System.Collections.Generic.List<int>(triangles.Length);
+            var eyes=new System.Collections.Generic.List<int>();
+            for(int i=0;i<triangles.Length;i+=3)
             {
-                var eye=GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                eye.name="Красный глаз";
-                eye.GetComponent<Collider>().enabled=false;
-                eye.transform.SetParent(joints[0],false);
-                eye.transform.localPosition=Fit(.021f+side*.056f,.948f,.076f)-rest;
-                eye.transform.localRotation=Quaternion.Euler(0,side*21,0);
-                eye.transform.localScale=neon?new Vector3(.131f,.101f,.045f):new Vector3(.052f,.055f,.031f);
-                eye.GetComponent<Renderer>().sharedMaterial=red;
-                // HDR emission keeps the neon eyes visible without two additional real-time lights.
+                int a=triangles[i],b=triangles[i+1],c=triangles[i+2];
+                var p=(vertices[a]+vertices[b]+vertices[c])/6f+new Vector3(.02f,0,-.04f);
+                bool right=p.x>.016f;
+                float dx=p.x-(right?.076f:-.044f);
+                float dy=p.y-.945f;
+                float r=dx*dx+dy*dy;
+                bool iris=r<.0215f*.0215f;
+                bool white=dx*dx/(.034f*.034f)+dy*dy/(.031f*.031f)<1;
+                var group=p.z>.042f && r>.0105f*.0105f && (neon?white:iris)?eyes:plain;
+                group.Add(a);group.Add(b);group.Add(c);
             }
+            red=new Material(wood);
+            red.SetColor("_BaseColor",new Color(1,.012f,.008f));
+            red.SetColor("_EmissionColor",Color.red*(neon?9f:1.55f));
+            mesh.subMeshCount=2;
+            mesh.SetTriangles(plain,0);
+            mesh.SetTriangles(eyes,1);
+            body.sharedMaterials=new[]{wood,red};
+            if(!neon)return;
+            var glow=new GameObject("Отсвет глаз").AddComponent<Light>();
+            glow.transform.SetParent(joints[0],false);
+            glow.transform.localPosition=Fit(.016f,.945f,.142f)-rest;
+            glow.type=LightType.Point;
+            glow.range=.47f;
+            glow.color=new Color(1,.012f,.005f);
+            glow.intensity=.32f;
+            glow.shadows=LightShadows.None;
         }
         void OnDestroy() { if(red) Destroy(red); if(mesh) Destroy(mesh); if(wood) Destroy(wood); }
     }

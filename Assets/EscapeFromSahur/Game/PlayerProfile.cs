@@ -5,6 +5,16 @@ using UnityEngine;
 
 namespace EscapeFromSahur
 {
+    internal static class DifficultyStats
+    {
+        internal const float BatterySeconds=300f;
+        internal static int Rank(string mode)=>mode switch {"easy"=>0,"hard"=>2,"nightmare"=>3,_=>1};
+        internal static float Run(string mode)=>mode=="easy"?3.7f:3.2f;
+        internal static float Chase(string mode)=>Rank(mode) switch {0=>2.65f,1=>3.2f,2=>4f,_=>4.48f};
+        internal static int Sight(string mode)=>7+Rank(mode)*2;
+        internal static float Drain(string mode)=>mode switch {"normal"=>1,"hard"=>1.25f,"nightmare"=>1.5f,_=>0};
+    }
+
     [Serializable] internal sealed class PlayerProfile
     {
         const string Key="EscapeFromSahur.Profile.v1.";

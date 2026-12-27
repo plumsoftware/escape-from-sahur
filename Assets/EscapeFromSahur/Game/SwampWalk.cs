@@ -392,7 +392,7 @@ namespace EscapeFromSahur
             view.transform.localPosition=Vector3.up*(crouched?1:1.6f);
             move=Vector2.ClampMagnitude(move,1);
             float dt=Time.deltaTime;
-            float speed=crouched?1.1f:PrototypeScreen.modeId=="easy"?3.7f:3.2f;
+            float speed=crouched?1.1f:DifficultyStats.Run(PrototypeScreen.modeId);
             fall=walker.isGrounded?-2:Mathf.Max(-18,fall-18*dt);
             Vector3 before=walker.transform.position;
             contacts.approach=walker.transform.TransformDirection(new Vector3(move.x,0,move.y))*speed;

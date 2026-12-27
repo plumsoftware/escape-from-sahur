@@ -53,13 +53,13 @@ namespace EscapeFromSahur
         bool witnessed,checkedCover;
         float inspectingCover;
 
-        int Rank=>PrototypeScreen.modeId switch {"easy"=>0,"hard"=>2,"nightmare"=>3,_=>1};
+        int Rank=>DifficultyStats.Rank(PrototypeScreen.modeId);
 
         bool Visible(Vector3 target,bool allowBehind)
         {
             var eyes=Actor.position+Vector3.up*1.52f;
             var delta=target-eyes;
-            return delta.magnitude<7+Rank*2 &&
+            return delta.magnitude<DifficultyStats.Sight(PrototypeScreen.modeId) &&
                 ((allowBehind && delta.magnitude<2.1f) || Vector3.Dot(Actor.forward,delta.normalized)>.25f) &&
                 !Physics.Linecast(eyes,target,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         }
@@ -145,7 +145,7 @@ namespace EscapeFromSahur
             }
             chasing=true;
             pause=0;
-            agent.speed=Rank switch {0=>2.65f,1=>3.2f,2=>4f,_=>4.48f};
+            agent.speed=DifficultyStats.Chase(PrototypeScreen.modeId);
             if(searching)agent.SetPath(route);
             else agent.SetDestination(hit.position);
             return false;

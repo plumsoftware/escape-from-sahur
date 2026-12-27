@@ -35,13 +35,13 @@ namespace EscapeFromSahur
             RenderSettings.fogEndDistance=Mathf.Lerp(8.5f,13.5f,indoors);
         }
 
-        float Drain=>PrototypeScreen.modeId switch {"normal"=>1,"hard"=>1.25f,"nightmare"=>1.5f,_=>0};
+        float Drain=>DifficultyStats.Drain(PrototypeScreen.modeId);
         void UpdateBattery()
         {
             map.Glint();
             if(torch.enabled && phase==Phase.Play)
             {
-                map.Charge=Mathf.Max(0,map.Charge-Time.deltaTime*Drain/300);
+                map.Charge=Mathf.Max(0,map.Charge-Time.deltaTime*Drain/DifficultyStats.BatterySeconds);
                 if(map.Charge<=0){torch.enabled=false;Say(T("Фонарь разряжен","Battery empty"));}
             }
             torch.intensity=(map.ExtraLight?22:15)*Mathf.Lerp(.48f,1,Mathf.Clamp01(map.Charge*4));

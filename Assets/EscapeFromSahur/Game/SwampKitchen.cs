@@ -39,6 +39,11 @@ namespace EscapeFromSahur
 
         void FixedUpdate()
         {
+            if(coldShelf && coldDoor)
+            {
+                bool visible=Mathf.Abs(coldDoor.angle)>25f;
+                if(coldShelf.gameObject.activeSelf!=visible)coldShelf.gameObject.SetActive(visible);
+            }
             foreach(var drawer in drawers.Values)
             {
                 float end=drawer.open?1:0;
@@ -58,6 +63,44 @@ namespace EscapeFromSahur
         }
 
         Transform kitchenRoot;
+        HingeJoint fridgeDoor,freezerDoor,coldDoor;
+        Transform coldShelf;
+
+        static void FridgeCase(Transform body)
+        {
+            // Model 16 opens towards +Z. Leave both compartments accessible to the aim ray.
+            Box(body,new Vector3(0,.95f,-.285f),new Vector3(.706f,1.9f,.19f));
+            foreach(float x in new[]{-.325f,.325f})
+                Box(body,new Vector3(x,.95f,.077f),new Vector3(.054f,1.9f,.534f));
+            Box(body,new Vector3(0,.1915f,.077f),new Vector3(.596f,.383f,.534f));
+            Box(body,new Vector3(0,1.866f,.077f),new Vector3(.596f,.068f,.534f));
+            Box(body,new Vector3(0,1.27f,.077f),new Vector3(.596f,.076f,.534f));
+            foreach(float top in new[]{.634f,.958f})
+                Box(body,new Vector3(0,top-.006f,.077f),new Vector3(.596f,.012f,.534f));
+        }
+
+        bool StockFridgeWithKeyOrBattery()
+        {
+            const int batteryId=-1;
+            var rng=new System.Random(Exploring?Random.Range(1,10000000):run.seed ^ 52837);
+            int roll=rng.Next(Exploring?2:3);
+            if(roll==0 || roll==1 && !Exploring && run.cells.Contains(batteryId))return false;
+            bool freezer=rng.Next(2)==0;
+            coldDoor=freezer?freezerDoor:fridgeDoor;
+            float top=freezer?1.308f:rng.Next(2)==0?.958f:.634f;
+            coldShelf=Node("Лут на полке",coldDoor.transform.parent,new Vector3(0,top,.245f));
+            coldShelf.gameObject.SetActive(false);
+            if(roll==2)
+            {
+                Item(Gear.Yellow,Gear.Blue,coldShelf,Vector3.up*.012f,
+                    freezer?"Полка в морозилке":"Полка в холодильнике",
+                    freezer?"Freezer shelf":"Fridge shelf");
+                return true;
+            }
+            var battery=new Drawer{id=batteryId,itemPoint=Vector3.up*.025f};
+            FillTray(battery,coldShelf,true);
+            return false;
+        }
         readonly List<Drawer> kitchenTop=new();
         void Kitchen()
         {
@@ -187,27 +230,33 @@ namespace EscapeFromSahur
 
         void FillTrays()
         {
+            if(Exploring)StockFridgeWithKeyOrBattery();
             foreach(var tray in trays)
             {
                 tray.note&=lockerPin!=null;
                 if(!tray.note && (tray.id%3!=1 || !Exploring && run.cells.Contains(tray.id)))continue;
-                var item=Node(tray.note?"Записка":"Батарея",tray.body.transform,tray.itemPoint);
-                tray.contents=item;
-                if(tray.note)
-                {
-                    Block(item,Vector3.zero,new Vector3(.18f,.008f,.13f),Finish(new Color(.98f,.84f,.58f)));
-                    var ink=Finish(new Color(.2f,.075f,.02f));
-                    for(int i=0;i<4;i++)Block(item,new Vector3(0,.005f,-.04f+i*.023f),new Vector3(.14f-.012f*i,.002f,.006f),ink);
-                }
-                else
-                {
-                    Block(item,Vector3.zero,new Vector3(.141f,.046f,.048f),Finish(new Color(.98f,.53f,.05f)));
-                    Block(item,Vector3.right*.052f,new Vector3(.039f,.05f,.05f),Finish(Color.black));
-                }
-                trayItems.Add(Sensor(item,new Vector3(.2f,.093f,.14f)),tray);
-                Highlight(item);
-                item.gameObject.SetActive(false);
+                FillTray(tray,tray.body.transform);
             }
+        }
+
+        void FillTray(Drawer tray,Transform parent,bool visible=false)
+        {
+            var item=Node(tray.note?"Записка":"Батарея",parent,tray.itemPoint);
+            tray.contents=item;
+            if(tray.note)
+            {
+                Block(item,Vector3.zero,new Vector3(.18f,.008f,.13f),Finish(new Color(.98f,.84f,.58f)));
+                var ink=Finish(new Color(.2f,.075f,.02f));
+                for(int i=0;i<4;i++)Block(item,new Vector3(0,.005f,-.04f+i*.023f),new Vector3(.14f-.012f*i,.002f,.006f),ink);
+            }
+            else
+            {
+                Block(item,Vector3.zero,new Vector3(.141f,.046f,.048f),Finish(new Color(.98f,.53f,.05f)));
+                Block(item,Vector3.right*.052f,new Vector3(.039f,.05f,.05f),Finish(Color.black));
+            }
+            trayItems.Add(Sensor(item,new Vector3(.2f,.093f,.14f)),tray);
+            Highlight(item);
+            item.gameObject.SetActive(visible);
         }
 
         internal bool TrayAction(Collider hit,bool use,out string prompt,out string message)

@@ -44,10 +44,10 @@ namespace EscapeFromSahur
             {
                 "free"=>T("Сахур патрулирует двор, но не ловит вас. Исследуйте карту без ограничения времени.","Sahur patrols without catching you. Explore with no time limit."),
                 "ghost"=>T("Дом и двор без Сахура. Можно спокойно изучить комнаты и укрытия.","No Sahur. Learn the rooms and hiding places in peace."),
-                "easy"=>T("Вы быстрее Сахура. Фонарь не садится. Заперт только гараж с машиной.","Outrun Sahur. Unlimited flashlight. Only the car bay is locked."),
-                "normal"=>T("Сахур бежит с вашей скоростью. Фонаря хватит на 5 минут. Возможен сейф.","Sahur matches your pace. Your light lasts 5 minutes. A safe may appear."),
-                "hard"=>T("Сахур быстрее на 25%. Фонарь работает 4 минуты. Нужен фиолетовый ключ. Возможен код на шкафу.","Sahur is 25% faster. Light lasts 4 minutes. Find the purple key. The locker may need a PIN."),
-                _=>T("Сахур быстрее на 40% и проверяет укрытия. Заряд на 3 мин 20 с. Нужны два предохранителя. Возможен код.","Sahur is 40% faster and checks hiding spots. Light lasts 3:20. Two fuses required. A PIN may be needed.")
+                "easy"=>T("Вы можете убежать от Сахура. Заперт только гараж с машиной.","You can outrun Sahur. Only the car bay is locked."),
+                "normal"=>T("Вы с Сахуром бежите одинаково быстро. Может появиться сейф.","Sahur matches your pace. A safe may appear."),
+                "hard"=>T("Нужен фиолетовый ключ. На шкафу может быть кодовый замок.","Find the purple key. The locker may need a PIN."),
+                _=>T("Сахур проверяет укрытия. Нужны два предохранителя. Возможен кодовый замок.","Sahur checks hiding spots. Two fuses required. The locker may need a PIN.")
             };
             float x=left+posterWidth+58,details=w-x-12;
             Label(viewport,(modeId=="free"?Free():ModeName(Selected)).ToUpperInvariant(),x,10,details,92,50,Paper,true);
@@ -55,6 +55,8 @@ namespace EscapeFromSahur
             if(campaign)
             {
                 float strip=(details-16)/2;
+                float drain=DifficultyStats.Drain(modeId);
+                int seconds=drain>0 ? Mathf.RoundToInt(DifficultyStats.BatterySeconds/drain) : 0;
                 for(int i=0;i<2;i++)
                 {
                     var stat=At(viewport,"Stats",x+i*(strip+16),106,strip,74);
@@ -65,13 +67,41 @@ namespace EscapeFromSahur
                     symbol.uvRect=new Rect(icon%4*.25f+.001f,.751f-icon/4*.25f,.248f,.248f);
                     symbol.color=Gold;
                     symbol.raycastTarget=false;
-                    Label(stat,i==0?T("5 ночей","5 nights"):new[]{T("Без лимита","Unlimited"),"5:00","4:00","3:20"}[panel-1],
+                    Label(stat,i==0?T("5 ночей","5 nights"):seconds==0?T("Без лимита","Unlimited"):$"{seconds/60}:{seconds%60:00}",
                         77,0,strip-83,74,27,Paper,true);
                 }
+                DifficultyComparison(x,details);
             }
-            float top=campaign?192:108;
+            float top=campaign?417:108;
             Label(viewport,description,x,top,details,h-top-132,32,Muted);
             Button(viewport,T("НАЧАТЬ","START"),()=>{ supplies=0; Launch(false); },x,h-114,details,114,true);
+        }
+        void DifficultyComparison(float x,float width)
+        {
+            const string baseline="normal";
+            bool normal=modeId==baseline;
+            Label(viewport,normal?T("Базовые показатели","Base stats"):T("По сравнению с обычным режимом","Compared with Normal"),
+                x,189,width,38,24,Muted,true);
+            string speed=T(" м/с"," m/s");
+            void Stat(int index,string name,float value,float reference,string unit,bool higherHelps=false)
+            {
+                var row=At(viewport,"Stat "+index,x,230+index*45,width,42);
+                if(index%2==0)Paint(row,Neutral);
+                Label(row,name,12,0,width*.5f,42,25,Paper);
+                float right=normal?width-12:width*.78f;
+                string number=value.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
+                if(!P.english)number=number.Replace('.',',');
+                Text(At(row,"Value",right-width*.26f,0,width*.26f,42),number+unit,24,Paper,true,TextAnchor.MiddleRight);
+                if(normal)return;
+                int delta=Mathf.RoundToInt(100*(value/reference-1));
+                Color tint=delta==0?Muted:(delta>0)==higherHelps?new Color(.52f,.87f,.66f):Gold;
+                string change=delta==0?"0%":(delta>0?"+":"−")+Mathf.Abs(delta)+"%";
+                Text(At(row,"Change",right,0,width-right-12,42),change,26,tint,true,TextAnchor.MiddleRight);
+            }
+            Stat(0,T("Ваш бег","Your speed"),DifficultyStats.Run(modeId),DifficultyStats.Run(baseline),speed,true);
+            Stat(1,T("Бег Сахура","Sahur's speed"),DifficultyStats.Chase(modeId),DifficultyStats.Chase(baseline),speed);
+            Stat(2,T("Зрение Сахура","Sight range"),DifficultyStats.Sight(modeId),DifficultyStats.Sight(baseline),T(" м"," m"));
+            Stat(3,T("Расход заряда","Battery drain"),DifficultyStats.Drain(modeId),DifficultyStats.Drain(baseline),"×");
         }
         void UpgradeToggle(float x,float y,float width)
         {

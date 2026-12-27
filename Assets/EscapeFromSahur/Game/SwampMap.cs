@@ -183,7 +183,15 @@ namespace EscapeFromSahur
                     }
                 }
                 if(!physics) continue;
-                if(movable) Door(t,part.mesh.bounds,id,part.leaf);
+                if(movable)
+                {
+                    Door(t,part.mesh.bounds,id,part.leaf);
+                    if(id==16)
+                    {
+                        if(part.leaf==4)freezerDoor=t.GetComponent<HingeJoint>();
+                        else fridgeDoor=t.GetComponent<HingeJoint>();
+                    }
+                }
                 else if(id==6)
                 {
                     if(part.mat==Surface("6_1"))
@@ -193,7 +201,8 @@ namespace EscapeFromSahur
                         fence.size=new Vector3(Section,1.9f,.12f);
                     }
                 }
-                else if(id==12 || id==13 || id==16)
+                else if(id==16)FridgeCase(t);
+                else if(id==12 || id==13)
                 {
                     var box=t.gameObject.AddComponent<BoxCollider>();
                     box.center=part.mesh.bounds.center;
@@ -583,6 +592,8 @@ namespace EscapeFromSahur
             drawers.Clear();
             storage.Clear();
             trays.Clear();
+            coldShelf=null;
+            coldDoor=fridgeDoor=freezerDoor=null;
             trayItems.Clear();
             looseDoors.Clear();
             glints.Clear();

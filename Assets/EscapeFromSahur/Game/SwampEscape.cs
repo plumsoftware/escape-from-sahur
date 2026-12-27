@@ -134,11 +134,13 @@ namespace EscapeFromSahur
             var spots=new[]{bench+new Vector3(.49f,0,-.11f),bench+new Vector3(-.49f,0,-.11f),
                 rack.localPosition+new Vector3(.46f,.11f,0),rack.localPosition+new Vector3(-.46f,.11f,0)};
             int first=rng.Next(4),second=(first+rng.Next(1,4))%4;
-            void Tool(Gear g,int spot)=>Item(g,Gear.Blue,yard,spots[spot]+Vector3.right*Offset(.07f),
+            spots[first]+=Vector3.right*Offset(.07f);
+            spots[second]+=Vector3.right*Offset(.07f);
+            void Tool(Gear g,int spot)=>Item(g,Gear.Blue,yard,spots[spot],
                 spot<2?"Верстак в мастерской":"Полка напротив верстака",
                 spot<2?"Workshop bench":"Shelf opposite the workbench");
             Tool(Gear.Hammer,first);
-            Tool(Gear.Yellow,second);
+            if(!StockFridgeWithKeyOrBattery())Tool(Gear.Yellow,second);
             var hooks=Node("Полка для ключей",yard,new Vector3(19.36f,1.02f,-11.86f),-90);
             Block(hooks,Vector3.zero,new Vector3(1.68f,.08f,.4f),wood);
             Box(hooks,Vector3.zero,new Vector3(1.68f,.08f,.4f));

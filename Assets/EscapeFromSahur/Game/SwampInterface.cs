@@ -21,18 +21,22 @@ namespace EscapeFromSahur
 
 
         float indoors;
+        bool exposureDirty=true;
         void UpdateExposure()
         {
             var p=transform.InverseTransformPoint(Feet)-map.cottage;
             bool house=SwampMap.InCageRoom(p) || (p.y>.68f && p.x> -6.4f && p.x<8.5f && p.z>-.3f &&
                 p.z<(p.x>1.92f && p.y<3.8f?8.56f:10.8f));
             bool inside=house || map.InsideOutbuilding(Feet);
+            if(!exposureDirty && indoors==(inside?1f:0f))return;
+            exposureDirty=false;
             indoors=Mathf.MoveTowards(indoors,inside?1:0,Time.deltaTime*2);
             float strength=Mathf.Lerp(map.OutdoorLight,map.HouseLight,indoors);
             if(RenderSettings.sun)RenderSettings.sun.intensity=.26f*strength;
             RenderSettings.ambientLight=new Color(.095f,.126f,.19f)*((.55f+.09f*P.brightness)*strength);
             RenderSettings.fogStartDistance=Mathf.Lerp(1.8f,3.1f,indoors);
             RenderSettings.fogEndDistance=Mathf.Lerp(8.5f,13.5f,indoors);
+            if(GameGraphics.Lightweight)view.farClipPlane=RenderSettings.fogEndDistance+.55f;
         }
 
         float Drain=>DifficultyStats.Drain(PrototypeScreen.modeId);

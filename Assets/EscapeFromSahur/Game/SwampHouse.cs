@@ -78,6 +78,7 @@ namespace EscapeFromSahur
                         float offset=paired?(right?.0475f:-.0475f):0;
                         Block(frame,new Vector3(offset,height+.022f+cap*.5f,0),new Vector3(width+extra,cap,.148f),trim);
                         Block(frame,new Vector3(0,.0125f,0),new Vector3(width,.025f,.11f),trim);
+                        BatchBlocks(frame,trim);
                         var hinge=Node("Дверь особняка",home,new Vector3(x,floor+.025f,z),yaw);
                         var panel=Node("Полотно",hinge);
                         panel.localScale=new Vector3(width,height,1);
@@ -187,6 +188,7 @@ namespace EscapeFromSahur
             }
             // Face the double doors. The entire group is in the room beyond the hall.
             var play=Node("Комната с клетками",home,CageRow,180);
+            cageDecor=Node("Фигурки и шарики",play);
             var nightlight=Node("Свет над клетками",play,new Vector3(0,2.38f,-.8f)).gameObject.AddComponent<Light>();
             nightlight.type=LightType.Point;
             nightlight.range=3.45f;
@@ -203,11 +205,12 @@ namespace EscapeFromSahur
                 var toy=Model(i==0?62:i==1?64:63,cage,i==0?new Vector3(0,-.38f,0):
                     i==1?new Vector3(0,-.259f,-.21f):new Vector3(0,-.397f,0));
                 if(i==2)toy.localRotation=Quaternion.Euler(0,0,90);
+                toy.SetParent(cageDecor,true);
                 if(physics)toy.gameObject.AddComponent<SwampToy>().Bind(i,GetComponentInChildren<Camera>().transform);
             }
             for(int i=0;i<2;i++)
             {
-                var anchor=Node("Нить",play,new Vector3(-2.24f+i*.61f,0,-.96f));
+                var anchor=Node("Нить",cageDecor,new Vector3(-2.24f+i*.61f,0,-.96f));
                 Block(anchor,Vector3.up*.69f,new Vector3(.006f,1.38f,.006f),wire);
                 Model(60+i,anchor,Vector3.up*1.72f);
                 if(physics)anchor.gameObject.AddComponent<SwampBalloon>().offset=i*2.7f;

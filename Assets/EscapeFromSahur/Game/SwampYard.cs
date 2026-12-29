@@ -30,12 +30,17 @@ namespace EscapeFromSahur
                 var c=clusters[i];
                 for(int k=0;k<3;k++)
                 {
-                    bool dense=k==0 && i%4==0;
+                    bool dense=!compactModels && k==0 && i%4==0;
                     var root=Node("Куст",yard,new Vector3(c.x+Range(-1,1),-.045f,c.y+Range(-1,1)),Range(0,360));
                     root.localScale=Vector3.one*Range(.63f,1.08f);
                     int variant=k==2?rng.Next(2,7):rng.Next(0,3);
                     foreach(var part in Read(dense?42:43))
-                        if(dense || part.leaf==variant) Visual(Node("Ветви",root),part.mesh,part.mat);
+                        if(dense || part.leaf==variant)
+                        {
+                            var branch=Node("Ветви",root);
+                            Visual(branch,part.mesh,part.mat);
+                            if(k!=1)Detail(branch);
+                        }
                     bushes.Add(root);
                 }
             }

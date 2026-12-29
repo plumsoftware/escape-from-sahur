@@ -200,6 +200,10 @@ namespace EscapeFromSahur
             Box(root,Vector3.up*(height*.5f),size);
             float baseY=.07f+step*(glazed?0:rows-1);
             TraySides(front,new Vector3(-w+.06f,baseY,-d),new Vector3(w-.06f,baseY+step,d-.044f),wood);
+            BatchBlocks(root,wood);
+            BatchBlocks(root,trim);
+            BatchBlocks(front,wood);
+            BatchBlocks(front,trim);
             Box(front,new Vector3(0,baseY+step*.5f,-d),new Vector3(width,step,.055f));
             var body=front.gameObject.AddComponent<Rigidbody>();
             body.isKinematic=true;

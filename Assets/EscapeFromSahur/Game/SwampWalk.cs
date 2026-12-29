@@ -71,7 +71,7 @@ namespace EscapeFromSahur
             torch.spotAngle=59.8f;
             torch.innerSpotAngle=31.05f;
             torch.intensity=15;
-            torch.shadows=GameGraphics.Shadows;
+            ApplyViewQuality();
             torch.enabled=false;
             if(Campaign)
             {
@@ -180,8 +180,7 @@ namespace EscapeFromSahur
                     case 9:P.showFps=!P.showFps;break;
                 }
                 P.Apply();
-                if(RenderSettings.sun)RenderSettings.sun.shadows=GameGraphics.Shadows;
-                torch.shadows=GameGraphics.Shadows;
+                if(i==8)ApplyViewQuality();
                 P.Save();
                 return;
             }
@@ -279,6 +278,14 @@ namespace EscapeFromSahur
             }
         }
 
+        void ApplyViewQuality()
+        {
+            if(RenderSettings.sun)RenderSettings.sun.shadows=GameGraphics.Shadows;
+            torch.shadows=GameGraphics.Shadows;
+            map.ApplyDetail(view);
+            exposureDirty=true;
+        }
+
         int fpsFrames,lastFps=-1;
         float fpsTime;
         string fpsLabel="— FPS";
@@ -288,8 +295,13 @@ namespace EscapeFromSahur
             fpsFrames++;
             if(fpsTime<.5f)return;
             int value=Mathf.RoundToInt(fpsFrames/fpsTime);
-            if(value!=lastFps)fpsLabel=value+" FPS";
-            lastFps=value;
+            if(P.showFps && value!=lastFps)
+            {
+                fpsLabel=value+" FPS";
+                lastFps=value;
+            }
+            if((phase==Phase.Play || phase==Phase.Hide) && GameGraphics.Observe(value))
+                ApplyViewQuality();
             fpsTime=0;
             fpsFrames=0;
         }
@@ -297,8 +309,9 @@ namespace EscapeFromSahur
         void Update()
         {
             if(ScreenTransition.Busy) return;
-            if(P.showFps && page==Page.Walk)SampleFps();
+            if(page==Page.Walk && (P.showFps || P.graphicsMode==GameGraphics.Auto || GameGraphics.Lightweight))SampleFps();
             else { fpsFrames=0; fpsTime=0; }
+            if(page==Page.Walk)map.CullDetails();
             var k=Keyboard.current;
             var mouse=Mouse.current;
             if(page==Page.Safe)
@@ -608,6 +621,8 @@ namespace EscapeFromSahur
                 Letter(new Rect(r.x+90,r.y,348,r.height),options[i],25,MenuVisuals.Paper);
                 Panel(new Rect(r.x+438,r.y,90,r.height),"+");
             }
+            Letter(new Rect(92,662,1096,45),T("Детализация моделей изменится при следующей загрузке карты.",
+                "Model detail changes the next time the map loads."),21,MenuVisuals.Muted);
         }
 
         (int night,bool english) shownNight;

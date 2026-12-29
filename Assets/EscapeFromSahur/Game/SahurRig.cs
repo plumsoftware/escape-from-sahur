@@ -9,6 +9,7 @@ namespace EscapeFromSahur
     {
         readonly Transform[] joints=new Transform[9];
         Mesh mesh;
+        byte[] armMask;
         Material wood;
         Vector3 rest;
         float clock,cycle,move;
@@ -51,9 +52,10 @@ namespace EscapeFromSahur
             Joint(7,"Knee R",5,Fit(.077f,.19f,-.03f));
             Joint(8,"Jaw",0,Fit(.016f,.794f,.024f));
             rest=joints[0].localPosition;
-            using var input=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("Sahur").bytes));
+            var lite=GameGraphics.CompactActor;
+            using var input=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>(lite?"SahurLite":"Sahur").bytes));
             int count=input.ReadInt32(),length=input.ReadInt32();
-            var arms=Resources.Load<TextAsset>("SahurArms").bytes;
+            var arms=armMask=Resources.Load<TextAsset>(lite?"SahurArmsLite":"SahurArms").bytes;
             if(arms.Length!=count) throw new InvalidDataException("Rebuild SahurArms with Tools/BindSahur.cjs");
             var vertices=new Vector3[count];
             var normals=new Vector3[count];
@@ -105,7 +107,7 @@ namespace EscapeFromSahur
         }
         internal void HoldShotgun(bool armed)
         {
-            if(bodyFaces==null)PrepareArms(Resources.Load<TextAsset>("SahurArms").bytes);
+            if(bodyFaces==null)PrepareArms(armMask);
             mesh.SetTriangles(armed?bodyFaces:patrolFaces,0,false);
         }
 
@@ -126,7 +128,7 @@ namespace EscapeFromSahur
         // Reuse the sculpted free hand for both grips, with its original UVs.
         internal Mesh GripMesh()
         {
-            var mask=Resources.Load<TextAsset>("SahurArms").bytes;
+            var mask=armMask;
             var source=mesh.vertices;
             var tex=mesh.uv;
             var normals=mesh.normals;

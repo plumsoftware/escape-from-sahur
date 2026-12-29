@@ -32,6 +32,8 @@ namespace EscapeFromSahur
             for(int i=0;i<count;i++)
                 Block(floor,new Vector3((i+.5f)/count-.5f,-.003f,0),
                     new Vector3(1f/count-.005f/width,.006f,1),i%3==1?pale:wood);
+            BatchBlocks(floor,wood);
+            BatchBlocks(floor,pale);
             if(physics)Box(floor,Vector3.down*.024f,new Vector3(1,.048f,1));
             return floor;
         }
@@ -129,6 +131,7 @@ namespace EscapeFromSahur
         Material glow;
         float offset,brightness;
         float flickerUntil;
+        float lastPower=-1;
         internal void Flicker()=>flickerUntil=Time.time+1.4f;
 
         internal void Bind(Light source,Material material,float delay,float factor)
@@ -144,6 +147,8 @@ namespace EscapeFromSahur
             float power=Mathf.SmoothStep(0,1,Mathf.Min(t,15-t)/1.6f);
             if(Time.time<flickerUntil && PlayerProfile.P.flashes)
                 power=.42f+.38f*Mathf.Sin(9*(flickerUntil-Time.time));
+            if(lastPower==power)return;
+            lastPower=power;
             bulb.intensity=power*.85f*brightness;
             bulb.enabled=power>.005f;
             glow.SetColor("_EmissionColor",bulb.color*(power*1.35f));

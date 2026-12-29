@@ -10,6 +10,7 @@ Shader "Swamp/NightSky"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_local_fragment _ SWAMP_LOW
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float4 _MoonDir;
@@ -57,6 +58,9 @@ Shader "Swamp/NightSky"
                 half3 sky=lerp(unity_FogColor.rgb,half3(.001,.002,.009),smoothstep(0,.82,d.y));
                 half glow=.09*exp(-radius*16)+.022*exp(-radius*4);
                 half disc=1-smoothstep(.021,.023,radius);
+                #if defined(SWAMP_LOW)
+                return half4(sky+half3(.59,.76,1)*(glow+disc*.85),1);
+                #else
                 // Project the whole dome continuously, fading into the existing horizon fog.
                 float2 dome=d.xz/(.32+max(d.y,0.0));
                 half horizon=smoothstep(.02,.29,d.y);
@@ -83,6 +87,7 @@ Shader "Swamp/NightSky"
                 sky+=input.tint*(cloud*.64+rim*.36);
                 sky+=moon*(stars+glow*(1-.52*cloud+.34*rim)+disc*.85*(1-.86*cloud));
                 return half4(sky,1);
+                #endif
             }
             ENDHLSL
         }

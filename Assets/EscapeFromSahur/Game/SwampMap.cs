@@ -20,6 +20,43 @@ namespace EscapeFromSahur
         const float Depth=2*13*11*Section/(West+East+1);
         const float Back=Entrance+Depth;
         readonly Dictionary<int,List<(Mesh mesh,Material mat,int leaf)>> models=new();
+        readonly List<Renderer> fineDetails=new();
+        Transform cageDecor;
+        Camera gameCamera;
+        bool lowDetail;
+        float detailCheck;
+        bool compactModels;
+
+        void Detail(Transform piece)
+        {
+            if(physics)fineDetails.Add(piece.GetComponent<Renderer>());
+        }
+
+        internal void ApplyDetail(Camera camera)
+        {
+            gameCamera=camera;
+            lowDetail=GameGraphics.Lightweight;
+            foreach(var item in fineDetails)if(item)item.enabled=!lowDetail;
+            if(RenderSettings.skybox)
+            {
+                if(lowDetail)RenderSettings.skybox.EnableKeyword("SWAMP_LOW");
+                else RenderSettings.skybox.DisableKeyword("SWAMP_LOW");
+            }
+            if(cageDecor)cageDecor.gameObject.SetActive(true);
+            detailCheck=0;
+            camera.farClipPlane=lowDetail?14f:17f;
+        }
+
+        internal void CullDetails()
+        {
+            if(!lowDetail || Time.time<detailCheck || !cageDecor || !gameCamera)return;
+            detailCheck=Time.time+.2f;
+            var delta=gameCamera.transform.position-cageDecor.position;
+            // Only the figures and balloons are grouped here. The cages, light,
+            // dresser, loot, navigation and colliders remain in the world.
+            bool visible=delta.sqrMagnitude<(cageDecor.gameObject.activeSelf?100f:81f);
+            if(visible!=cageDecor.gameObject.activeSelf)cageDecor.gameObject.SetActive(visible);
+        }
         readonly List<Object> owned=new();
         Transform yard;
         Transform gate;
@@ -114,7 +151,10 @@ namespace EscapeFromSahur
             if(models.TryGetValue(id,out var cached)) return cached;
             var result=models[id]=new();
             var materials=new Dictionary<int,Material>();
-            using var stream=new MemoryStream(Resources.Load<TextAsset>("Swamp/"+id).bytes);
+            var lite=compactModels && id is 18 or 25 or 33 or 46 or 47 or 60 or 61 or 62 or 63 or 64;
+            var asset=lite?Resources.Load<TextAsset>("Swamp/"+id+"_lite"):null;
+            if(!asset)asset=Resources.Load<TextAsset>("Swamp/"+id);
+            using var stream=new MemoryStream(asset.bytes);
             using var reader=new BinaryReader(stream);
             while(stream.Position<stream.Length)
             {
@@ -130,9 +170,9 @@ namespace EscapeFromSahur
                 for(int i=0;i<length;i++) indices[i]=reader.ReadUInt16();
                 var mesh=new Mesh{name=$"Swamp {id}/{key}",vertices=points,uv=uv,triangles=indices};
                 mesh.RecalculateNormals();
-                mesh.RecalculateTangents();
-                owned.Add(mesh);
                 if(!materials.TryGetValue(key/10,out var mat)) materials[key/10]=mat=Surface((id==28?5:id)+"_"+key/10);
+                if(mat.IsKeywordEnabled("_NORMALMAP"))mesh.RecalculateTangents();
+                owned.Add(mesh);
                 result.Add((mesh,mat,key%10));
             }
             return result;
@@ -142,6 +182,35 @@ namespace EscapeFromSahur
         {
             t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
             t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=mat;
+        }
+
+        // Only merge direct, rigidly attached cube pieces of one material.
+        // Drawer fronts and door leaves remain separate moving parents.
+        readonly List<CombineInstance> pieces=new();
+        readonly List<MeshRenderer> pieceRenderers=new();
+        void BatchBlocks(Transform root,Material material)
+        {
+            if(!physics)return;
+            var cube=Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            if(!cube || !cube.isReadable)return;
+            pieces.Clear();
+            pieceRenderers.Clear();
+            for(int i=0;i<root.childCount;i++)
+            {
+                var part=root.GetChild(i);
+                if(!part.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh!=cube ||
+                   !part.TryGetComponent<MeshRenderer>(out var renderer) || renderer.sharedMaterial!=material ||
+                   !renderer.enabled)continue;
+                pieces.Add(new CombineInstance{mesh=cube,transform=Matrix4x4.TRS(
+                    part.localPosition,part.localRotation,part.localScale)});
+                pieceRenderers.Add(renderer);
+            }
+            if(pieces.Count<2)return;
+            var merged=new Mesh{name="Детали "+root.name};
+            merged.CombineMeshes(pieces.ToArray());
+            owned.Add(merged);
+            Visual(Node("Обшивка",root),merged,material);
+            foreach(var renderer in pieceRenderers)renderer.enabled=false;
         }
 
         void Place(int id,string label,Vector3 position,float yaw)
@@ -270,6 +339,7 @@ namespace EscapeFromSahur
                     Block(t,pin+Vector3.forward*(side*.09f),new Vector3(.035f,.04f,.072f),wood);
                     Block(t,pin+new Vector3(right?.058f:-.058f,0,side*.13f),new Vector3(.17f,.042f,.047f),wood);
                 }
+                BatchBlocks(t,wood);
             }
         }
 
@@ -335,7 +405,9 @@ namespace EscapeFromSahur
                 var strip=new Mesh{name="Низкая трава"};
                 strip.CombineMeshes(shoots.ToArray());
                 owned.Add(strip);
-                Visual(Node("Трава у кустов",yard),strip,mat);
+                var patch=Node("Трава у кустов",yard);
+                Visual(patch,strip,mat);
+                Detail(patch);
             }
         }
 
@@ -406,7 +478,9 @@ namespace EscapeFromSahur
             mesh.RecalculateNormals();
             mesh.RecalculateTangents();
             owned.Add(mesh);
-            Visual(Node("Трава",yard),mesh,Surface("41_0"));
+            var patch=Node("Трава",yard);
+            Visual(patch,mesh,Surface("41_0"));
+            Detail(patch);
         }
 
         void ScatterLitter()
@@ -530,6 +604,7 @@ namespace EscapeFromSahur
         {
             Clear();
             physics=playing;
+            compactModels=playing && (GameGraphics.Current!=GameGraphics.Ultra || GameGraphics.CompactActor);
             yard=Node("Болото",transform);
             Ground("8_0");
             GrassPatches();
@@ -626,6 +701,9 @@ namespace EscapeFromSahur
             foreach(var item in owned) Release(item);
             owned.Clear();
             models.Clear();
+            fineDetails.Clear();
+            cageDecor=null;
+            gameCamera=null;
             surfaces.Clear();
             keyHead=keyBlade=null;
             tutorialCloset=null;

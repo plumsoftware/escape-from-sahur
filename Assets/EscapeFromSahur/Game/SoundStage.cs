@@ -180,6 +180,7 @@ namespace EscapeFromSahur
             return (channel==0?1.25f:1)*v.gain*Mathf.Clamp01(group*.1f)*(channel<5?duck:1)*(channel==0&&song=="night"?fade:1);
         }
         float nextLoopCheck;
+        int previousEffects=-1,previousThreat=-1;
         void Update()
         {
             if(song=="night" && !AudioListener.pause && Application.isFocused)
@@ -190,7 +191,13 @@ namespace EscapeFromSahur
             }
             bool recover=!AudioListener.pause && Application.isFocused && Time.unscaledTime>=nextLoopCheck;
             if(recover) nextLoopCheck=Time.unscaledTime+1;
-            for(int i=0;i<voices.Length;i++)
+            // One-shots already receive their gain in Trigger. Only refresh them
+            // on a settings change; loops keep their dynamic ducking and fades.
+            int effects=PlayerProfile.P.effects,threat=PlayerProfile.P.threat;
+            int count=previousEffects==effects && previousThreat==threat?5:voices.Length;
+            previousEffects=effects;
+            previousThreat=threat;
+            for(int i=0;i<count;i++)
             {
                 var v=voices[i];
                 if(v.key==null) continue;

@@ -114,6 +114,8 @@ namespace EscapeFromSahur
         }
 
         internal Vector3 GateCenter=>gate.position;
+        internal Transform GuideTrap()=>Model(69,yard,cottage+new Vector3(-3.9f,Up+.008f,1.58f));
+        internal Transform GuidePanel=>yard.Find("Электрощит");
 
         void OnEnable()
         {

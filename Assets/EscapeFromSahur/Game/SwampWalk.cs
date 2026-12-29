@@ -98,8 +98,189 @@ namespace EscapeFromSahur
             }
             eye.localPosition=position;
             eye.localRotation=rotation;
+            var photos=CaptureGuide();
+            try
+            {
+                while(true)
+                {
+                    bool more;
+                    try { more=photos.MoveNext(); }
+                    catch(System.Exception e)
+                    {
+                        Debug.LogWarning("Guide camera: "+e.Message);
+                        break;
+                    }
+                    if(!more)break;
+                    yield return photos.Current;
+                }
+            }
+            finally { (photos as System.IDisposable)?.Dispose(); }
             map.DrawSparkles(view,1);
             yield return null;
+        }
+
+        // Frame real objects once under the loading overlay. No camera runs in the guide.
+        enum Photo { Closet,Bed,Trap,Hunter,Gate,Sofa,Tools,Power,Drive,Kitchen,Porch,Bench,Well,Count }
+        readonly RenderTexture[] guideShots=new RenderTexture[(int)Photo.Count];
+        Photo pagePhoto;
+
+        Photo NotePhoto(string id)=>id switch
+        {
+            "U1"=>hunter?Photo.Hunter:Photo.Tools,
+            "U6"=>Photo.Bench,
+            "G1"=>Photo.Kitchen,
+            "G3"=>Photo.Porch,
+            "B2"=>Campaign?Photo.Power:Photo.Drive,
+            _=>Photo.Well
+        };
+
+        bool NeedPhoto(Photo shot)
+        {
+            if(shot==Photo.Hunter)return hunter!=null;
+            if((int)shot<=(int)Photo.Gate)return true;
+            if(Campaign && (int)shot<=(int)Photo.Drive)return true;
+            foreach(string id in P.notes)if(NotePhoto(id)==shot)return true;
+            return false;
+        }
+        System.Collections.IEnumerator CaptureGuide()
+        {
+            var rig=new GameObject("Камера памятки");
+            rig.transform.SetParent(transform,false);
+            var camera=rig.AddComponent<Camera>();
+            camera.enabled=false;
+            var closet=map.tutorialCloset;
+            Transform trap=null;
+            RenderTexture buffer=null;
+            try
+            {
+                camera.CopyFrom(view);
+                camera.enabled=false;
+                camera.depth=view.depth-1;
+                camera.allowHDR=camera.allowMSAA=false;
+                camera.nearClipPlane=.035f;
+                var lamp=rig.AddComponent<Light>();
+                lamp.type=LightType.Spot;
+                lamp.spotAngle=105;
+                lamp.innerSpotAngle=65;
+                lamp.range=6;
+                lamp.shadows=LightShadows.None;
+                lamp.color=new Color(1,.92f,.8f);
+                int height=GameGraphics.Lightweight?224:320;
+                for(int i=0;i<guideShots.Length;i++)
+                {
+                    var shotType=(Photo)i;
+                    if(!NeedPhoto(shotType))continue;
+                    bool wide=shotType==Photo.Gate || shotType==Photo.Trap && !hunter;
+                    int width=Mathf.RoundToInt(height*(wide?3.2f:1.59f));
+                    Vector3 from,at;
+                    float fov;
+                    switch(shotType)
+                    {
+                        case Photo.Closet:
+                            closet.Open(74);
+                            from=closet.root.TransformPoint(-.48f,1.14f,2.52f);
+                            at=closet.root.TransformPoint(0,1.01f,0);
+                            fov=56;
+                            break;
+                        case Photo.Bed:
+                            closet.Open(0);
+                            from=home+new Vector3(-3.53f,4.48f,1.53f);
+                            at=home+new Vector3(-5.65f,4.3f,.91f);
+                            fov=46;
+                            break;
+                        case Photo.Trap:
+                            trap=map.GuideTrap();
+                            at=trap.position+Vector3.up*.046f;
+                            from=at+new Vector3(.19f,.6f,-.53f);
+                            fov=50;
+                            break;
+                        case Photo.Hunter:
+                            trap.gameObject.SetActive(false);
+                            at=hunter.Actor.position+Vector3.up*(Intro?.95f:1.15f);
+                            from=at+hunter.Actor.forward*1.77f+Vector3.up*.14f;
+                            fov=66;
+                            break;
+                        case Photo.Gate:
+                            trap.gameObject.SetActive(false);
+                            at=map.GateCenter+Vector3.up*1.15f;
+                            from=at+transform.forward*3.1f+Vector3.up*.29f;
+                            fov=47;
+                            break;
+                        case Photo.Sofa:
+                            at=home+SwampMap.SofaSeat+new Vector3(.43f,.34f,.13f);
+                            from=at+new Vector3(.53f,.91f,-.79f);
+                            fov=46;
+                            break;
+                        case Photo.Tools:
+                            at=transform.TransformPoint(map.brickBuilding+new Vector3(-2.87f,1.06f,-1.625f));
+                            from=at+new Vector3(.15f,.68f,1.34f);
+                            fov=48;
+                            break;
+                        case Photo.Power:
+                            var panel=map.GuidePanel;
+                            if(!panel)continue;
+                            at=panel.TransformPoint(0,1.25f,.1f);
+                            from=panel.TransformPoint(.37f,1.51f,1.94f);
+                            fov=52;
+                            break;
+                        case Photo.Drive:
+                            at=map.GateCenter+transform.TransformVector(1.34f,1.19f,.43f);
+                            from=at+transform.TransformVector(-.58f,.26f,1.27f);
+                            fov=47;
+                            break;
+                        case Photo.Kitchen:
+                            at=home+new Vector3(-2.1f,1.47f,10.33f);
+                            from=home+new Vector3(-1.3f,2.18f,8.35f);
+                            fov=54;
+                            break;
+                        case Photo.Porch:
+                            at=map.PorchCenter+Vector3.up*.96f;
+                            from=at+new Vector3(-.25f,.26f,-3.22f);
+                            fov=58;
+                            break;
+                        case Photo.Bench:
+                            at=transform.TransformPoint(map.brickBuilding+new Vector3(-2.44f,1.04f,1.16f));
+                            from=at+new Vector3(-.3f,.62f,-1.57f);
+                            fov=55;
+                            break;
+                        default:
+                            at=transform.TransformPoint(map.wellPosition)+Vector3.up*.87f;
+                            from=at+new Vector3(2.1f,.84f,-1.6f);
+                            fov=57;
+                            break;
+                    }
+                    lamp.intensity=shotType switch
+                    {
+                        Photo.Trap=>.85f,Photo.Gate or Photo.Porch or Photo.Well=>16f,
+                        Photo.Sofa or Photo.Drive=>2.3f,_=>5f
+                    };
+                    rig.transform.SetPositionAndRotation(from,Quaternion.LookRotation(at-from));
+                    buffer=RenderTexture.GetTemporary(width,height,24,RenderTextureFormat.ARGB32);
+                    camera.targetTexture=buffer;
+                    camera.aspect=(float)width/height;
+                    camera.fieldOfView=fov;
+                    camera.enabled=true;
+                    yield return null;
+                    camera.enabled=false;
+                    camera.targetTexture=null;
+                    var shot=new RenderTexture(width,height,0,RenderTextureFormat.ARGB32);
+                    guideShots[i]=shot;
+                    var active=RenderTexture.active;
+                    try { Graphics.Blit(buffer,shot); }
+                    finally { RenderTexture.active=active; }
+                    RenderTexture.ReleaseTemporary(buffer);
+                    buffer=null;
+                }
+            }
+            finally
+            {
+                rig.SetActive(false);
+                camera.targetTexture=null;
+                if(buffer)RenderTexture.ReleaseTemporary(buffer);
+                if(closet?.root)closet.Open(0);
+                if(trap){trap.gameObject.SetActive(false);Destroy(trap.gameObject);}
+                Destroy(rig);
+            }
         }
 
         internal void StartPlaying()
@@ -134,34 +315,37 @@ namespace EscapeFromSahur
             {
                 case 0:
                     guideTitle=T("Где спрятаться","Find cover");
-                    guideBody=T("В спальне подойдите к шкафу спереди или к кровати сбоку. Наведите прицел и нажмите «Спрятаться» или E.\n\nДождитесь, пока шаги удалятся. Чтобы выйти, нажмите ту же кнопку.",
-                        "Face the wardrobe or stand beside the bed. Aim at it and tap Hide or press E.\n\nWait until the footsteps fade. Use the same button to come out.");
+                    guideBody=T("Наведитесь на шкаф или кровать и нажмите «Спрятаться».",
+                        "Aim at a wardrobe or bed and tap Hide.");
                     break;
                 case 1:
                     guideTitle=T("Сахур и капканы","Sahur and traps");
-                    guideBody=T("Сахур слышит шум и продолжает погоню за углом. Если он заметил вас рядом с укрытием, то подойдёт и осмотрится.\n\nПопали в капкан? Посмотрите вниз и быстро нажимайте на экран или E, пока круг не заполнится. Сахур уже бежит на звук.",
-                        "Sahur follows noise and keeps chasing around corners. If he saw you near cover, he will come and look around.\n\nCaught in a trap? Look down and tap rapidly or press E repeatedly until the ring fills. Sahur is on his way.");
+                    guideBody=T("Чтобы выбраться из капкана, посмотрите вниз и быстро нажимайте на экран.",
+                        "Look down and tap rapidly to escape the trap before Sahur arrives.");
                     break;
                 case 2:
                     guideTitle=T("Как сбежать","How to escape");
-                    guideBody=T("За пять ночей откройте ворота. Начните с синего ключа на диване в зале. Ищите блики в ящиках, шкафах и на полках.\n\nСбейте доски молотком, перекусите цепи и откройте замок. Установите предохранитель из машины в щиток. Включите привод слева от ворот.",
-                        "Open the gate within five nights. Start with the blue key on the hall sofa. Look for glints in drawers, cabinets and on shelves.\n\nKnock off the boards, cut the chains and unlock the gate. Fit the car fuse in the power box, then use the drive on the left gatepost.");
+                    guideBody=T("Снимите доски, цепи и замок, подайте питание и включите привод слева.",
+                        "Remove the boards, chains and lock, restore power and use the switch on the left.");
                     break;
                 default:
                     if(Campaign && index==3)
                     {
                         guideTitle=T("Записка на схеме ворот","Note on the gate plan");
+                        pagePhoto=Photo.Sofa;
                         guideBody=map.Journal();
                     }
                     else if(Campaign && index<4+map.ObjectivePages)
                     {
                         guideTitle=T("План побега","Escape plan");
+                        pagePhoto=index switch {4=>Photo.Tools,5=>Photo.Power,_=>Photo.Drive};
                         guideBody=map.Objectives(index-4);
                     }
                     else
                     {
                         string id=P.notes[index-(Campaign?4+map.ObjectivePages:3)];
                         guideTitle=T("Записка  ·  ","Note  ·  ")+id;
+                        pagePhoto=NotePhoto(id);
                         guideBody=Texts.Note(id);
                     }
                     break;
@@ -218,13 +402,36 @@ namespace EscapeFromSahur
 
         void DrawGuidePages()
         {
-            Letter(new Rect(300,16,680,78),T("ПАМЯТКА","SURVIVAL GUIDE"),39,MenuVisuals.Paper);
+            Letter(new Rect(300,16,680,78),guideTitle,39,MenuVisuals.Paper);
             Letter(new Rect(988,16,234,78),guideNumber,32,MenuVisuals.Muted);
             float x=48+pageShift;
             Fill(new Rect(x,108,1184,437),MenuVisuals.Surface);
             Fill(new Rect(x,108,1184,5),MenuVisuals.Crimson);
-            Letter(new Rect(x+42,124,1100,84),guideTitle,51,MenuVisuals.Gold,false);
-            Letter(new Rect(x+54,213,1076,310),guideBody,36,MenuVisuals.Paper,false);
+            if(guideIndex<3)
+            {
+                int first=guideIndex*2;
+                var left=guideShots[first];
+                var right=first<4?guideShots[first+1]:null;
+                bool pair=right && right.IsCreated();
+                if(left && left.IsCreated())
+                {
+                    GUI.DrawTexture(new Rect(x,113,pair?588:1184,370),left,ScaleMode.ScaleToFit);
+                    if(pair)GUI.DrawTexture(new Rect(x+596,113,588,370),right,ScaleMode.ScaleAndCrop);
+                    Letter(new Rect(x+12,483,1160,62),guideBody,33,MenuVisuals.Paper,false);
+                }
+                else Letter(new Rect(x+52,155,1080,330),guideBody,45,MenuVisuals.Paper,false);
+            }
+            else
+            {
+                var photo=guideShots[(int)pagePhoto];
+                if(!photo || !photo.IsCreated())photo=guideShots[(int)Photo.Gate];
+                if(photo && photo.IsCreated())
+                {
+                    GUI.DrawTexture(new Rect(x,113,644,432),photo,ScaleMode.ScaleAndCrop);
+                    Letter(new Rect(x+668,129,492,400),guideBody,32,MenuVisuals.Paper,false);
+                }
+                else Letter(new Rect(x+54,134,1076,386),guideBody,36,MenuVisuals.Paper,false);
+            }
             if(guideIndex>0)Panel(Earlier,T("Предыдущая","Previous"),false,32);
             float step=Mathf.Min(38,390f/guideCount);
             for(int i=0;i<guideCount;i++)
@@ -250,6 +457,8 @@ namespace EscapeFromSahur
             Screen.sleepTimeout=previousSleepTimeout;
             if(lettering) Destroy(lettering);
             if(stickTicks)Destroy(stickTicks);
+            foreach(var shot in guideShots)
+                if(shot){shot.Release();Destroy(shot);}
 
             Time.timeScale=1;
             AudioListener.pause=false;

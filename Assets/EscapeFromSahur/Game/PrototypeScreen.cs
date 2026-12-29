@@ -68,6 +68,7 @@ namespace EscapeFromSahur
             ApplySafe();
             Canvas.ForceUpdateCanvases();
             Render();
+            ScreenTransition.MenuReady(gameObject);
 
         }
         void ApplySafe()
@@ -79,7 +80,7 @@ namespace EscapeFromSahur
         }
         void Update()
         {
-            if(!menu) return;
+            if(!menu || ScreenTransition.Busy) return;
             if(Screen.safeArea!=lastSafe) { ApplySafe(); Canvas.ForceUpdateCanvases(); Render(); }
             if(fade) fade.alpha=Mathf.MoveTowards(fade.alpha,1,Time.unscaledDeltaTime*5);
             if(!loading && !dialog && !PlayerProfile.error && Today>P.day) { P.Calendar(); Render(); }
@@ -245,7 +246,7 @@ namespace EscapeFromSahur
             if(continuing)modeId=saved.mode;
             if(Restricted || continuing)supplies=0;
             loading=true; screen.GetComponent<CanvasGroup>().interactable=false;
-            ScreenTransition.Open(gameObject,nextScene,false,continuing,()=>{
+            ScreenTransition.Open(gameObject,nextScene,failed:()=>{
                 loading=false; resume=null; Render();Toast(T("Не удалось открыть уровень. Повторите попытку.","Unable to open the level. Please try again."));
             });
         }

@@ -192,7 +192,7 @@ namespace EscapeFromSahur
                     {
                         started=false;
                         PrototypeScreen.resume=null;
-                        ScreenTransition.Open(gameObject,"Manor",true,false,()=>started=true);
+                        ScreenTransition.Open(gameObject,"Manor",failed:()=>started=true);
                     }
                     if(pausePage==2)
                     {
@@ -210,10 +210,10 @@ namespace EscapeFromSahur
                     return;
                 }
                 if(paused) for(int i=0;i<3;i++) if(Side(i).Contains(p)) { pausePage=i+1; return; }
-                if(Back.Contains(p)) { Checkpoint(); started=false; ScreenTransition.Open(gameObject,"Frontend",false,false,()=>started=true); }
+                if(Back.Contains(p)) { Checkpoint(); started=false; ScreenTransition.Open(gameObject,"Frontend",showAd:won || lost,failed:()=>started=true); }
                 else if(Main.Contains(p))
                 {
-                    if(won || lost) { started=false; PrototypeScreen.prepare=true; ScreenTransition.Open(gameObject,"Frontend",false,false,()=>started=true); }
+                    if(won || lost) { started=false; PrototypeScreen.prepare=true; ScreenTransition.Open(gameObject,"Frontend",showAd:true,failed:()=>started=true); }
                     else { paused=false; CursorMode(); }
                 }
                 return;

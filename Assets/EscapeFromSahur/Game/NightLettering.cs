@@ -6,9 +6,17 @@ namespace EscapeFromSahur
     // numerals with tapered, dry strokes once per scene.
     internal static class NightLettering
     {
-        internal static Texture2D Make(int night)
+        static Texture2D gameLabel,adLabel;
+        internal static Texture2D Loading(bool ad)
         {
-            const int width=924,height=190;
+            if(ad)return adLabel?adLabel:adLabel=Make(0,"ЗАГРУЗКА РЕКЛАМЫ");
+            return gameLabel?gameLabel:gameLabel=Make(0,"ЗАГРУЗКА ИГРЫ");
+        }
+
+        internal static Texture2D Make(int night,string caption=null)
+        {
+            int width=caption==null?924:caption.Length*77+40;
+            const int height=190;
             var pixels=new Color32[width*height];
             var random=new System.Random(179);
             int x=106;
@@ -48,6 +56,38 @@ namespace EscapeFromSahur
                     case 5:Stroke(71,0,7,3,4,64,26,54,50,59,66,81,62,116,43,137,14,134,-1,118);break;
                 }
             }
+            Texture2D Finish()
+            {
+                var texture=new Texture2D(width,height,TextureFormat.RGBA32,false);
+                texture.wrapMode=TextureWrapMode.Clamp;
+                texture.SetPixels32(pixels);
+                texture.Apply(false,true);
+                return texture;
+            }
+            if(caption!=null)
+            {
+                x=23;
+                scale=.86f;
+                foreach(char ch in caption)
+                {
+                    switch(ch)
+                    {
+                        case 'З':Digit(3);break;
+                        case 'А':Stroke(0,144,31,2,68,144);Stroke(13,93,56,90);break;
+                        case 'Г':Stroke(2,144,4,0,70,2);break;
+                        case 'Р':Stroke(3,144,4,0,44,0,66,16,63,53,43,72,3,73);break;
+                        case 'У':Stroke(0,1,34,81);Stroke(69,0,12,145);break;
+                        case 'К':Stroke(4,0,3,146);Stroke(69,0,6,79);Stroke(28,55,70,143);break;
+                        case 'И':Stroke(1,0,3,138,67,0,67,141);break;
+                        case 'Ы':Stroke(2,0,2,142,31,142,45,129,46,93,34,76,2,73);Stroke(68,0,68,144);break;
+                        case 'Е':Stroke(68,1,5,0,2,141,68,143);Stroke(4,69,55,66);break;
+                        case 'Л':Stroke(0,143,12,131,20,2,64,0,68,145);break;
+                        case 'М':Stroke(0,144,4,0,34,86,67,0,69,145);break;
+                    }
+                    x+=77;
+                }
+                return Finish();
+            }
             Stroke(3,0,1,144);Stroke(68,-3,66,141);Stroke(-3,68,73,63);
             x+=75;
             Stroke(37,0,16,6,3,34,0,80,7,117,24,137,45,135,63,111,70,63,64,19,51,3,29,0);
@@ -66,10 +106,7 @@ namespace EscapeFromSahur
             x+=108;
             scale=1;
             Digit(5);
-            var texture=new Texture2D(width,height,TextureFormat.RGBA32,false);
-            texture.SetPixels32(pixels);
-            texture.Apply(false,true);
-            return texture;
+            return Finish();
         }
     }
 }

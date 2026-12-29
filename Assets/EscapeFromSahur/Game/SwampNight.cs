@@ -283,7 +283,7 @@ namespace EscapeFromSahur
                     ShowEscape();
                     if(elapsed>=VictoryTitle+3)
                     {
-                        ScreenTransition.Open(gameObject,"Frontend",failed:()=>elapsed=VictoryTitle);
+                        ScreenTransition.Open(gameObject,"Frontend",showAd:true,failed:()=>elapsed=VictoryTitle);
                     }
                     return true;
                 case Phase.Caught:
@@ -311,7 +311,7 @@ namespace EscapeFromSahur
             bool over=Night>=5;
             Night=over?1:Night+1;
             Debug.Log($"[Swamp] Leaving night {previous}, loading {(over?"menu":Night.ToString())}");
-            ScreenTransition.Open(gameObject,over?"Frontend":"Manor",failed:()=>{
+            ScreenTransition.Open(gameObject,over?"Frontend":"Manor",showAd:previous==1 || over,failed:()=>{
                 Night=previous;
                 if(finale!=null)
                 {

@@ -145,6 +145,8 @@ Packages/packages-lock.json linguist-generated
 
 # Compiled Dynamic Library
 *.dll                   lfs
+Assets/Firebase/Plugins/x86_64/*.bundle lfs
+Assets/Firebase/m2repository/**/*.srcaar lfs
 *.pdb                   lfs
 *.so                    lfs
 

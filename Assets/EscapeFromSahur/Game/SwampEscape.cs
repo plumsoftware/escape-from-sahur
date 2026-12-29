@@ -33,6 +33,7 @@ namespace EscapeFromSahur
         {
             if(!Available(id) || !P.ChangeStock(id,-1) || !P.Save())return false;
             run.consumed|=1<<id;
+            GameTelemetry.Track("supply_used",item:id);
             return true;
         }
 

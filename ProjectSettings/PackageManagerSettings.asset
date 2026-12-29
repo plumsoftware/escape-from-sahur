@@ -37,6 +37,10 @@ MonoBehaviour:
     m_Url: https://package.openupm.com
     m_Scopes:
     - com.yandex.mobileads
+    - com.yandex.mobileads-inmobi-mediation
+    - com.yandex.mobileads-mintegral-mediation
+    - com.yandex.mobileads-mytarget-mediation
+    - com.yandex.mobileads-vungle-mediation
     m_IsDefault: 0
     m_IsUnityRegistry: 0
     m_Capabilities: 0
@@ -50,7 +54,7 @@ MonoBehaviour:
     m_Modified: 0
     m_ErrorMessage: 
     m_UserModificationsEntityId:
-      m_rawData: 1099511639391
+      m_rawData: 1099511639388
     m_OriginalEntityId:
-      m_rawData: 1099511639390
+      m_rawData: 1099511639386
   m_LoadAssets: 0

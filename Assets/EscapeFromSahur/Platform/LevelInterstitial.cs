@@ -59,6 +59,7 @@ namespace EscapeFromSahur
                         if(id!=request)return;
                         loading=false;
                         Debug.LogWarning("[Interstitial] "+failure.Message);
+                        GameTelemetry.Track("interstitial_load_failed");
                     });
             }
             catch(Exception e) { Debug.LogWarning(e.Message); loading=false; }
@@ -100,6 +101,7 @@ namespace EscapeFromSahur
         {
             if(sender!=ad || !displaying || shown) return;
             shown=true;
+            GameTelemetry.Track("interstitial_shown");
             PlayerPrefs.SetString(LastShownKey,DateTime.UtcNow.Ticks.ToString());
             PlayerPrefs.Save();
         }

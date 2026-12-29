@@ -112,3 +112,9 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Local Firebase configuration and SDK-generated desktop copy
+/Assets/google-services.json
+/Assets/google-services.json.meta
+/Assets/StreamingAssets/google-services-desktop.json*
+/Assets/Plugins/Android/FirebaseApp.androidlib/res/values/google-services.xml*

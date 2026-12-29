@@ -104,6 +104,7 @@ namespace EscapeFromSahur
         {
             if((phase!=Phase.Play && phase!=Phase.Hide) || !Campaign) return;
             Change(Phase.Caught);
+            GameTelemetry.Track("player_caught",PrototypeScreen.modeId,Night);
             restoreTorch=torch.enabled;
             torch.enabled=false;
             captureLight=new GameObject("Capture light").AddComponent<Light>();
@@ -209,6 +210,7 @@ namespace EscapeFromSahur
         void Escape()
         {
             victoryCoins=map.FinishCampaign(true);
+            GameTelemetry.Track("run_won",PrototypeScreen.modeId,Night);
             Change(Phase.Escaped);
             // The victory shot moves six metres away from the porch.
             RenderSettings.fogEndDistance=Mathf.Max(9,RenderSettings.fogEndDistance);
@@ -315,6 +317,7 @@ namespace EscapeFromSahur
                     if(Night==map.Nights && elapsed>=ContactTime+.55f)
                     {
                         map.FinishCampaign(false);
+                        GameTelemetry.Track("run_lost",PrototypeScreen.modeId,Night);
                         finale=new SwampMap.Finale(map,hunter.Actor);
                         Change(Phase.Finale);
                         captureLight.intensity=1.5f;

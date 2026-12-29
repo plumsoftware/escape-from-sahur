@@ -315,6 +315,8 @@ namespace EscapeFromSahur
 
         internal void StartPlaying()
         {
+            if(!Campaign || Intro)GameTelemetry.Track("run_started",PrototypeScreen.modeId,Night);
+            if(Campaign)GameTelemetry.Track("night_started",PrototypeScreen.modeId,Night);
             if(Campaign && Night==6)map.Consume(ExtraNight);
             if(!P.survivalGuideRead || Intro && (map.Available(Alarm) || map.Available(StunGun)))OpenGuide(true);
             else SetPage(Page.Walk);

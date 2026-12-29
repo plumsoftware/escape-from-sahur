@@ -138,7 +138,9 @@ namespace EscapeFromSahur
             if(i<0 || i>=Prices.Length || shards<Price(i))return false;
             shards-=Price(i);
             ChangeStock(i,1);
-            return Save();
+            if(!Save())return false;
+            GameTelemetry.Track("supply_bought",item:i);
+            return true;
         }
         internal void Unlock(string id)
         {

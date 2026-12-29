@@ -40,7 +40,7 @@ namespace EscapeFromSahur
         bool trackingCover;
         internal void Hear(Vector3 source,float radius,bool alarm=false)
         {
-            if(Stunned || Scripted || !agent || !agent.isOnNavMesh ||
+            if(trapAlarm || Stunned || Scripted || !agent || !agent.isOnNavMesh ||
                PrototypeScreen.modeId is "free" or "ghost" ||
                (!alarm && (investigating || pendingNoise && loudNoise || PrototypeScreen.modeId=="easy")) ||
                (source-Actor.position).sqrMagnitude>radius*radius)return;
@@ -79,8 +79,10 @@ namespace EscapeFromSahur
                 patrolAttempt=0;
                 pause=blockedSince=stalled=0;
                 agent.speed=loudNoise?DifficultyStats.Chase(PrototypeScreen.modeId):1.42f;
-                break;
+                pendingNoise=false;
+                return;
             }
+            trapAlarm=false;
             pendingNoise=false;
         }
 
@@ -108,6 +110,7 @@ namespace EscapeFromSahur
 
         bool Catch()
         {
+            CancelPlacement();
             if(agent && agent.isOnNavMesh)
             {
                 agent.isStopped=true;
@@ -132,6 +135,7 @@ namespace EscapeFromSahur
         {
             if(!player || PrototypeScreen.modeId=="free") return false;
             if(!player.InCover && WithinReach())return Catch();
+            if(trapAlarm && player.Trapped)return false;
             if(Time.time<trackAt)return inspectingCover>0 && player.IsHidden && !player.Exiting;
             trackAt=Time.time+.15f;
             if(!player.InCover){witnessed=false;checkedCover=false;inspectingCover=0;coverSample=0;}
@@ -153,7 +157,8 @@ namespace EscapeFromSahur
                 {
                     if(inspectingCover==0)
                     {
-                        inspectingCover=Time.time+3;
+                        CancelPlacement();
+                        inspectingCover=Time.time+5;
                         pendingNoise=investigating=false;
                         agent.ResetPath();
                         agent.isStopped=true;
@@ -173,7 +178,7 @@ namespace EscapeFromSahur
                     !Physics.Linecast(Actor.position+Vector3.up,goal+Vector3.up,
                         Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) return Catch();
             }
-            pendingNoise=false;
+            trapAlarm=pendingNoise=false;
             // Keep checking visibility and capture even while reusing a valid path.
             if(agent.pathPending)return false;
             if(chasing && trackingCover==searching && (pursuitGoal-goal).sqrMagnitude<.0625f &&
@@ -293,7 +298,7 @@ namespace EscapeFromSahur
                 inspecting+=dt;
                 Actor.rotation=Quaternion.Euler(0,-38+65*Mathf.Sin(inspecting*2-1.1f),0);
                 rig.Pose(0,dt,-1);
-                if(inspecting>3.75f) { returning=true; waypoint=approach.Length-2; }
+                if(inspecting>5.75f) { returning=true; waypoint=approach.Length-2; }
                 return false;
             }
             waitDoor-=dt;

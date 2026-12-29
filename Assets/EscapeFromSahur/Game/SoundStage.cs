@@ -166,7 +166,7 @@ namespace EscapeFromSahur
                 :distance>0 && Physics.Linecast(listener.position,position,worldMask);
             v.filter.enabled=blocked;
             if(blocked) v.filter.cutoffFrequency=1400;
-            v.gain=cue.gain*(blocked?.47f:1);
+            v.gain=cue.gain*(blocked?.47f:1)*(footstepRadius>0?1.15f:1f);
             if(key.StartsWith("Threat.capture") && (!PlayerProfile.P.flashes || !PlayerProfile.P.motion)) v.gain*=.36f;
             src.volume=Volume(v,channel);
             src.Play();

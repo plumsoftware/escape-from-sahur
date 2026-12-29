@@ -19,7 +19,7 @@ namespace EscapeFromSahur
         const float SeatedBend=80f,Thigh=.36f;
         internal static float SeatReach=>Thigh*Mathf.Sin(SeatedBend*Mathf.Deg2Rad);
 
-        internal Material Bind(Material template=null,int night=1)
+        internal Material Bind(Material template=null,int night=1,bool canSetTraps=false)
         {
             wood=new Material(template?template:transform.Find("Harness").GetComponent<Renderer>().sharedMaterial);
             var albedo=Resources.Load<Texture2D>("SahurWood");
@@ -84,21 +84,15 @@ namespace EscapeFromSahur
             body.rootBone=transform;
             body.sharedMaterial=wood;
             if(night>=3)NightEyes(body,vertices,triangles,night>=4);
-            mesh.UploadMeshData(night!=5);
+            if(canSetTraps)PrepareArms(arms);
+            mesh.UploadMeshData(!canSetTraps && night!=5);
             body.localBounds=new Bounds(Vector3.up*1.35f,new Vector3(3.6f,3.8f,3.8f));
             return wood;
         }
 
-        int[] patrolFaces;
-        internal void HoldShotgun(bool armed)
+        int[] patrolFaces,bodyFaces;
+        void PrepareArms(byte[] mask)
         {
-            if(!armed)
-            {
-                if(patrolFaces!=null)mesh.SetTriangles(patrolFaces,0);
-                patrolFaces=null;
-                return;
-            }
-            var mask=Resources.Load<TextAsset>("SahurArms").bytes;
             patrolFaces=mesh.GetTriangles(0);
             var body=new System.Collections.Generic.List<int>(patrolFaces.Length);
             for(int i=0;i<patrolFaces.Length;i+=3)
@@ -107,7 +101,24 @@ namespace EscapeFromSahur
                 if(mask[a]!=0 || mask[b]!=0 || mask[c]!=0)continue;
                 body.Add(a);body.Add(b);body.Add(c);
             }
-            mesh.SetTriangles(body,0);
+            bodyFaces=body.ToArray();
+        }
+        internal void HoldShotgun(bool armed)
+        {
+            if(bodyFaces==null)PrepareArms(Resources.Load<TextAsset>("SahurArms").bytes);
+            mesh.SetTriangles(armed?bodyFaces:patrolFaces,0,false);
+        }
+
+        internal Vector3 TrapShoulder(int side)=>joints[side<0?1:3].position;
+        internal void Kneel(float bend,float reach)
+        {
+            float lean=22*bend+34*reach;
+            joints[0].localPosition=rest+new Vector3(-.045f,-.35f,-.045f)*bend;
+            joints[0].localRotation=Quaternion.Euler(lean,0,0);
+            joints[4].localRotation=Quaternion.Euler(-lean,0,0);
+            joints[5].localRotation=Quaternion.Euler(-lean-86*bend,0,0);
+            joints[6].localRotation=Quaternion.Euler(88*bend,0,0);
+            joints[7].localRotation=Quaternion.Euler(86*bend,0,0);
         }
 
         internal Material Wood=>wood;

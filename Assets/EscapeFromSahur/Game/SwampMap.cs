@@ -31,6 +31,7 @@ namespace EscapeFromSahur
         {
             public Transform root,left,right;
             public bool bed;
+            internal Drawer pocket;
 
             public void Open(float angle)
             {
@@ -70,6 +71,8 @@ namespace EscapeFromSahur
             box.center=new Vector3(0,1.07f,0);
             box.size=new Vector3(1.02f,2.14f,.54f);
             wardrobes.Add(box,cabinet);
+            cabinet.pocket=new Drawer{cabinet=root,hideout=true};
+            RegisterTray(cabinet.pocket,new Vector3(.25f,.26f,.08f),false);
             if(tutorialCloset==null) tutorialCloset=cabinet;
         }
 
@@ -536,8 +539,8 @@ namespace EscapeFromSahur
             Well();
             Place(17,"Уличный туалет",new Vector3(-13,0,11.5f),155);
             var hut=yard.Find("Уличный туалет");
-            MetalCabinet(yard.InverseTransformPoint(hut.TransformPoint(-.48f,.08f,.18f)),245,.84f,false);
-            PlaceWardrobe(brickBuilding+new Vector3(-4.48f,0,0),90);
+            MetalCabinet(yard.InverseTransformPoint(hut.TransformPoint(-.48f,.084f,.18f)),245,.84f,false,inHut:true);
+            PlaceWardrobe(brickBuilding+new Vector3(-4.48f,.027f,0),90);
             MarshPlants();
             ScatterLitter();
             Perimeter();
@@ -594,6 +597,7 @@ namespace EscapeFromSahur
             coldDoor=fridgeDoor=freezerDoor=null;
             trayItems.Clear();
             looseDoors.Clear();
+            cabinetItems.Clear();
             glints.Clear();
             sparklingItems.Clear();
             sparkleMesh=null;

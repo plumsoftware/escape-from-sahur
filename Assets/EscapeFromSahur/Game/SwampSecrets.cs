@@ -23,6 +23,7 @@ namespace EscapeFromSahur
         readonly System.Collections.Generic.List<Transform> sparklingItems=new();
         Mesh sparkleMesh;
         Material sparkleMaterial;
+        const float GlintBoost=1.75f;
         void Highlight(Transform root,bool pickup=false)
         {
             if(pickup)sparklingItems.Add(root);
@@ -33,7 +34,7 @@ namespace EscapeFromSahur
                 owned.Add(m);
                 m.EnableKeyword("_EMISSION");
                 var glow=pickup?new Color(.22f,.17f,.095f):new Color(.095f,.074f,.046f);
-                m.SetColor("_EmissionColor",m.GetColor("_EmissionColor")+glow);
+                m.SetColor("_EmissionColor",m.GetColor("_EmissionColor")+glow*GlintBoost);
                 renderer.sharedMaterial=m;
                 glints.Add(renderer);
             }
@@ -52,7 +53,7 @@ namespace EscapeFromSahur
                     triangles=new[]{8,0,1,8,1,2,8,2,3,8,3,4,8,4,5,8,5,6,8,6,7,8,7,0}};
                 sparkleMesh.RecalculateNormals();
                 owned.Add(sparkleMesh);
-                sparkleMaterial=Finish(new Color(1,.9f,.62f),3f);
+                sparkleMaterial=Finish(new Color(1,.9f,.62f),3f*GlintBoost);
             }
             var eye=camera.transform;
             foreach(var item in sparklingItems)
@@ -81,7 +82,7 @@ namespace EscapeFromSahur
                 if(!r)continue;
                 if(!fading || hand && r.transform.IsChildOf(hand)){r.SetPropertyBlock(null);continue;}
                 if(!r.isVisible)continue;
-                flash.SetColor(EmissionColor,r.sharedMaterial.GetColor(EmissionColor)+MenuVisuals.Paper*amount);
+                flash.SetColor(EmissionColor,r.sharedMaterial.GetColor(EmissionColor)+MenuVisuals.Paper*(amount*GlintBoost));
                 r.SetPropertyBlock(flash);
             }
         }

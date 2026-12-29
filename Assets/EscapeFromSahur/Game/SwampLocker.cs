@@ -19,12 +19,12 @@ namespace EscapeFromSahur
         void SpareCabinets()
         {
             MetalCabinet(new Vector3(19.31f,.055f,-12.99f),-90,1,false);
-            MetalCabinet(new Vector3(LeftFence+.39f,0,9),90,1,false);
-            MetalCabinet(new Vector3(5,0,Back-.39f),180,1,false);
+            MetalCabinet(new Vector3(LeftFence+.39f,.018f,9),90,1,false,true);
+            MetalCabinet(new Vector3(5,.018f,Back-.39f),180,1,false,true);
             if(Exploring)MetalCabinet(new Vector3(19.31f,.055f,-4.05f),-90,1.92f,false);
         }
 
-        Transform MetalCabinet(Vector3 position,float yaw,float width,bool locked)
+        Transform MetalCabinet(Vector3 position,float yaw,float width,bool locked,bool outdoor=false,bool inHut=false)
         {
             var root=Node("Металлический шкаф",yard,position,yaw);
             var pivot=Node("Створка",root,new Vector3(-.25f*width,0,.25f));
@@ -36,6 +36,8 @@ namespace EscapeFromSahur
                 Visual(piece,part.mesh,part.mat);
             }
             var steel=Finish(new Color(.18f,.21f,.21f));
+            if(outdoor)
+                Block(root,new Vector3(0,-.01f,0),new Vector3(.46f*width,.024f,.46f),steel);
             foreach(float y in new[]{.74f,1.24f})
                 Block(root,new Vector3(0,y,0),new Vector3(.49f*width,.026f,.49f),steel);
             if(!physics)return root;
@@ -49,6 +51,9 @@ namespace EscapeFromSahur
             body.isKinematic=true;
             if(!locked)
             {
+                var shelf=new Drawer{cabinet=root,inHut=inHut,outdoor=outdoor};
+                RegisterTray(shelf,new Vector3(0,.78f,.09f),false);
+                cabinetItems.Add(pivot,shelf);
                 looseDoors.Add(faceBox,pivot);
                 foreach(var c in root.GetComponents<Collider>())looseDoors[c]=pivot;
                 return root;
@@ -89,6 +94,8 @@ namespace EscapeFromSahur
             if(use)
             {
                 pivot.localRotation=Quaternion.Euler(0,open?0:-108,0);
+                if(cabinetItems.TryGetValue(pivot,out var shelf) && shelf.contents && !shelf.taken)
+                    shelf.contents.gameObject.SetActive(!open);
                 SoundStage.Play(open?"Closet.Close":"Closet.Open",pivot.position);
             }
             return true;

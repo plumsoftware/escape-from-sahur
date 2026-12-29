@@ -5,6 +5,7 @@ namespace EscapeFromSahur
     public sealed partial class SwampMap
     {
         AudioSource carAlarm;
+        Transform garageCar;
         Vector3 garageApproach;
 
         internal void TryCarAlarm(HingeJoint door,SwampPatrol hunter)
@@ -112,6 +113,7 @@ namespace EscapeFromSahur
                 drawerRoot=t;
                 toolDrawer=new Drawer{body=body,travel=.23f};
                 drawers.Add(body,toolDrawer);
+                if(PrototypeScreen.modeId!="nightmare")RegisterTray(toolDrawer,new Vector3(-.51f,.956f,-.265f),false);
             }
 
             foreach(var position in new[]{new Vector3(1.75f,.06f,-1.72f),new Vector3(-1,.06f,5.64f)})
@@ -136,6 +138,7 @@ namespace EscapeFromSahur
         void GarageCar(Transform block,float center)
         {
             var car=Node("Брошенная машина",block,new Vector3(.99f,.055f,center),180);
+            garageCar=car;
             if(physics)
             {
                 garageApproach=block.TransformPoint(4.5f,0,center);
@@ -155,7 +158,11 @@ namespace EscapeFromSahur
                 if(!physics) continue;
                 if(p.leaf==0)
                 {
-                    Box(t,new Vector3(0,.258f,0),new Vector3(4.02f,.516f,1.34f));
+                    // Leave the passenger cushion accessible from the open right door.
+                    Box(t,new Vector3(0,.17f,0),new Vector3(4.02f,.34f,1.34f));
+                    Box(t,new Vector3(-1.205f,.428f,0),new Vector3(1.61f,.176f,1.34f));
+                    Box(t,new Vector3(1.115f,.428f,0),new Vector3(1.79f,.176f,1.34f));
+                    Box(t,new Vector3(-.09f,.428f,-.25f),new Vector3(.62f,.176f,.84f));
                     continue;
                 }
                 var b=p.mesh.bounds;

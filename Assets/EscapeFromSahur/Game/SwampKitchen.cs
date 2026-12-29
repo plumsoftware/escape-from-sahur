@@ -11,6 +11,8 @@ namespace EscapeFromSahur
             public Rigidbody body;
             public bool open;
             public Transform contents;
+            public Transform cabinet;
+            public bool inHut,outdoor,hideout;
             public int id;
             public bool note,taken;
             public Vector3 itemPoint;
@@ -219,6 +221,7 @@ namespace EscapeFromSahur
         }
 
         readonly List<Drawer> trays=new();
+        readonly Dictionary<Transform,Drawer> cabinetItems=new();
         readonly Dictionary<Collider,Drawer> trayItems=new();
         void RegisterTray(Drawer tray,Vector3 point,bool clue)
         {
@@ -228,15 +231,56 @@ namespace EscapeFromSahur
             trays.Add(tray);
         }
 
+        bool PlaceStorageKey()
+        {
+            var rng=new System.Random(run.seed ^ 3341);
+            if(rng.Next(4)==0)return false;
+            // Reserve the PIN slot and avoid the hut behind the violet lock.
+            var options=trays.FindAll(t=>!t.note && !t.hideout && !(t.inHut && Hard));
+            if(options.Count==0)return false;
+            var tray=options[rng.Next(options.Count)];
+            var parent=tray.cabinet?tray.cabinet:tray.body.transform;
+            var slot=Node("Место ключа",parent,tray.itemPoint);
+            tray.contents=slot;
+            slot.gameObject.SetActive(false);
+            var (ru,en)=tray.outdoor?("Шкаф у забора","Locker by the fence"):
+                tray.inHut?("Шкаф в будке","Locker in the hut"):
+                tray.cabinet?("Незапертый шкаф в гараже","Unlocked garage locker"):
+                tray==toolDrawer?("Ящик стола в гараже","Garage table drawer"):
+                kitchenTop.Contains(tray)?("Ящик на кухне","Kitchen drawer"):
+                ("Ящик комода в доме","Dresser drawer in the house");
+            Item(Gear.Green,Gear.None,slot,Vector3.zero,ru,en);
+            return true;
+        }
+
         void FillTrays()
         {
             if(Exploring)StockFridgeWithKeyOrBattery();
+            var rng=new System.Random(Exploring?Random.Range(1,10000000):run.seed ^ 12347);
             foreach(var tray in trays)
             {
+                bool stock=rng.Next(3)==0;
+                if(tray.contents)continue;
                 tray.note&=lockerPin!=null;
-                if(!tray.note && (tray.id%3!=1 || !Exploring && run.cells.Contains(tray.id)))continue;
-                FillTray(tray,tray.body.transform);
+                if(!tray.note && (!stock || !Exploring && run.cells.Contains(tray.id)))continue;
+                FillTray(tray,tray.cabinet?tray.cabinet:tray.body.transform,tray.hideout);
             }
+        }
+
+        internal bool TakeWardrobeBattery(Wardrobe cabinet)
+        {
+            var tray=cabinet.pocket;
+            if(tray==null || !tray.contents || tray.taken || Charge>.5f)return false;
+            UseBattery(tray);
+            return true;
+        }
+
+        void UseBattery(Drawer tray)
+        {
+            Charge=1;
+            tray.taken=true;
+            if(!Exploring)run.cells.Add(tray.id);
+            tray.contents.gameObject.SetActive(false);
         }
 
         void FillTray(Drawer tray,Transform parent,bool visible=false)
@@ -267,10 +311,7 @@ namespace EscapeFromSahur
             }
             else
             {
-                Charge=1;
-                tray.taken=true;
-                if(!Exploring)run.cells.Add(tray.id);
-                tray.contents.gameObject.SetActive(false);
+                UseBattery(tray);
                 message=T("Новая батарея • заряд 100%","New battery • 100%");
             }
             SoundStage.Play("World.switch_click",hit.transform.position);

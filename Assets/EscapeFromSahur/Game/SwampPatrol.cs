@@ -39,7 +39,9 @@ namespace EscapeFromSahur
             actor.SetParent(walker,false);
             actor.localScale=Vector3.one*.855f;
             rig=actor.gameObject.AddComponent<SahurRig>();
-            rig.Bind(material,SwampWalk.Night);
+            bool traps=PrototypeScreen.modeId is not ("free" or "ghost");
+            rig.Bind(material,SwampWalk.Night,traps);
+            if(traps)trapKit=new SwampMap.TrapKit(map,rig);
 
             foreach(var hinge in GetComponentsInChildren<HingeJoint>())
                 if(hinge.transform.parent.name is "Старый особняк"
@@ -152,7 +154,13 @@ namespace EscapeFromSahur
                 if(!CompletePath(destination) || !agent.SetPath(route))return;
                 if(attempt<tour.Count)lastRoom=destination;
                 patrolAttempt=0;
-                if(rest){pause=1.1f;agent.isStopped=true;}
+                if(rest)
+                {
+                    pause=3.1f;
+                    agent.isStopped=true;
+                    if(trapKit!=null && player && !player.Trapped && trapKit.TryBegin(Rank,player.Feet))
+                        agent.updateRotation=false;
+                }
                 return;
             }
             patrolAttempt=0;
@@ -180,8 +188,9 @@ namespace EscapeFromSahur
         }
         internal void Stun()
         {
+            CancelPlacement();
             stunnedUntil=Time.time+8;
-            pendingNoise=false;
+            trapAlarm=pendingNoise=false;
             investigating=false;
             chasing=false;
             witnessed=false;
@@ -258,7 +267,17 @@ namespace EscapeFromSahur
                 SoundStage.SahurStep(agent.transform.position);
             if(Hunt()) return;
             if(pendingNoise && PathAvailable)InvestigateNoise();
+            if(trapAlarm && pendingNoise)return;
             CheckBedroom();
+            if(trapKit!=null && trapKit.Placing)
+            {
+                if(pause<=0)CancelPlacement();
+                else
+                {
+                    if(trapKit.Animate(Time.deltaTime))agent.updateRotation=true;
+                    return;
+                }
+            }
             if(pause>0)
             {
                 pause-=Time.deltaTime;
@@ -280,6 +299,7 @@ namespace EscapeFromSahur
                 if(blockedSince>2)
                 {
                     agent.ResetPath();
+                    trapAlarm=false;
                     ChooseRoute();
                     blockedSince=0;
                 }
@@ -296,7 +316,8 @@ namespace EscapeFromSahur
                 agent.ResetPath();
                 if(investigating)
                 {
-                    pause=1.45f;
+                    trapAlarm=false;
+                    pause=3.45f;
                     agent.isStopped=true;
                     return;
                 }
@@ -312,6 +333,7 @@ namespace EscapeFromSahur
             last=here;
             if(stalled>2)
             {
+                trapAlarm=false;
                 agent.ResetPath();
                 stalled=0;
                 ChooseRoute();
@@ -320,6 +342,7 @@ namespace EscapeFromSahur
 
         internal void StopAtEscape()
         {
+            CancelPlacement();
             Scripted=true;
             if(agent && agent.isOnNavMesh){agent.ResetPath();agent.isStopped=true;}
         }

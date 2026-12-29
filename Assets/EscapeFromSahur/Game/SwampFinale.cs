@@ -17,7 +17,7 @@ namespace EscapeFromSahur
             readonly BentArm[] arms=new BentArm[2];
 
             // Continuous tapered skin from the existing shoulder cut to the wrist.
-            sealed class BentArm
+            internal sealed class BentArm
             {
                 const int Sides=12;
                 static readonly float[] radius={.036f,.04f,.035f,.032f,.034f,.038f,.032f,.028f,.03f};

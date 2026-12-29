@@ -238,6 +238,8 @@ namespace EscapeFromSahur
                     pitch*(1-align)+peekPitch*close+6*Mathf.Sin(step*Mathf.PI),peekYaw*close,0);
                 if(previous<1 && hideTime==1 || leaving && hideTime==0)
                     DoorSound(false,root.position);
+                if(previous<1 && hideTime==1 && map.TakeWardrobeBattery(shelter))
+                    Say(T("Новая батарея • заряд 100%","New battery • 100%"));
             }
             if(leaving && hideTime==0)
             {
@@ -286,7 +288,7 @@ namespace EscapeFromSahur
                     }
             if(Campaign)
             {
-                map.HandVisible(phase==Phase.Play && shelter==null);
+                map.HandVisible(phase==Phase.Play && shelter==null && !Trapped);
                 map.UpdateDrawerItem();
 
             }
@@ -294,6 +296,11 @@ namespace EscapeFromSahur
             if(UpdateNight()) return;
             if(phase==Phase.Play)map.AmbientTick(view.transform.position);
             UpdateExposure();
+            if(Trapped)
+            {
+                Struggle(k,mouse);
+                return;
+            }
             bool use=k?.eKey.wasPressedThisFrame==true;
             bool lamp=k?.fKey.wasPressedThisFrame==true;
             bool squat=k?.cKey.wasPressedThisFrame==true;
@@ -401,6 +408,17 @@ namespace EscapeFromSahur
             Vector3 before=walker.transform.position;
             contacts.approach=walker.transform.TransformDirection(new Vector3(move.x,0,move.y))*speed;
             walker.Move((contacts.approach+Vector3.up*fall)*dt);
+            if(Campaign && phase==Phase.Play && hunter && walker.isGrounded)
+            {
+                caughtTrap=hunter.CheckTrap(Feet);
+                if(Trapped)
+                {
+                    releaseProgress=0;
+                    moveId=lookId=-1;
+                    stick=Vector2.zero;
+                    return;
+                }
+            }
             if(crouched && map.BehindFridge(Feet) && !P.awards.Contains("backstage"))
             {
                 P.awards.Add("backstage");
@@ -716,7 +734,12 @@ namespace EscapeFromSahur
             var old=GUI.matrix;
             GUI.matrix=Matrix4x4.TRS(new Vector3(Area.center.x-640*Scale,Screen.height-Area.center.y-360*Scale,0),
                 Quaternion.identity,Vector3.one*Scale);
-            if(page!=Page.Walk) DrawMenu(); else if(!DrawNight()) DrawWalk();
+            if(page!=Page.Walk) DrawMenu();
+            else if(!DrawNight())
+            {
+                if(Trapped)DrawTrap();
+                else DrawWalk();
+            }
             GUI.matrix=old;
         }
     }

@@ -216,12 +216,12 @@ namespace EscapeFromSahur
             }
             bool remoteOnDesk=rng.Next(2)==0;
             GarageKey(Gear.Remote,remoteOnDesk,Offset(.68f));
-            bool rear=rng.Next(2)==0;
-            Item(Gear.Fuse,Gear.Remote,yard,new Vector3(rear?16.93f:15.96f,.71f,-8.76f),
-                rear?"На заднем сиденье":"На переднем сиденье",rear?"Rear seat":"Front seat");
+            Item(Gear.Fuse,Gear.Remote,garageCar,new Vector3(-.08f,.371f,.49f),
+                "Переднее правое сиденье машины","Front right seat of the car");
 
             int location=rng.Next(3);
-            GarageKey(Gear.Green,!remoteOnDesk,Offset(.37f));
+            float greenOffset=Offset(.37f);
+            if(!PlaceStorageKey())GarageKey(Gear.Green,!remoteOnDesk,greenOffset);
             Vector3[] sites={new(RightFence-.42f,0,9),new(-13,0,Back-.42f),new(9,0,Back-.42f)};
             panelHint=location==0?T("У забора за гаражом","Fence beyond garage"):
                 location==1?T("Задний забор за будкой","Back fence beyond outhouse"):T("Задний забор за колодцем","Back fence beyond well");
@@ -573,8 +573,8 @@ namespace EscapeFromSahur
         {
             string note=T("На обороте схемы ворот чужой почерк. «Я спрятал синий ключ на диване в зале. Если услышишь сирену, не беги к воротам. Пережди в дальнем боксе. У тебя пять ночей».",
                 "On the gate diagram someone wrote: “I hid the blue key on the sofa. When the alarm sounds, hide in the far bay. You have five nights.”");
-            if(Done(Gear.Remote))note+=T("\nНа брелоке нацарапано: «Щит у забора питает ворота. Зелёный ключ от шкафа я оставил в гараже».",
-                "\nScratched into the fob: “The fuse box by the fence powers the gate. I left the green locker key in the garage.”");
+            if(Done(Gear.Remote))note+=T("\nНа брелоке нацарапано: «Щит у забора питает ворота. Зелёный ключ открывает шкаф в гараже».",
+                "\nScratched into the fob: “The fuse box by the fence powers the gate. The green key opens the garage locker.”");
             if(Hard && Done(Gear.Green))note+=T("\nНа дверце шкафа вырезан силуэт будки. Под ним видны следы фиолетовой краски.",
                 "\nAn outhouse is carved into the cabinet door. Flecks of violet paint remain.");
             if(lockerPin!=null && (NeedsPin || run.readCode))note+="\n"+LockerObjective;

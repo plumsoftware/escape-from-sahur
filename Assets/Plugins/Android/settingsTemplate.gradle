@@ -25,6 +25,12 @@ dependencyResolutionManagement {
         maven {
             url "https://maven.google.com/" // Packages/com.yandex.mobileads/Assets/YandexMobileAds/Editor/YandexMobileadsDependencies.xml:13, Packages/com.yandex.mobileads/Assets/YandexMobileAds/Editor/YandexMobileadsDependencies.xml:18, Packages/com.yandex.mobileads/Assets/YandexMobileAds/Editor/YandexMobileadsDependencies.xml:8
         }
+        maven {
+            url "https://android-sdk.is.com/"
+        }
+        maven {
+            url "https://dl-maven-android.mintegral.com/repository/mbridge_android_sdk_oversea"
+        }
         mavenLocal()
 // Android Resolver Repos End
         flatDir {

@@ -18,6 +18,42 @@
       },
       "url": "https://package.openupm.com"
     },
+    "com.yandex.mobileads-inmobi-mediation": {
+      "version": "8.8.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.yandex.mobileads": "8.8.0"
+      },
+      "url": "https://package.openupm.com"
+    },
+    "com.yandex.mobileads-mintegral-mediation": {
+      "version": "8.8.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.yandex.mobileads": "8.8.0"
+      },
+      "url": "https://package.openupm.com"
+    },
+    "com.yandex.mobileads-mytarget-mediation": {
+      "version": "8.8.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.yandex.mobileads": "8.8.0"
+      },
+      "url": "https://package.openupm.com"
+    },
+    "com.yandex.mobileads-vungle-mediation": {
+      "version": "8.8.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "com.yandex.mobileads": "8.8.0"
+      },
+      "url": "https://package.openupm.com"
+    },
     "com.yandex.mobileads.appmetrica.adrevenue.adapter": {
       "version": "1.0.0",
       "depth": 1,

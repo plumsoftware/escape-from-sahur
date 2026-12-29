@@ -3,12 +3,22 @@
     {
       "name": "OpenUPM",
       "url": "https://package.openupm.com",
-      "scopes": ["com.yandex.mobileads"]
+      "scopes": [
+        "com.yandex.mobileads",
+        "com.yandex.mobileads-inmobi-mediation",
+        "com.yandex.mobileads-mintegral-mediation",
+        "com.yandex.mobileads-mytarget-mediation",
+        "com.yandex.mobileads-vungle-mediation"
+      ]
     }
   ],
   "dependencies": {
     "com.unity.external-dependency-manager": "2.2.0",
     "com.yandex.mobileads": "8.8.0",
+    "com.yandex.mobileads-inmobi-mediation": "8.8.0",
+    "com.yandex.mobileads-mintegral-mediation": "8.8.0",
+    "com.yandex.mobileads-mytarget-mediation": "8.8.0",
+    "com.yandex.mobileads-vungle-mediation": "8.8.0",
     "com.unity.collab-proxy": "2.15.0",
     "com.unity.ide.rider": "3.1.2",
     "com.unity.ide.visualstudio": "2.0.29",

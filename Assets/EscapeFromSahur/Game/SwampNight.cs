@@ -217,6 +217,22 @@ namespace EscapeFromSahur
             }
         }
 
+        void WakeView(float sit,float stand)
+        {
+            var pillow=home+new Vector3(-5.65f,4.91f,.45f);
+            var edge=home+new Vector3(-5.02f,5.17f,.91f);
+            var eye=Vector3.Lerp(Vector3.Lerp(pillow,edge,sit),Feet+Vector3.up*1.6f,stand);
+            var facing=Quaternion.Slerp(Quaternion.Euler(-64,23,-14),Quaternion.Euler(17,91,3),sit);
+            view.transform.SetPositionAndRotation(eye,Quaternion.Slerp(facing,walker.transform.rotation,stand));
+        }
+
+        void HallView(float crane,float rise)
+        {
+            var cameraAt=home+Vector3.Lerp(new Vector3(3.84f,3.36f,1.23f),new Vector3(3.96f,1.92f,2.69f),crane);
+            var focus=home+SwampMap.SofaSeat+new Vector3(0,.78f+.25f*rise,-.3f*rise);
+            view.transform.SetPositionAndRotation(cameraAt,Quaternion.LookRotation(focus-cameraAt));
+        }
+
         bool UpdateNight()
         {
             elapsed+=Time.deltaTime;
@@ -228,19 +244,13 @@ namespace EscapeFromSahur
                     return true;
                 case Phase.Wake:
                     float sit=Ease(0,1.48f),stand=Ease(1.25f,3.05f);
-                    var pillow=home+new Vector3(-5.65f,4.91f,.45f);
-                    var edge=home+new Vector3(-5.02f,5.17f,.91f);
-                    var eye=Vector3.Lerp(Vector3.Lerp(pillow,edge,sit),Feet+Vector3.up*1.6f,stand);
-                    var facing=Quaternion.Slerp(Quaternion.Euler(-64,23,-14),Quaternion.Euler(17,91,3),sit);
-                    view.transform.SetPositionAndRotation(eye,Quaternion.Slerp(facing,walker.transform.rotation,stand));
+                    WakeView(sit,stand);
                     if(elapsed>=3.3f) Change(Intro?Phase.Hall:Phase.Play);
                     return true;
                 case Phase.Hall:
                     // Descend from the ceiling into a three-quarter view of the sofa.
                     float crane=Ease(0,2.1f),rise=Ease(2.15f,3.66f);
-                    var cameraAt=home+Vector3.Lerp(new Vector3(3.84f,3.36f,1.23f),new Vector3(3.96f,1.92f,2.69f),crane);
-                    var focus=home+SwampMap.SofaSeat+new Vector3(0,.78f+.25f*rise,-.3f*rise);
-                    view.transform.SetPositionAndRotation(cameraAt,Quaternion.LookRotation(focus-cameraAt));
+                    HallView(crane,rise);
                     if(elapsed-Time.deltaTime<3.66f) hunter.Sit(home,rise);
                     else hunter.Visit(home,false);
                     if(rise>.32f && !mess.gameObject.activeSelf) mess.gameObject.SetActive(true);

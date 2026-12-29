@@ -24,12 +24,13 @@ namespace EscapeFromSahur
             {
                 rig=actor;
                 var glow=map.Finish(new Color(1,.08f,.015f),2);
+                var beamMaterial=map.Surface("69_1");
                 for(int i=0;i<traps.Length;i++)
                 {
                     var root=traps[i]=map.Node("Капкан",map.yard);
                     foreach(var part in map.Read(69))
                     {
-                        bool laser=part.mat==Surface("69_1");
+                        bool laser=part.mat==beamMaterial;
                         var piece=map.Node(laser?"Лазер":"Корпус",root);
                         if(laser)beams[i]=piece;
                         map.Visual(piece,part.mesh,laser?glow:part.mat);

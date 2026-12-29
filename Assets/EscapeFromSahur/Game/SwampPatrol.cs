@@ -28,7 +28,7 @@ namespace EscapeFromSahur
         float pause,checkAt,stalled,blockedSince,stunnedUntil;
         Vector3 last;
 
-        internal void Begin(SwampMap map,Material material)
+        internal System.Collections.IEnumerator Begin(SwampMap map,Material material)
         {
             route=new NavMeshPath();
             var walker=new GameObject("Сахур").transform;
@@ -42,6 +42,7 @@ namespace EscapeFromSahur
             bool traps=PrototypeScreen.modeId is not ("free" or "ghost");
             rig.Bind(material,SwampWalk.Night,traps);
             if(traps)trapKit=new SwampMap.TrapKit(map,rig);
+            yield return null;
 
             foreach(var hinge in GetComponentsInChildren<HingeJoint>())
                 if(hinge.transform.parent.name is "Старый особняк"
@@ -78,14 +79,16 @@ namespace EscapeFromSahur
             settings.overrideVoxelSize=true;
             settings.voxelSize=.052f;
             settings.minRegionArea=.25f;
-            data=NavMeshBuilder.BuildNavMeshData(settings,geometry,
-                new Bounds(transform.TransformPoint(-1,4,1),new Vector3(54,14,48)),Vector3.zero,Quaternion.identity);
-            if(!data) { Debug.LogError("Не построен маршрут Сахура"); return; }
+            data=new NavMeshData(settings.agentTypeID);
+            var bake=NavMeshBuilder.UpdateNavMeshDataAsync(data,settings,geometry,
+                new Bounds(transform.TransformPoint(-1,4,1),new Vector3(54,14,48)));
+            var uploads=map.UploadGeometry();
+            while(uploads.MoveNext())yield return null;
+            if(!bake.isDone)yield return bake;
             instance=NavMesh.AddNavMeshData(data);
-            if(!NavMesh.SamplePosition(walker.position,out var start,1.4f,NavMesh.AllAreas))
+            if(!instance.valid || !NavMesh.SamplePosition(walker.position,out var start,1.4f,NavMesh.AllAreas))
             {
-                Debug.LogError("В зале нет доступной точки для Сахура");
-                return;
+                throw new System.InvalidOperationException("В зале нет доступной точки для Сахура");
             }
             walker.position=start.position;
             agent=walker.gameObject.AddComponent<NavMeshAgent>();
@@ -351,7 +354,8 @@ namespace EscapeFromSahur
         void OnDestroy()
         {
             if(instance.valid) instance.Remove();
-            if(data) Destroy(data);
+            else if(data)NavMeshBuilder.Cancel(data);
+            if(data)Destroy(data);
         }
     }
 }

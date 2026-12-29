@@ -40,7 +40,7 @@ namespace EscapeFromSahur
             previousSleepTimeout=Screen.sleepTimeout;
             Screen.sleepTimeout=SleepTimeout.NeverSleep;
         }
-        void Start()
+        internal System.Collections.IEnumerator PrepareViews()
         {
             map=GetComponent<SwampMap>();
             stickTicks=MakeStickTicks();
@@ -80,8 +80,34 @@ namespace EscapeFromSahur
                 map.HandVisible(false);
             }
             BeginNight();
-            SetPage(Page.Walk);
+            // Render through the normal URP camera under the opaque loading canvas.
+            // No cutscene timers, player input or patrol logic advance here.
+            var eye=view.transform;
+            var position=eye.localPosition;
+            var rotation=eye.localRotation;
+            if(Intro)
+            {
+                mess.gameObject.SetActive(true);
+                HallView(1,0);
+                yield return null;
+                mess.gameObject.SetActive(false);
+                HallView(0,0);
+                yield return null;
+            }
+            if(Campaign)
+            {
+                WakeView(0,0);
+                yield return null;
+                WakeView(1,0);
+                yield return null;
+            }
+            eye.localPosition=position;
+            eye.localRotation=rotation;
+            map.DrawSparkles(view,1);
+            yield return null;
         }
+
+        internal void StartPlaying()=>SetPage(Page.Walk);
 
         void SetPage(Page next)
         {

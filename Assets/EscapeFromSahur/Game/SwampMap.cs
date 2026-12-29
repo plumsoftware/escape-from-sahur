@@ -82,7 +82,11 @@ namespace EscapeFromSahur
         {
             if(Application.IsPlaying(gameObject)) return;
             var config=GetComponent<PrototypeScreen>();
-            if(config && config.showMap) Build(false);
+            if(config && config.showMap)
+            {
+                var preview=Build(false);
+                while(preview.MoveNext()) { }
+            }
         }
 
         Transform Node(string label,Transform parent,Vector3 position=default,float yaw=0)
@@ -95,10 +99,13 @@ namespace EscapeFromSahur
             return o.transform;
         }
 
-        static Material Surface(string key)
+        readonly Dictionary<string,Material> surfaces=new();
+        Material Surface(string key)
         {
+            if(surfaces.TryGetValue(key,out var existing) && existing)return existing;
             var material=Resources.Load<Material>("Swamp/Materials/"+key);
             if(!material) throw new FileNotFoundException("Missing Swamp material: "+key);
+            surfaces[key]=material;
             return material;
         }
 
@@ -519,20 +526,25 @@ namespace EscapeFromSahur
             Place(0,"Дом",-Vector3.forward*6,0);
         }
 
-        internal void Build(bool playing)
+        internal System.Collections.IEnumerator Build(bool playing)
         {
             Clear();
             physics=playing;
             yard=Node("Болото",transform);
             Ground("8_0");
             GrassPatches();
+            yield return null;
             NightHouse();
+            yield return null;
             Garage();
             SpareCabinets();
             Place(9,"Кирпичное здание",brickBuilding,-90);
+            yield return null;
             Fixtures();
             Kitchen();
+            yield return null;
             BirthdayRoom();
+            yield return null;
             YardDetails();
             Pictures();
             Benches();
@@ -541,6 +553,7 @@ namespace EscapeFromSahur
             var hut=yard.Find("Уличный туалет");
             MetalCabinet(yard.InverseTransformPoint(hut.TransformPoint(-.48f,.084f,.18f)),245,.84f,false,inHut:true);
             PlaceWardrobe(brickBuilding+new Vector3(-4.48f,.027f,0),90);
+            yield return null;
             MarshPlants();
             ScatterLitter();
             Perimeter();
@@ -549,7 +562,7 @@ namespace EscapeFromSahur
             sun.transform.rotation=Quaternion.Euler(39,-38,0);
             sun.color=new Color(.54f,.69f,1);
             sun.intensity=playing ? .26f*OutdoorLight : .13f;
-            if(!playing) return;
+            if(!playing) yield break;
             sun.shadows=PlayerProfile.P.eco?LightShadows.None:LightShadows.Soft;
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.sun=sun;
@@ -567,11 +580,37 @@ namespace EscapeFromSahur
             RenderSettings.skybox=sky;
             camera.clearFlags=CameraClearFlags.Skybox;
             camera.backgroundColor=RenderSettings.fogColor;
+            yield return null;
             if(PrototypeScreen.modeId is not ("free" or "ghost")) BuildEscape();
             else BuildSecrets();
             FillTrays();
             Physics.SyncTransforms();
-            if(PrototypeScreen.modeId!="ghost") yard.gameObject.AddComponent<SwampPatrol>().Begin(this,GetComponent<PrototypeScreen>().finish);
+            yield return null;
+            if(PrototypeScreen.modeId!="ghost")
+            {
+                var patrol=yard.gameObject.AddComponent<SwampPatrol>().Begin(this,GetComponent<PrototypeScreen>().finish);
+                while(patrol.MoveNext())yield return patrol.Current;
+            }
+            else
+            {
+                var uploads=UploadGeometry();
+                while(uploads.MoveNext())yield return null;
+            }
+        }
+
+        // Upload shared meshes once, including rooms outside the starting view.
+        // Retain CPU access for animated meshes and later interactions.
+        internal System.Collections.IEnumerator UploadGeometry()
+        {
+            double deadline=Time.realtimeSinceStartupAsDouble+.003;
+            foreach(var asset in owned)
+            {
+                if(asset is not Mesh mesh || !mesh.isReadable)continue;
+                mesh.UploadMeshData(false);
+                if(Time.realtimeSinceStartupAsDouble<deadline)continue;
+                yield return null;
+                deadline=Time.realtimeSinceStartupAsDouble+.003;
+            }
         }
 
         void OnDisable()=>Clear();
@@ -587,6 +626,7 @@ namespace EscapeFromSahur
             foreach(var item in owned) Release(item);
             owned.Clear();
             models.Clear();
+            surfaces.Clear();
             keyHead=keyBlade=null;
             tutorialCloset=null;
             wardrobes.Clear();

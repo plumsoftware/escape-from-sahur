@@ -51,8 +51,7 @@ namespace EscapeFromSahur
             if(showMap)
             {
                 enabled=false;
-                GetComponent<SwampMap>().Build(true);
-                gameObject.AddComponent<SwampWalk>();
+                ScreenTransition.PrepareWorld(GetComponent<SwampMap>());
                 return;
             }
             P.Calendar();

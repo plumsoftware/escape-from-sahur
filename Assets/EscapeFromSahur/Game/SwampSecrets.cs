@@ -42,7 +42,7 @@ namespace EscapeFromSahur
         MaterialPropertyBlock flash;
         static readonly int EmissionColor=Shader.PropertyToID("_EmissionColor");
         bool fading;
-        void DrawSparkles(Camera camera,float pulse)
+        internal void DrawSparkles(Camera camera,float pulse)
         {
             if(!sparkleMesh)
             {

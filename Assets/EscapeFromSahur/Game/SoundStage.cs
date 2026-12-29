@@ -32,6 +32,18 @@ namespace EscapeFromSahur
         Transform listener;
         int worldMask;
         static SoundStage stage;
+        internal static void RingAlarm(GameObject clock)
+        {
+            if(!stage || !stage.bank.TryGetValue("World.alarm_ring",out var cue) || cue.variants.Count==0)return;
+            var source=clock.AddComponent<AudioSource>();
+            source.clip=cue.variants[Random.Range(0,cue.variants.Count)];
+            source.spatialBlend=1;
+            source.rolloffMode=AudioRolloffMode.Linear;
+            source.maxDistance=cue.distance;
+            source.volume=cue.gain*PlayerProfile.P.effects*.1f;
+            source.loop=true;
+            source.Play();
+        }
         public static void Play(string key,Vector3 position=default)
         {
             if(stage) stage.Trigger(key,position);

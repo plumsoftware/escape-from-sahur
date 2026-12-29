@@ -63,7 +63,7 @@ namespace EscapeFromSahur
                 var at=item.position+Vector3.up*.055f+eye.right*.025f;
                 float distance=Vector3.Distance(at,eye.position);
                 if(distance>9f)continue;
-                float radius=Mathf.Clamp(distance*.012f,.026f,.065f)*pulse*2.5f;
+                float radius=Mathf.Clamp(distance*.012f,.026f,.065f)*pulse*3.75f;
                 var pose=Matrix4x4.TRS(at,eye.rotation,Vector3.one*radius);
                 Graphics.DrawMesh(sparkleMesh,pose,sparkleMaterial,item.gameObject.layer,camera,0,null,
                     UnityEngine.Rendering.ShadowCastingMode.Off,false);
@@ -138,7 +138,11 @@ namespace EscapeFromSahur
             if(looted)lid.localRotation=Quaternion.Euler(ChestAngle,0,0);
             if(Exploring || run.mode=="easy" || rng.Next(4)==0)return;
 
-            var vault=Node("Сейф",yard,cottage+new Vector3(2.46f,Down+.555f,.41f),180);
+            // Roll once per run without changing the combination or wall sequence.
+            bool inGazebo=new System.Random(run.seed ^ 53917).Next(2)==0;
+            var vault=inGazebo
+                ?Node("Сейф",gazebo,new Vector3(1.73f,.555f,2.06f))
+                :Node("Сейф",yard,cottage+new Vector3(4.23f,Down+.555f,4.31f),-22);
             safeDoor=Node("Замок",vault,new Vector3(.28f,0,-.45f));
             var parts=Read(58);
             for(int i=0;i<parts.Count;i++)

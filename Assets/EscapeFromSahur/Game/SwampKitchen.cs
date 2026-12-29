@@ -112,6 +112,15 @@ namespace EscapeFromSahur
         {
             Place(16,"Холодильник",cottage+new Vector3(-3.08f,Down,6.65f),0);
             var crawl=Node("Закулисье",yard,cottage+new Vector3(-2.2f,Down,6.47f));
+            // Painted arrow points down local -Z into the low opening beside the fridge.
+            var arrow=new Mesh{name="Стрелка к проходу",
+                vertices=new Vector3[]{
+                    new(0,0,0),new(-.24f,0,.32f),new(.24f,0,.32f),
+                    new(-.065f,0,.32f),new(-.065f,0,.76f),new(.065f,0,.76f),new(.065f,0,.32f)},
+                triangles=new[]{0,1,2,3,4,5,3,5,6}};
+            arrow.RecalculateNormals();
+            owned.Add(arrow);
+            Visual(Node("Стрелка",crawl,new Vector3(0,.009f,.62f)),arrow,Finish(new Color(.96f,.75f,.32f),.28f));
             var timber=Surface("21_22");
             Block(crawl,Vector3.up*1.98f,new Vector3(1.05f,1.42f,1.04f),timber);
             if(physics)Box(crawl,Vector3.up*1.98f,new Vector3(1.05f,1.42f,1.04f));
@@ -150,7 +159,7 @@ namespace EscapeFromSahur
                 if(b.min.y>.65f)
                 {
                     kitchenTop.Add(drawer);
-                    RegisterTray(drawer,new Vector3(c.x,b.min.y+.047f,b.min.z+.16f),false);
+                    RegisterTray(drawer,new Vector3(c.x,b.min.y+.047f,b.min.z+.12f),false);
                 }
                 drawers.Add(body,drawer);
             }
@@ -172,7 +181,7 @@ namespace EscapeFromSahur
             return Mathf.Abs(p.y-Down)<.22f && p.z<6.07f && p.z>5.2f && p.x>-4.15f && p.x< -1.78f;
         }
 
-        // A single sliding front and tray per unit. The case and vase stay still.
+        // A single sliding front and tray per unit. The case stays still.
         void Storage(Transform root,float width,float height,float depth,bool glazed,bool clue=false)
         {
             var wood=Surface("21_22");
@@ -213,7 +222,7 @@ namespace EscapeFromSahur
             body.isKinematic=true;
             var tray=new Drawer{body=body,travel=depth*.69f};
             drawers.Add(body,tray);
-            RegisterTray(tray,new Vector3(0,baseY+.063f,-d+.115f),clue);
+            RegisterTray(tray,new Vector3(0,baseY+.063f,-d+(clue?.09f:.077f)),clue);
             storage.Add(root.GetComponent<Collider>(),tray);
         }
 
@@ -258,6 +267,18 @@ namespace EscapeFromSahur
         {
             bool yellow=key==Gear.Yellow;
             var rng=new System.Random(run.seed ^ (yellow?8467:3341));
+            if(rng.Next(4)==0)
+            {
+                int first=rng.Next(gazeboRacks.Length);
+                for(int i=0;i<gazeboRacks.Length;i++)
+                {
+                    var rack=gazeboRacks[(first+i)%gazeboRacks.Length];
+                    var point=RackPoint(rng,.022f);
+                    if(!LootSpace(rack.TransformPoint(point)))continue;
+                    Item(key,needs,rack,point,"На стеллаже в беседке","On a rack in the gazebo");
+                    return;
+                }
+            }
             // The garage key must stay outside the garage. Keep the PIN drawer free.
             var options=trays.FindAll(t=>!t.note && !t.hideout && !t.contents &&
                 !(t.inHut && Hard) && (!yellow || (!t.cabinet && t!=toolDrawer)) && LootSpace(TrayPosition(t)));
@@ -311,11 +332,13 @@ namespace EscapeFromSahur
                 }
                 FillTray(tray,TrayParent(tray),tray.hideout);
             }
-            for(int i=0;i<garageRacks.Length;i++)
+            for(int i=0;i<garageRacks.Length+gazeboRacks.Length;i++)
             {
-                var rack=garageRacks[i];
+                bool garage=i<garageRacks.Length;
+                int slot=garage?i:i-garageRacks.Length;
+                var rack=garage?garageRacks[slot]:gazeboRacks[slot];
                 var point=RackPoint(rng,.026f);
-                int id=-2-i;
+                int id=(garage?-2:-5)-slot; // -4 belongs to the outhouse.
                 if(rng.Next(2)==0 || !LootSpace(rack.TransformPoint(point)))continue;
                 lootSites.Add(rack.TransformPoint(point));
                 if(!Exploring && run.cells.Contains(id))continue;

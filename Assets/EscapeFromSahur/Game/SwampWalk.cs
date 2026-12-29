@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
 using static EscapeFromSahur.PlayerProfile;
 
 namespace EscapeFromSahur
@@ -25,6 +26,7 @@ namespace EscapeFromSahur
         float locateUntil;
         Vector2 origin,stick;
         bool crouched;
+        internal bool IsCrouched=>crouched;
         string notice="";
         enum Page { Walk,Pause,Journal,Settings,Safe }
         Page page;
@@ -39,7 +41,7 @@ namespace EscapeFromSahur
         internal System.Collections.IEnumerator PrepareViews()
         {
             map=GetComponent<SwampMap>();
-            stickTicks=MakeStickTicks();
+            stickBase=MakeStickBase();
             view=GetComponentInChildren<Camera>();
             view.backgroundColor=RenderSettings.fogColor;
             view.fieldOfView=65;
@@ -115,12 +117,15 @@ namespace EscapeFromSahur
                 }
             }
             finally { (photos as System.IDisposable)?.Dispose(); }
+            // The guide uses the brighter capture lighting. Match the playable horizon to darkness.
+            RenderSettings.fogColor=view.backgroundColor=new Color(.018f,.018f,.021f);
+            RenderSettings.fogStartDistance=2.2f;
             map.DrawSparkles(view,1);
             yield return null;
         }
 
         // Frame real objects once under the loading overlay. No camera runs in the guide.
-        enum Photo { Closet,Bed,Trap,Hunter,Gate,Sofa,Tools,Power,Drive,Kitchen,Porch,Bench,Well,Count }
+        enum Photo { Closet,Bed,Trap,Hunter,Gate,Sofa,Tools,Power,Drive,Kitchen,Porch,Bench,Well,Clock,Stun,Count }
         readonly RenderTexture[] guideShots=new RenderTexture[(int)Photo.Count];
         Photo pagePhoto;
 
@@ -136,6 +141,8 @@ namespace EscapeFromSahur
 
         bool NeedPhoto(Photo shot)
         {
+            if(shot==Photo.Clock || shot==Photo.Stun)
+                return Campaign && map.Available(shot==Photo.Clock?Alarm:StunGun);
             if(shot==Photo.Hunter)return hunter!=null;
             if((int)shot<=(int)Photo.Gate)return true;
             if(Campaign && (int)shot<=(int)Photo.Drive)return true;
@@ -149,7 +156,7 @@ namespace EscapeFromSahur
             var camera=rig.AddComponent<Camera>();
             camera.enabled=false;
             var closet=map.tutorialCloset;
-            Transform trap=null;
+            Transform trap=null,preview=null;
             RenderTexture buffer=null;
             try
             {
@@ -165,7 +172,7 @@ namespace EscapeFromSahur
                 lamp.range=6;
                 lamp.shadows=LightShadows.None;
                 lamp.color=new Color(1,.92f,.8f);
-                int height=GameGraphics.Lightweight?224:320;
+                int height=GameGraphics.Lightweight?540:720;
                 for(int i=0;i<guideShots.Length;i++)
                 {
                     var shotType=(Photo)i;
@@ -176,6 +183,14 @@ namespace EscapeFromSahur
                     float fov;
                     switch(shotType)
                     {
+                        case Photo.Clock:
+                        case Photo.Stun:
+                            bool alarm=shotType==Photo.Clock;
+                            preview=map.SupplyPreview(alarm);
+                            at=preview.position+Vector3.up*(alarm?.14f:0);
+                            from=at+new Vector3(.13f,.19f,-.5f);
+                            fov=47;
+                            break;
                         case Photo.Closet:
                             closet.Open(74);
                             from=closet.root.TransformPoint(-.48f,1.14f,2.52f);
@@ -251,10 +266,12 @@ namespace EscapeFromSahur
                     }
                     lamp.intensity=shotType switch
                     {
+                        Photo.Clock or Photo.Stun=>.68f,
                         Photo.Trap=>.85f,Photo.Gate or Photo.Porch or Photo.Well=>16f,
                         Photo.Sofa or Photo.Drive=>2.3f,_=>5f
                     };
                     rig.transform.SetPositionAndRotation(from,Quaternion.LookRotation(at-from));
+                    map.UpdateRoomLights(from,true);
                     buffer=RenderTexture.GetTemporary(width,height,24,RenderTextureFormat.ARGB32);
                     camera.targetTexture=buffer;
                     camera.aspect=(float)width/height;
@@ -263,33 +280,41 @@ namespace EscapeFromSahur
                     yield return null;
                     camera.enabled=false;
                     camera.targetTexture=null;
-                    var shot=new RenderTexture(width,height,0,RenderTextureFormat.ARGB32);
+                    var shot=new RenderTexture(width,height,0,RenderTextureFormat.ARGB32)
+                    {
+                        filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp
+                    };
                     guideShots[i]=shot;
                     var active=RenderTexture.active;
                     try { Graphics.Blit(buffer,shot); }
                     finally { RenderTexture.active=active; }
                     RenderTexture.ReleaseTemporary(buffer);
                     buffer=null;
+                    if(preview){preview.gameObject.SetActive(false);Destroy(preview.gameObject);preview=null;}
                 }
             }
             finally
             {
                 rig.SetActive(false);
+                map.UpdateRoomLights(view.transform.position,true);
                 camera.targetTexture=null;
                 if(buffer)RenderTexture.ReleaseTemporary(buffer);
                 if(closet?.root)closet.Open(0);
                 if(trap){trap.gameObject.SetActive(false);Destroy(trap.gameObject);}
+                if(preview)Destroy(preview.gameObject);
                 Destroy(rig);
             }
         }
 
         internal void StartPlaying()
         {
-            if(!P.survivalGuideRead)OpenGuide(true);
+            if(Campaign && Night==6)map.Consume(ExtraNight);
+            if(!P.survivalGuideRead || Intro && (map.Available(Alarm) || map.Available(StunGun)))OpenGuide(true);
             else SetPage(Page.Walk);
         }
 
-        int guideIndex,guideCount,guideFinger;
+        int guideIndex,guideCount,guideFinger,basePages;
+        bool guideAlarm;
         bool firstGuide;
         Vector2 guideDown;
         float pageShift;
@@ -299,7 +324,10 @@ namespace EscapeFromSahur
         void OpenGuide(bool first)
         {
             firstGuide=first;
-            guideCount=first?3:3+(Campaign?1+map.ObjectivePages:0)+P.notes.Count;
+            basePages=first?(P.survivalGuideRead?0:3):3+(Campaign?1+map.ObjectivePages:0)+P.notes.Count;
+            guideAlarm=Campaign && map.Available(Alarm);
+            bool guideStun=Campaign && map.Available(StunGun);
+            guideCount=basePages+(guideAlarm?1:0)+(guideStun?1:0);
             guideFinger=-1;
             SetPage(Page.Journal);
             ShowSheet(0);
@@ -311,6 +339,18 @@ namespace EscapeFromSahur
             pageShift=P.motion?Mathf.Sign(index-guideIndex)*120:0;
             guideIndex=index;
             guideNumber=(index+1)+"   /   "+guideCount;
+            if(index>=basePages)
+            {
+                bool alarm=guideAlarm && index==basePages;
+                pagePhoto=alarm?Photo.Clock:Photo.Stun;
+                guideTitle=Texts.SupplyName(alarm?Alarm:StunGun);
+                guideBody=alarm?
+                    T("Нажмите кнопку с часами или клавишу 1. Будильник полетит вперёд. За 10 секунд успейте уйти. Звон отвлечёт Сахура на 5 секунд, затем будильник исчезнет.",
+                      "Tap the clock or press 1 to throw it ahead. Move away within 10 seconds. It rings for 5 seconds to distract Sahur, then disappears."):
+                    T("Наведитесь на Сахура с расстояния до 7 м. Нажмите кнопку с молнией или клавишу 2. Один выстрел оглушит его на 8 секунд. Шокер из сейфа можно использовать отдельно.",
+                      "Aim at Sahur within 7 m and tap the lightning bolt or press 2. One shot stuns him for 8 seconds. The safe holds a separate stun gun.");
+                return;
+            }
             switch(index)
             {
                 case 0:
@@ -350,6 +390,8 @@ namespace EscapeFromSahur
                     }
                     break;
             }
+            guideTitle=guideTitle.Replace('—','–');
+            guideBody=guideBody.Replace('—','–');
         }
 
         void TurnSheet(int direction)
@@ -407,7 +449,7 @@ namespace EscapeFromSahur
             float x=48+pageShift;
             Fill(new Rect(x,108,1184,437),MenuVisuals.Surface);
             Fill(new Rect(x,108,1184,5),MenuVisuals.Crimson);
-            if(guideIndex<3)
+            if(guideIndex<3 && guideIndex<basePages)
             {
                 int first=guideIndex*2;
                 var left=guideShots[first];
@@ -454,9 +496,10 @@ namespace EscapeFromSahur
 
         void OnDestroy()
         {
+            if(mistMaterial)Destroy(mistMaterial);
             Screen.sleepTimeout=previousSleepTimeout;
             if(lettering) Destroy(lettering);
-            if(stickTicks)Destroy(stickTicks);
+            if(stickBase)Destroy(stickBase);
             foreach(var shot in guideShots)
                 if(shot){shot.Release();Destroy(shot);}
 
@@ -503,11 +546,12 @@ namespace EscapeFromSahur
                         P.sensitivity=Mathf.Clamp(P.sensitivity+(x<90?-1:1),1,10);
                         break;
                     case 7:P.invert=!P.invert;break;
-                    case 8:P.graphicsMode=(P.graphicsMode+1)%4;break;
+                    case 8:
+                        StartCoroutine(MenuVisuals.ChangeGraphics((P.graphicsMode+1)%4,ApplyViewQuality));
+                        return;
                     case 9:P.showFps=!P.showFps;break;
                 }
                 P.Apply();
-                if(i==8)ApplyViewQuality();
                 P.Save();
                 return;
             }
@@ -605,10 +649,47 @@ namespace EscapeFromSahur
             }
         }
 
+        Material mistMaterial;
+        Mesh mistQuad;
+        bool blurDistance;
+
+        void LateUpdate()
+        {
+            if(!view || !map || ScreenTransition.Busy || page!=Page.Walk)return;
+            map.UpdateRoomLights(Eyes);
+            if(torch.enabled)
+            {
+                // Limit the unshadowed spot at a wall or a closed door.
+                float reach=map.WallDistance(Eyes,view.transform.forward,12);
+                torch.range=Mathf.Min(12,reach+.65f);
+            }
+            if(blurDistance)
+                Graphics.DrawMesh(mistQuad,Matrix4x4.TRS(Eyes+view.transform.forward,view.transform.rotation,
+                    Vector3.one),mistMaterial,0,view,0,null,UnityEngine.Rendering.ShadowCastingMode.Off,false);
+        }
+
         void ApplyViewQuality()
         {
             if(RenderSettings.sun)RenderSettings.sun.shadows=GameGraphics.Shadows;
             torch.shadows=GameGraphics.Shadows;
+            if(!mistMaterial)
+            {
+                var shader=Resources.Load<Shader>("Swamp/DistantMist");
+                if(shader && shader.isSupported)
+                {
+                    mistQuad=Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+                    mistMaterial=new Material(shader);
+                }
+            }
+            blurDistance=mistQuad && mistMaterial;
+            if(blurDistance)
+            {
+                if(GameGraphics.Lightweight || P.eco)mistMaterial.EnableKeyword("_DISTANCE_LOW");
+                else mistMaterial.DisableKeyword("_DISTANCE_LOW");
+            }
+            var data=view.GetUniversalAdditionalCameraData();
+            data.requiresColorTexture=blurDistance;
+            data.requiresDepthTexture=blurDistance;
             map.ApplyDetail(view);
             exposureDirty=true;
         }
@@ -635,7 +716,7 @@ namespace EscapeFromSahur
 
         void Update()
         {
-            if(ScreenTransition.Busy) return;
+            if(ScreenTransition.Busy || MenuVisuals.ApplyingGraphics) return;
             if(page==Page.Walk && (P.showFps || P.graphicsMode==GameGraphics.Auto || GameGraphics.Lightweight))SampleFps();
             else { fpsFrames=0; fpsTime=0; }
             if(page==Page.Walk)map.CullDetails();
@@ -694,6 +775,8 @@ namespace EscapeFromSahur
                 return;
             }
             bool use=k?.eKey.wasPressedThisFrame==true;
+            if(k?.digit1Key.wasPressedThisFrame==true)UseSupply(Alarm);
+            if(k?.digit2Key.wasPressedThisFrame==true)UseSupply(StunGun);
             bool lamp=k?.fKey.wasPressedThisFrame==true;
             bool squat=k?.cKey.wasPressedThisFrame==true;
             bool help=k?.hKey.wasPressedThisFrame==true;
@@ -706,7 +789,11 @@ namespace EscapeFromSahur
             if(!mobile && mouse!=null)
             {
                 look=mouse.delta.ReadValue()*.105f;
-                use|=mouse.leftButton.wasPressedThisFrame;
+                if(mouse.leftButton.wasPressedThisFrame)
+                {
+                    if(Cursor.lockState!=CursorLockMode.Locked && TapSupply(Point(mouse.position.ReadValue())))return;
+                    use=true;
+                }
             }
             if(mobile)
             {
@@ -720,6 +807,7 @@ namespace EscapeFromSahur
                     {
                         if(moveId==id) moveId=-1;
                         if(lookId==id) lookId=-1;
+                        if(TapSupply(p))continue;
                         int index=0;
                         while(index<GlyphIds.Length && (!ShowKey(index) || !KeyBounds(index).Contains(p))) index++;
                         if(index<GlyphIds.Length)
@@ -813,9 +901,8 @@ namespace EscapeFromSahur
             }
             if(crouched && map.BehindFridge(Feet) && !P.awards.Contains("backstage"))
             {
-                P.awards.Add("backstage");
+                P.Unlock("backstage");
                 P.Save();
-                Say(T("Достижение • Закулисье","Achievement • Backstage"));
             }
             if(walker.isGrounded && fall< -4.5f)
             {
@@ -909,14 +996,14 @@ namespace EscapeFromSahur
             if(page==Page.Pause)
             {
                 Letter(new Rect(90,34,1100,110),T("ПАУЗА","PAUSED"),69,MenuVisuals.Paper);
-                Letter(new Rect(130,152,1020,124),SessionLabel,32,MenuVisuals.Muted);
+                if(Hints)Letter(new Rect(130,152,1020,124),SessionLabel,32,MenuVisuals.Muted);
                 int size=Mathf.RoundToInt(MenuVisuals.ButtonSize(PauseRow(0).height/.8f)*.8f);
                 Panel(PauseRow(0),T("Продолжить","Resume"),true,size);
                 Panel(PauseRow(1),T("Настройки","Settings"),false,size);
                 Panel(PauseRow(2),T("Главное меню","Main menu"),false,size);
                 return;
             }
-            DrawBack();
+            DrawBack(page==Page.Settings);
             if(page==Page.Journal)
             {
                 DrawGuidePages();
@@ -938,7 +1025,7 @@ namespace EscapeFromSahur
                 if(shownNight!=(Night,P.english))
                 {
                     shownNight=(Night,P.english);
-                    nightText=P.english?$"Night {Night} of 5":$"Ночь {Night} из 5";
+                    nightText=P.english?$"Night {Night} of {map.Nights}":$"Ночь {Night} из {map.Nights}";
                 }
                 return nightText;
             }
@@ -965,32 +1052,24 @@ namespace EscapeFromSahur
         };
 
         const float StickRadius=116f*1.1f;
-        Texture2D stickTicks;
-        static Texture2D MakeStickTicks()
+        Texture2D stickBase;
+        static Texture2D MakeStickBase()
         {
-            // Bake the stationary tick marks once, independent of tint and screen scale.
+            // One layer keeps the translucent rim from showing through the fill.
             const int size=256;
-            var texture=new Texture2D(size,size,TextureFormat.Alpha8,false){wrapMode=TextureWrapMode.Clamp};
-            var pixels=new byte[size*size];
-            for(int i=0;i<24;i++)
+            var texture=new Texture2D(size,size,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
+            var pixels=new Color32[size*size];
+            var fill=MenuVisuals.WithAlpha(MenuVisuals.Surface,.75f);
+            var rim=MenuVisuals.WithAlpha(MenuVisuals.Muted,.5f);
+            for(int y=0;y<size;y++)
+            for(int x=0;x<size;x++)
             {
-                float angle=i*Mathf.PI/12;
-                var axis=new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
-                bool major=i%6==0;
-                float half=major?10.5f:4f;
-                var center=Vector2.one*(size*.5f)+axis*(StickRadius-6-half);
-                int cx=Mathf.RoundToInt(center.x),cy=Mathf.RoundToInt(center.y);
-                for(int y=cy-12;y<=cy+12;y++)
-                for(int x=cx-12;x<=cx+12;x++)
-                {
-                    if(x<0 || y<0 || x>=size || y>=size)continue;
-                    var d=new Vector2(x+.5f,y+.5f)-center;
-                    float end=half-Mathf.Abs(Vector2.Dot(d,axis));
-                    float side=(major?3:1)-Mathf.Abs(d.x*axis.y-d.y*axis.x);
-                    pixels[y*size+x]=(byte)(255*Mathf.Clamp01(.5f+Mathf.Min(end,side)));
-                }
+                float inset=StickRadius-new Vector2(x+.5f-size/2,y+.5f-size/2).magnitude;
+                var color=Color.Lerp(rim,fill,inset-2.5f);
+                color.a*=Mathf.Clamp01(inset+.5f);
+                pixels[y*size+x]=color;
             }
-            texture.LoadRawTextureData(pixels);
+            texture.SetPixels32(pixels);
             texture.Apply(false,true);
             return texture;
         }
@@ -1010,10 +1089,8 @@ namespace EscapeFromSahur
                 GUI.DrawTexture(new Rect(p.x-radius,p.y-radius,2*radius,2*radius),MenuVisuals.Disc.texture);
                 GUI.color=Color.white;
             }
-            Disc(pad,StickRadius,dark);
-            GUI.color=accent;
-            GUI.DrawTexture(new Rect(pad.x-128,pad.y-128,256,256),stickTicks);
             GUI.color=Color.white;
+            GUI.DrawTexture(new Rect(pad.x-128,pad.y-128,256,256),stickBase);
             Vector2 thumb=pad+stick;
             Disc(thumb,46.2f,accent);
             Disc(thumb,42,dark);
@@ -1036,14 +1113,13 @@ namespace EscapeFromSahur
                 nearbyCabinet!=null?ActionArt.Enter:drawer!=null?(drawer.open?ActionArt.Close:ActionArt.Drawer):
                 target?(target.spring.targetPosition==0?ActionArt.Open:ActionArt.Close):ActionArt.Hand;
             DrawStatus();
+            DrawSupplies();
             if(Guiding) DrawGuide();
             for(int i=0;i<GlyphIds.Length;i++)
             {
                 if(!ShowKey(i))continue;
                 string caption=i switch
                 {
-                    1=>T("Памятка","Guide"),
-                    3=>crouched?T("Встать","Stand"):T("Присесть","Crouch"),
                     4=>action,
                     5=>T("Бросить","Drop"),
                     6=>T("Фонарь","Light"),
@@ -1056,7 +1132,8 @@ namespace EscapeFromSahur
                     if(shelter!=null && !IsHidden) continue;
                     if(nearbyCabinet!=null) active=Pulse>.35f;
                 }
-                FieldKey(key,GlyphIds[i],caption,active,i==4?art:ActionArt.Hand);
+                var symbol=i==3?(crouched?ActionArt.Crouching:ActionArt.Standing):i==4?art:ActionArt.Hand;
+                FieldKey(key,GlyphIds[i],caption,active,symbol);
             }
             if(Campaign && !Guiding)
             {
@@ -1097,6 +1174,7 @@ namespace EscapeFromSahur
 
         void OnGUI()
         {
+            if(MenuVisuals.ApplyingGraphics)return;
             if(!view || DisplayPolicy.Portrait || ScreenTransition.Busy || Event.current.type!=EventType.Repaint) return;
             style??=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true};
             var old=GUI.matrix;

@@ -16,6 +16,18 @@ namespace EscapeFromSahur
         internal static string Product(int i)=>T(
             "Батарейка|Будильник|План этажей|Подсказка|Страховка +1|Бег +5%|Шум шага −5%|Расход света −10%|Монтаж −5%|Восстановление +5%|Латунь|Сигнальный",
             "Battery|Alarm clock|Floor plan|Room hint|Extra life|Sprint +5%|Footsteps −5%|Light drain −10%|Install time −5%|Recovery +5%|Brass|Signal").Split('|')[i];
+        internal static string SupplyName(int i)=>i switch
+        {
+            Alarm=>T("Будильник-приманка","Alarm decoy"),
+            ExtraNight=>T("Дополнительная ночь","Extra night"),
+            _=>T("Электрошокер","Stun gun")
+        };
+        internal static string SupplyInfo(int i)=>i switch
+        {
+            Alarm=>T("Зазвонит через 10 секунд и приманит Сахура.","Rings after 10 seconds to lure Sahur."),
+            ExtraNight=>T("Даёт шестую попытку побега.","Gives you a sixth night to escape."),
+            _=>T("Один выстрел оглушает Сахура на 8 секунд.","One shot stuns Sahur for 8 seconds.")
+        };
         internal static string TaskName(int i)=>T("Комнаты|Разные предметы|Уйти от погони|Включить щит|Осушить канал|Побег",
             "Rooms|Distinct items|Escape a chase|Restore power|Drain the channel|Escape").Split('|')[i];
         internal static string Achievement(TableRow row)

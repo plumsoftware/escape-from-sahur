@@ -39,7 +39,7 @@ namespace EscapeFromSahur
         Rect lastSafe;
         float statusUntil;
         int Selected=>Mathf.Max(0,Array.IndexOf(Modes,modeId));
-        bool Restricted=>modeId=="ghost" || modeId=="nightmare";
+        bool Restricted=>modeId is "ghost" or "free";
         float Width=>safe.rect.width;
         float Height=>safe.rect.height;
         float ContentWidth=>viewport.rect.width;
@@ -68,7 +68,6 @@ namespace EscapeFromSahur
             ApplySafe();
             Canvas.ForceUpdateCanvases();
             Render();
-            ScreenTransition.MenuReady(gameObject);
 
         }
         void ApplySafe()
@@ -85,7 +84,7 @@ namespace EscapeFromSahur
             if(fade) fade.alpha=Mathf.MoveTowards(fade.alpha,1,Time.unscaledDeltaTime*5);
             if(!loading && !dialog && !PlayerProfile.error && Today>P.day) { P.Calendar(); Render(); }
             if(statusText && Time.unscaledTime>statusUntil) statusText.text="";
-            if(!loading && Keyboard.current?.escapeKey.wasPressedThisFrame==true) Back();
+            if(!loading && !ApplyingGraphics && Keyboard.current?.escapeKey.wasPressedThisFrame==true) Back();
             if(DisplayPolicy.Portrait) menu.enabled=false; else menu.enabled=true;
         }
         void OnDestroy() { if(menu) Destroy(menu.gameObject); }
@@ -117,7 +116,7 @@ namespace EscapeFromSahur
             if(page==Page.Home) { Home(w,h); return; }
             var shade=Node(screen,"Scrim");Stretch(shade,-180,-160,-180,-160);
             Paint(shade,Scrim);
-            BackButton(screen,Back);
+            BackButton(screen,Back,primary:page==Page.Settings);
             if(page==Page.SaveChoice)
             {
                 float width=Mathf.Min(920,w*.76f),x=(w-width)/2,y=(h-680)/2;
@@ -134,7 +133,7 @@ namespace EscapeFromSahur
             Label(screen,"PLUM SOFTWARE  /  "+Application.version,w-280,h-32,280,28,15,Muted);
             string title=page switch {
                 Page.Hub=>T("ПРОФИЛЬ И НАГРАДЫ","PROFILE & REWARDS"),
-                Page.Setup=>T("01    /    ВЫБОР СЛОЖНОСТИ","01    /    DIFFICULTY"),Page.Loadout=>T("02    /    ПРИПАСЫ","02    /    LOADOUT"),
+                Page.Setup=>T("01    /    ВЫБОР СЛОЖНОСТИ","01    /    DIFFICULTY"),Page.Loadout=>T("02    /    РАСХОДНИКИ","02    /    LOADOUT"),
                 Page.Store=>T("МАГАЗИН","SHOP"),Page.Notes=>T("АРХИВ ПАНСИОНАТА","SANATORIUM ARCHIVE"),
                 Page.Badges=>T("ДОСТИЖЕНИЯ","ACHIEVEMENTS"),Page.Daily=>T("ЗАДАНИЯ НОЧИ","NIGHT MISSIONS"),
                 Page.Profile=>T("СТАТИСТИКА НА УСТРОЙСТВЕ","LOCAL STATISTICS"),Page.Settings=>T("НАСТРОЙКИ","SETTINGS"),
@@ -246,7 +245,7 @@ namespace EscapeFromSahur
             if(continuing)modeId=saved.mode;
             if(Restricted || continuing)supplies=0;
             loading=true; screen.GetComponent<CanvasGroup>().interactable=false;
-            ScreenTransition.Open(gameObject,nextScene,failed:()=>{
+            ScreenTransition.Open(gameObject,nextScene,showAd:true,failed:()=>{
                 loading=false; resume=null; Render();Toast(T("Не удалось открыть уровень. Повторите попытку.","Unable to open the level. Please try again."));
             });
         }

@@ -11,9 +11,30 @@ namespace EscapeFromSahur
     public sealed class LevelInterstitial : MonoBehaviour
     {
 #if UNITY_ANDROID && !UNITY_EDITOR
-        const string Production="R-M-20703641-1";
-        const string Demo="demo-interstitial-yandex";
-        public static bool Supported=>true;
+#if (SAHUR_RUSTORE && SAHUR_GOOGLEPLAY) || (SAHUR_RUSTORE && SAHUR_APPGALLERY) || (SAHUR_GOOGLEPLAY && SAHUR_APPGALLERY)
+#error Only one Sahur store can be selected per Android build profile.
+#endif
+#if DEVELOPMENT_BUILD
+        const string AdUnit="demo-interstitial-yandex";
+#elif SAHUR_GOOGLEPLAY
+        const string AdUnit="";
+#elif SAHUR_APPGALLERY
+        const string AdUnit="R-M-20766120-1";
+#else
+        // RuStore and the original Android Release profile.
+        const string AdUnit="R-M-20703641-1";
+#endif
+        const string LastShownKey="LevelInterstitial.LastShownUtcTicks";
+        public static bool CanLoad
+        {
+            get
+            {
+                if(string.IsNullOrWhiteSpace(AdUnit))return false;
+                if(!long.TryParse(PlayerPrefs.GetString(LastShownKey,""),out long last) || last<=0)
+                    return true;
+                return DateTime.UtcNow.Ticks-last>10L*TimeSpan.TicksPerMinute;
+            }
+        }
         InterstitialAdLoader loader;
         Interstitial ad;
         bool loading,displaying,shown;
@@ -21,13 +42,14 @@ namespace EscapeFromSahur
 
         public IEnumerator Present(Action presenting)
         {
+            if(!CanLoad || loading || displaying)yield break;
             int id=++request;
             loading=true;
             float deadline=Time.realtimeSinceStartup+9;
             try
             {
                 loader=new InterstitialAdLoader();
-                loader.LoadAd(new AdRequest(Debug.isDebugBuild?Demo:Production),
+                loader.LoadAd(new AdRequest(AdUnit),
                     loaded=>{
                         if(id!=request || !loading) { loaded.Destroy(); return; }
                         ad=loaded;
@@ -78,6 +100,8 @@ namespace EscapeFromSahur
         {
             if(sender!=ad || !displaying || shown) return;
             shown=true;
+            PlayerPrefs.SetString(LastShownKey,DateTime.UtcNow.Ticks.ToString());
+            PlayerPrefs.Save();
         }
         void Dismissed(object sender,EventArgs args) { if(sender==ad) displaying=false; }
         void Failed(object sender,AdFailureEventArgs args)
@@ -108,7 +132,7 @@ namespace EscapeFromSahur
             ad=null;
         }
 #else
-        public static bool Supported=>false;
+        public static bool CanLoad=>false;
         public IEnumerator Present(Action presenting) { yield break; }
 #endif
     }

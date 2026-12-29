@@ -21,7 +21,8 @@ namespace EscapeFromSahur
         static PlayerProfile live;
         internal static PlayerProfile P=>live??=Load();
         internal static string T(string ru,string en)=>P.english?en:ru;
-        public int revision,shards=300,xp,games,rankedGames,wins,exits,skin,gift,day,lastGift;
+        public int revision,shards=100,xp,games,rankedGames,wins,exits,skin,gift,day,lastGift;
+        public int stunCharges;
         public bool english,configured,subtitles=true,flashes=true,invert,left,large,eco,motion=true;
         public bool showFps;
         public bool survivalGuideRead;
@@ -37,8 +38,15 @@ namespace EscapeFromSahur
         public float[] best=new float[20];
         public List<string> awards=new(),notes=new(),settled=new();
         internal int Level=>Math.Min(50,1+xp/200);
-        internal static readonly int[] Prices={100,150,200,150,400,500,600,400,500,450,700,900};
-        internal static readonly int[] Gifts={50,75,100,150,200,250,500};
+        internal const int Alarm=0,ExtraNight=1,StunGun=2;
+        internal static readonly int[] Prices={150,300,500};
+        internal static readonly int[] Gifts={2,3,4,5,6,8,10};
+        internal static readonly int[] MissionPay={3,5,7};
+        internal static int VictoryPay(string mode)=>mode switch
+        {
+            "easy"=>34,"normal"=>36,"hard"=>39,"nightmare"=>42,_=>0
+        };
+        internal static int BadgePay(string original)=>Mathf.Clamp(int.Parse(original)/30,5,15);
         internal static readonly int[] Goals={8,4,1,1,1,1};
         internal static readonly string[] Modes={"ghost","easy","normal","hard","nightmare"};
         internal static int Today=>(int)(DateTime.UtcNow.Date-new DateTime(1970,1,1)).TotalDays;
@@ -109,32 +117,47 @@ namespace EscapeFromSahur
             gift=(gift+1)%7;
             Save();
         }
-        internal const int MaxUpgrade=5;
-        internal int Price(int i)=>i<5?Prices[i]:i<10?levels[i-5]>=MaxUpgrade?0:Prices[i]*(levels[i-5]+1):skins[i-9]?0:Prices[i];
+        // Keep the legacy alarm and extra-life slots. Other old purchases stay in the save.
+        internal int Stock(int id)=>id switch {Alarm=>stock[1],ExtraNight=>stock[4],StunGun=>stunCharges,_=>0};
+        internal bool HasSupplies=>Stock(Alarm)>0 || Stock(ExtraNight)>0 || Stock(StunGun)>0;
+        internal int Price(int i)=>Prices[i];
+        internal bool ChangeStock(int id,int delta)
+        {
+            if(Stock(id)+delta<0)return false;
+            switch(id)
+            {
+                case Alarm: stock[1]+=delta;break;
+                case ExtraNight: stock[4]+=delta;break;
+                case StunGun: stunCharges+=delta;break;
+                default:return false;
+            }
+            return true;
+        }
         internal bool Buy(int i)
         {
-            int price=Price(i);
-            if(shards<price || price==0 && i<10) return false;
-            shards-=price;
-            if(i<5) stock[i]++;
-            else if(i<10) levels[i-5]++;
-            else { skins[i-9]=true; skin=i-9; }
+            if(i<0 || i>=Prices.Length || shards<Price(i))return false;
+            shards-=Price(i);
+            ChangeStock(i,1);
             return Save();
+        }
+        internal void Unlock(string id)
+        {
+            if(awards.Contains(id))return;
+            awards.Add(id);
+            pendingAwards.Add(id);
         }
         internal void Daily(int[] values)
         {
             Calendar();
             int bonus=0;
-            bool complete=true;
             for(int i=0;i<3;i++)
             {
                 int id=tasks[i], max=Goals[id];
                 if(progress[i]>=max) continue;
                 progress[i]=Math.Min(max,progress[i]+values[id]);
-                if(progress[i]==max) bonus+=50*(i+1);
-                else complete=false;
+                if(progress[i]==max) bonus+=MissionPay[i];
             }
-            missionCoins+=bonus+(complete && bonus>0?100:0);
+            missionCoins+=bonus;
         }
     }
 

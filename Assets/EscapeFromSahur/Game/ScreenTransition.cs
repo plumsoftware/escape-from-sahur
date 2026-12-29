@@ -19,7 +19,7 @@ namespace EscapeFromSahur
         RawImage lettering;
         MarshLoadingArt bar;
         bool advertising;
-        static string adDestination;
+        static bool adBeforePlay;
         RectTransform footer;
         bool error,leaving;
         bool preparing;
@@ -29,7 +29,7 @@ namespace EscapeFromSahur
         SwampWalk readyWalk;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetState(){ Busy=false; adDestination=null; }
+        static void ResetState(){ Busy=false; adBeforePlay=false; }
 
         public static void Open(GameObject host,string scene,bool showAd=false,Action failed=null)
         {
@@ -103,40 +103,14 @@ namespace EscapeFromSahur
                 },285,132,350,78,true);
                 yield break;
             }
-            if(adDestination=="Manor")yield return PresentAd();
-            Destroy(this);
-        }
-
-        internal static void MenuReady(GameObject host)
-        {
-            if(adDestination!="Frontend")return;
-            var flow=host.AddComponent<ScreenTransition>();
-            flow.previousVolume=AudioListener.volume;
-            flow.previousPause=AudioListener.pause;
-            flow.prepared=1;
-            Busy=true;
-            try
-            {
-                flow.Build();
-                flow.StartCoroutine(flow.FinishMenu());
-            }
-            catch(Exception e)
-            {
-                adDestination=null;
-                Debug.LogException(e);
-                Destroy(flow);
-            }
-        }
-
-        IEnumerator FinishMenu()
-        {
-            yield return PresentAd();
+            bool requested=adBeforePlay;
+            adBeforePlay=false;
+            if(requested && LevelInterstitial.CanLoad)yield return PresentAd();
             Destroy(this);
         }
 
         IEnumerator PresentAd()
         {
-            adDestination=null;
             advertising=true;
             AudioListener.pause=true;
             LoadingLabel(true);
@@ -222,7 +196,7 @@ namespace EscapeFromSahur
 
         void ShowError(string message)
         {
-            adDestination=null;
+            adBeforePlay=false;
             lettering.enabled=false;
             title.enabled=true;
             title.text=message;
@@ -246,7 +220,7 @@ namespace EscapeFromSahur
                 {
                     // Let Unity activate the scene independently of the overlay's lifetime.
                     // A suspended or interrupted animation must never stall the load queue.
-                    adDestination=showAd && LevelInterstitial.Supported?destination:null;
+                    adBeforePlay=showAd && destination=="Manor";
                     leaving=true;
                     yield break;
                 }

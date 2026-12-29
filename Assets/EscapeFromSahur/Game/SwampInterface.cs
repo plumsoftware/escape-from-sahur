@@ -8,7 +8,7 @@ namespace EscapeFromSahur
     {
         string extraAction,entry="";
         bool lockerInput;
-        enum ActionArt { Hand,Enter,Exit,Open,Close,Pin,Take,Key,Read,Stun,Drawer }
+        enum ActionArt { Hand,Enter,Exit,Open,Close,Pin,Take,Key,Read,Stun,Drawer,Standing,Crouching,Clock }
         ActionArt extraArt;
         void EnterPin(bool forLocker)
         {
@@ -38,10 +38,11 @@ namespace EscapeFromSahur
             RenderSettings.ambientLight=new Color(.095f,.126f,.19f)*((.55f+.09f*P.brightness)*strength);
             int rank=Campaign?DifficultyStats.Rank(PrototypeScreen.modeId):0;
             float limit=GameGraphics.Lightweight?14f:17f;
-            RenderSettings.fogStartDistance=Mathf.Lerp(2.35f-.48f*rank,3.35f-.35f*rank,indoors)+beam*.42f;
             float end=Mathf.Lerp(9.6f-rank*1.1f,13.45f-rank*.72f,indoors)+beam*1.05f;
-            RenderSettings.fogEndDistance=Mathf.Min(limit-.35f,end);
-            view.farClipPlane=Mathf.Min(limit,RenderSettings.fogEndDistance+.55f);
+            RenderSettings.fogEndDistance=Mathf.Min(limit-1f,end);
+            // Keep the immediate surroundings clear, including on nightmare.
+            RenderSettings.fogStartDistance=Mathf.Max(2.2f,RenderSettings.fogEndDistance*.28f);
+            view.farClipPlane=Mathf.Min(limit,RenderSettings.fogEndDistance+1f);
         }
 
         float Drain=>DifficultyStats.Drain(PrototypeScreen.modeId);
@@ -54,6 +55,16 @@ namespace EscapeFromSahur
                 if(map.Charge<=0){torch.enabled=false;Say(T("Фонарь разряжен","Battery empty"));}
             }
             torch.intensity=(map.ExtraLight?22:15)*Mathf.Lerp(.48f,1,Mathf.Clamp01(map.Charge*4));
+        }
+
+        bool CanStun()
+        {
+            if(!hunter || hunter.Stunned)return false;
+            var aim=hunter.Actor.position+Vector3.up*1.12f;
+            var delta=aim-Eyes;
+            float range=Vector3.Dot(view.transform.forward,delta);
+            return range>0 && range<=7 && (delta-view.transform.forward*range).sqrMagnitude<.46f &&
+                !Physics.Linecast(Eyes,aim,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         }
 
         bool ExtraAction(RaycastHit hit,bool use)
@@ -69,13 +80,9 @@ namespace EscapeFromSahur
                 extraArt=extraAction==T("Открыть","Open")?ActionArt.Open:ActionArt.Close;
                 return true;
             }
-            if(Campaign && map.Held==Gear.Taser && hunter && !hunter.Stunned)
+            if(Campaign && map.Held==Gear.Taser && CanStun())
             {
-                var delta=hunter.Actor.position+Vector3.up*1.12f-Eyes;
-                float range=Vector3.Dot(view.transform.forward,delta);
-                if(range>0 && range<=7 && (!hit.collider || hit.distance>range-.25f) &&
-                    (delta-view.transform.forward*range).sqrMagnitude<.46f &&
-                    !Physics.Linecast(Eyes,Eyes+delta,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                if(!hit.collider || hit.distance>=Vector3.Dot(view.transform.forward,hunter.Actor.position+Vector3.up*1.12f-Eyes)-.25f)
                 {
                     extraArt=ActionArt.Stun;
                     extraAction=T("Оглушить","Stun");
@@ -174,22 +181,20 @@ namespace EscapeFromSahur
             GUI.color=Color.white;
         }
 
-        (string stance,int charge,bool english) shownStatus;
+        (int charge,bool english) shownStatus;
         string statusText;
         void DrawStatus()
         {
-            bool full=!Campaign || PrototypeScreen.modeId=="easy";
+            bool full=Hints;
             var r=Control(new Rect(14,12,320,full?103:55));
             Fill(r,MenuVisuals.WithAlpha(MenuVisuals.Surface,P.alpha*.1f));
             Fill(new Rect(r.x,r.y,6,r.height),MenuVisuals.Gold);
             if(full)Letter(new Rect(r.x+8,r.y+2,r.width-12,54),SessionLabel,34,MenuVisuals.Paper);
-            string stance=crouched?T("Тихий шаг","Sneaking"):T("Ходьба","Walking");
-            if(IsHidden)stance=T("В укрытии","Hidden");
             int charge=Drain>0?Mathf.CeilToInt(map.Charge*100):torch.enabled?-1:-2;
-            if(shownStatus!=(stance,charge,P.english))
+            if(statusText==null || shownStatus!=(charge,P.english))
             {
-                shownStatus=(stance,charge,P.english);
-                statusText=stance+"   /   "+(charge>=0?T("Заряд ","Charge ")+charge+"%":charge==-1?T("Свет","Light"):T("Темно","Dark"));
+                shownStatus=(charge,P.english);
+                statusText=charge>=0?T("Заряд ","Charge ")+charge+"%":charge==-1?T("Свет","Light"):T("Темно","Dark");
             }
             Letter(new Rect(r.x+7,r.y+(full?52:7),r.width-10,40),statusText,24,MenuVisuals.Gold);
             if(!full)return;

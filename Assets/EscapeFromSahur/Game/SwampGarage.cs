@@ -13,16 +13,19 @@ namespace EscapeFromSahur
         {
             // Both backs meet the same partition (z = -.06) in the bay next to the car.
             for(int i=0;i<garageRacks.Length;i++)
-            {
-                var rack=Model(70,block,new Vector3(-1.5f+i*2,.055f,-.336f));
-                garageRacks[i]=rack;
-                if(!physics)continue;
-                // Leave the spaces between boards open for pickup rays.
-                for(int level=0;level<5;level++)
-                    Box(rack,new Vector3(0,.153f+level*.4f,0),new Vector3(1.51f,.05f,.52f));
-                foreach(float x in new[]{-.76f,.76f})
-                    Box(rack,new Vector3(x,1,0),new Vector3(.03f,2,.55f));
-            }
+                garageRacks[i]=MetalRack(block,new Vector3(-1.5f+i*2,.055f,-.336f));
+        }
+
+        Transform MetalRack(Transform parent,Vector3 position)
+        {
+            var rack=Model(70,parent,position);
+            if(!physics)return rack;
+            // Leave the spaces between boards open for pickup rays.
+            for(int level=0;level<5;level++)
+                Box(rack,new Vector3(0,.153f+level*.4f,0),new Vector3(1.51f,.05f,.52f));
+            foreach(float x in new[]{-.76f,.76f})
+                Box(rack,new Vector3(x,1,0),new Vector3(.03f,2,.55f));
+            return rack;
         }
 
         static Vector3 RackPoint(System.Random rng,float lift)=>new Vector3(
@@ -171,7 +174,7 @@ namespace EscapeFromSahur
                 drawerRoot=t;
                 toolDrawer=new Drawer{body=body,travel=.23f};
                 drawers.Add(body,toolDrawer);
-                if(PrototypeScreen.modeId!="nightmare")RegisterTray(toolDrawer,new Vector3(-.51f,.956f,-.265f),false);
+                if(PrototypeScreen.modeId!="nightmare")RegisterTray(toolDrawer,new Vector3(-.51f,.956f,-.29f),false);
             }
 
             foreach(var position in new[]{new Vector3(1.75f,.06f,-1.72f),new Vector3(-1,.06f,5.64f)})

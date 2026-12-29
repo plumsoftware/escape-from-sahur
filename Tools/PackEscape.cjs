@@ -1,9 +1,13 @@
 // node Tools/PackEscape.cjs <directory containing the user GLBs>
 const fs=require('fs'),path=require('path'),read=require('./ReadSwamp.cjs');
 const names=["bolt_cutters","low_poly_hummer","rusty_steel_door_lock","electric_door_key_-_5mb","electric_meter_with_fuse_boxes","electronic_fuse","electronic_car_key","old_chest","old_iron_safe","pulse_taser_project_breakdown","6_3d_number_-_6_six","number_7_3d_number_-_7_seven","labubu_-_farmer","c02db1caf1e84770bbadfd6c5c98ff08","labubu","bird_cage","lock","metal_locker"];
-names.push("battery","bear_trap","metal_shelf_-_5mb");
+names.push("battery","bear_trap","metal_shelf_-_5mb","psx_abandoned_house");
+names.push("table_small_table_an_old_little_table","old_alarm_clock");
 for(const [i,name] of names.entries()){
-  if(process.argv.includes("--shelf") ? i!==20 :
+  if(process.argv.includes("--alarm") ? i!==23 :
+     process.argv.includes("--table") ? i!==22 :
+     process.argv.includes("--gazebo") ? i!==21 :
+     process.argv.includes("--shelf") ? i!==20 :
      process.argv.includes("--trap") ? i!==19 :
      process.argv.includes("--chest") ? i!==7 && i!==18 :
      process.argv.includes("--locks") ? i<16 || i>17 :
@@ -15,8 +19,10 @@ for(const [i,name] of names.entries()){
     const coords=points.map(v=>v[d]);
     return (coords.reduce((a,b)=>Math.max(a,b))+coords.reduce((a,b)=>Math.min(a,b)))/2;
   });
-  const scale=[.89,.032,.24,.31,.215,.016,2.1,.008,.214,1.58,.44,.44,.29,.55,.92,.008,.019,1,.041,.70,1][i];
-  if(i===20)mid[1]=Math.min(...points.map(v=>v[1]));
+  const scale=[.89,.032,.24,.31,.215,.016,2.1,.008,.214,1.58,.44,.44,.29,.55,.92,.008,.019,1,.041,.70,1,1.2,.01,1][i];
+  // Keep the house origin for the porch, doorway and floor colliders.
+  if(i===21)mid.fill(0);
+  if(i===20 || i===22 || i===23)mid[1]=Math.min(...points.map(v=>v[1]));
   if(i===19){
     // Keep the base on the ground and the two jaw joints on their original axes.
     mid[1]=Math.min(...points.map(v=>v[1]));
@@ -90,7 +96,7 @@ for(const [i,name] of names.entries()){
   fs.writeFileSync(file,Buffer.concat(chunks));
   if(!fs.existsSync(file+'.meta'))fs.writeFileSync(file+'.meta','fileFormatVersion: 2\nguid: '+require('crypto').randomUUID().replaceAll('-','')+'\n');
 }
-require('./OptimizeSwamp.cjs')();
+if(!["--gazebo","--table","--alarm"].some(flag=>process.argv.includes(flag)))require('./OptimizeSwamp.cjs')();
 
 // The wooden shell crosses the rear hinges. Clip in game space, preserving UVs.
 function splitChest(mesh){

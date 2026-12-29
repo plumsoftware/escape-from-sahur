@@ -21,7 +21,7 @@ namespace EscapeFromSahur
             float Range(float a,float b)=>Mathf.Lerp(a,b,(float)rng.NextDouble());
             Vector2[] clusters={
                 new(-22,-5),new(-22,5),new(-21,14),new(-18,20),new(-11,19),
-                new(-6,16),new(1,19),new(8,19),new(16,18),new(20,12),
+                new(-6,16),new(1,19),new(8,19),new(11,16),new(21,10),
                 new(18,6),new(12,4),new(20.8f,-9),new(18,-16),new(8,-17),
                 new(-6,-17),new(-11,-9),new(-10,6),new(-16,9),new(7,-3)
             };

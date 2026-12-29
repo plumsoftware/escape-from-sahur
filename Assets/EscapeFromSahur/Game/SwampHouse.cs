@@ -108,7 +108,24 @@ namespace EscapeFromSahur
                     continue;
                 }
                 var t=Node(part.mat.name,home);
-                Visual(t,part.mesh,part.mat);
+                var visible=part.mesh;
+                // The trim shares the ceiling plane at 3.6314 m above the birthday room.
+                // Lower both sides of the trim only, keeping the collision mesh intact.
+                if(part.mat==Surface("21_7") || part.mat==Surface("21_13"))
+                {
+                    visible=Instantiate(part.mesh);
+                    owned.Add(visible);
+                    var vertices=visible.vertices;
+                    for(int i=0;i<vertices.Length;i++)
+                    {
+                        var v=vertices[i];
+                        if(v.x>1.9f && v.z>5f && v.z<8.6f && Mathf.Abs(v.y-3.6314f)<.001f)
+                            vertices[i].y-=.015f;
+                    }
+                    visible.vertices=vertices;
+                    visible.RecalculateBounds();
+                }
+                Visual(t,visible,part.mat);
                 if(physics && part.mat!=Surface("21_25"))
                     t.gameObject.AddComponent<MeshCollider>().sharedMesh=part.mesh;
             }
@@ -168,10 +185,13 @@ namespace EscapeFromSahur
             Prop(22,"Сервант в спальне",-.25f,Up,.26f,180,new Vector3(.9f,1.65f,.65f));
             Place(13,"Этажерка",cottage+new Vector3(-6.08f,Down,.58f),90);
             Place(13,"Этажерка",cottage+new Vector3(-6.08f,Down,5.8f),90);
-            Dresser(home,new Vector3(-5.97f,Down,1.7f),90,26);
-            Dresser(home,new Vector3(-3.96f,Up,.25f),0,26);
-            Dresser(home,new Vector3(-2.09f,Up,10.44f),180,26);
-            Dresser(home,new Vector3(7.8f,Down,3.12f),-90,26);
+            Dresser(home,new Vector3(-5.97f,Down,1.7f),90);
+            Dresser(home,new Vector3(-3.96f,Up,.25f),0);
+            Dresser(home,new Vector3(-2.09f,Up,10.44f),180);
+            Dresser(home,new Vector3(7.8f,Down,3.12f),-90);
+            VaseTable(home,new Vector3(3.55f,Down,1.14f));
+            VaseTable(home,new Vector3(-4.42f,Up,1.36f));
+            VaseTable(home,new Vector3(-4.82f,Down,6.45f));
             Place(10,"Письменный стол",cottage+new Vector3(2.69f,Up,1.94f),0);
             Place(13,"Книжный шкаф",cottage+new Vector3(4.18f,Up,.8f),0);
             foreach(var p in Read(25))
@@ -211,7 +231,8 @@ namespace EscapeFromSahur
                 Model(60+i,anchor,Vector3.up*1.72f);
                 if(physics)anchor.gameObject.AddComponent<SwampBalloon>().offset=i*2.7f;
             }
-            Dresser(play,new Vector3(-2.79f,0,-2.80f),90,26);
+            Dresser(play,new Vector3(-2.79f,0,-2.80f),90);
+            VaseTable(play,new Vector3(1.38f,0,-2.05f));
             Trees();
             WindowLight(home,new Vector3(-3,Up+2.25f,.6f),false);
             WindowLight(home,new Vector3(6,Down+2.1f,2.3f),true);
@@ -235,7 +256,14 @@ namespace EscapeFromSahur
                     trunk.center=Vector3.up*1.1f;
                 }
                 Plant(places[p.leaf],0);
-                Plant(new Vector3(-21+6.6f*p.leaf,0,18.3f+Mathf.Sin(p.leaf)),p.leaf*47);
+                // Keep the last two trees clear of the gazebo and its chimney.
+                var rear=p.leaf switch
+                {
+                    5=>new Vector3(10.7f,0,17.4f),
+                    6=>new Vector3(11.9f,0,6.8f),
+                    _=>new Vector3(-21+6.6f*p.leaf,0,18.3f+Mathf.Sin(p.leaf))
+                };
+                Plant(rear,p.leaf*47);
                 Plant(new Vector3(p.leaf%2==0?21:-21,0,-15+4.5f*p.leaf),p.leaf*71);
             }
         }
@@ -249,20 +277,31 @@ namespace EscapeFromSahur
             light.intensity=(warm?1.38f:1.01f)*HouseLight;
         }
 
-        void Dresser(Transform home,Vector3 point,float yaw,int vase)
+        void Dresser(Transform home,Vector3 point,float yaw)
         {
-            var stand=Node("Комод",home,point,yaw);
-            var part=Read(12)[0];
-            stand.localRotation*=Quaternion.Euler(0,180,0);
+            var stand=Node("Комод",home,point,yaw+180);
             Storage(stand,.68f,.86f,.38f,false,home.name=="Комната с клетками");
-            var pot=Node("Ваза",home,point+Vector3.up*(part.mesh.bounds.max.y+.012f),yaw);
-            foreach(var p in Read(vase)) Visual(Node(p.mat.name,pot),p.mesh,p.mat);
-            if(!physics) return;
+        }
 
-            float radius=vase==26?.07f:.073f;
+        void VaseTable(Transform home,Vector3 point)
+        {
+            var stand=Model(72,home,point);
+            stand.name="Столик с вазой";
+            var pot=Model(26,home,point+Vector3.up*.865f);
+            pot.name="Ваза";
+            if(!physics)return;
+            Box(stand,Vector3.up*.828f,new Vector3(.56f,.063f,.56f));
+            foreach(float x in new[]{-.16f,.16f})
+                foreach(float z in new[]{-.16f,.16f})
+                    Box(stand,new Vector3(x,.4f,z),new Vector3(.055f,.8f,.055f));
+            var table=stand.gameObject.AddComponent<Rigidbody>();
+            table.mass=4;
+            table.isKinematic=true;
+            table.interpolation=RigidbodyInterpolation.Interpolate;
+            stand.gameObject.AddComponent<SwampImpact>();
             var capsule=pot.gameObject.AddComponent<CapsuleCollider>();
-            capsule.height=vase==26?.29f:.16f;
-            capsule.radius=radius;
+            capsule.height=.29f;
+            capsule.radius=.07f;
             capsule.center=Vector3.up*(capsule.height*.5f);
             var body=pot.gameObject.AddComponent<Rigidbody>();
             body.mass=.52f;

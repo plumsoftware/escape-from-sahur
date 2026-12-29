@@ -7,6 +7,59 @@ namespace EscapeFromSahur
         static readonly Vector3 FieldCenter=new(5.525f,0,5.6f);
 
         Transform workshopFloor,hutFloor;
+        Light[] roomLights;
+        readonly System.Collections.Generic.HashSet<Collider> partitions=new();
+        readonly RaycastHit[] lightHits=new RaycastHit[16];
+        float nextLightCheck;
+        Vector3 lastLightEye;
+
+        void CacheRoomLights()
+        {
+            roomLights=yard.GetComponentsInChildren<Light>();
+            foreach(var name in new[]{"Старый особняк","Гараж","Кирпичное здание","Уличный туалет","Беседка"})
+            {
+                var building=yard.Find(name);
+                if(!building)continue;
+                foreach(var c in building.GetComponentsInChildren<Collider>())
+                    if(!c.isTrigger && (c.transform==building ||
+                       c.transform.parent==building && (c is MeshCollider || c.GetComponent<HingeJoint>())))
+                        partitions.Add(c);
+            }
+            nextLightCheck=0;
+        }
+
+        internal float WallDistance(Vector3 origin,Vector3 direction,float distance)
+        {
+            int count=Physics.RaycastNonAlloc(origin,direction,lightHits,distance,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<count;i++)
+                if(partitions.Contains(lightHits[i].collider))
+                    distance=Mathf.Min(distance,lightHits[i].distance);
+            return distance;
+        }
+
+        // Mobile forward lighting has no point-light shadow maps. Cull lights
+        // behind solid partitions before Unity selects the lights for each mesh.
+        internal void UpdateRoomLights(Vector3 eye,bool force=false)
+        {
+            if(roomLights==null)return;
+            if(!force && Time.time<nextLightCheck && (eye-lastLightEye).sqrMagnitude<.09f)return;
+            nextLightCheck=Time.time+.1f;
+            lastLightEye=eye;
+            foreach(var lamp in roomLights)
+            {
+                if(!lamp || lamp.type!=LightType.Point)continue;
+                var source=lamp.transform.position;
+                float radius=lamp.range+3f;
+                var delta=source-eye;
+                float distance=delta.magnitude;
+                // Test both directions for single-sided walls. Furniture is not a partition.
+                bool visible=distance<radius && (distance<.01f ||
+                    WallDistance(eye,delta/distance,distance)>=distance &&
+                    WallDistance(source,-delta/distance,distance)>=distance);
+                if(lamp.enabled!=visible)lamp.enabled=visible;
+            }
+        }
         // The imported workshop slab slopes from 0.004 m up to 0.039 m at the entrance.
         const float WorkshopDeck=.049f;
 
@@ -17,6 +70,12 @@ namespace EscapeFromSahur
                 if(!floor)return false;
                 var p=floor.InverseTransformPoint(feet);
                 return p.y>-.25f && p.y<2.5f && Mathf.Abs(p.x)<.5f && Mathf.Abs(p.z)<.5f;
+            }
+            if(gazebo)
+            {
+                var local=gazebo.InverseTransformPoint(feet);
+                if(Mathf.Abs(local.x)<3.54f && local.z> -1.95f && local.z<2.7f &&
+                   local.y>-.25f && local.y<2.9f)return true;
             }
             return Inside(workshopFloor) || Inside(hutFloor);
         }
@@ -169,7 +228,7 @@ namespace EscapeFromSahur
             if(lastPower==power)return;
             lastPower=power;
             bulb.intensity=power*.85f*brightness;
-            bulb.enabled=power>.005f;
+            // Visibility belongs to the room check, including during a flicker.
             glow.SetColor("_EmissionColor",bulb.color*(power*1.35f));
         }
     }

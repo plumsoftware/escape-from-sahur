@@ -33,6 +33,20 @@ namespace EscapeFromSahur
             }
             switch(art)
             {
+                case ActionArt.Standing:
+                    Dot(32,9,13);
+                    Bar(28,18,8,19);
+                    Stroke(29,20,-11,15);Stroke(35,20,11,15);
+                    Stroke(31,35,-8,23);Stroke(33,35,8,23);
+                    break;
+                case ActionArt.Crouching:
+                    Dot(39,16,13);
+                    Stroke(33,24,-13,15);Stroke(36,26,-13,15);
+                    Stroke(33,25,7,9);Stroke(39,34,14,-4);
+                    Stroke(21,40,19,3);Stroke(40,42,-5,14);
+                    Stroke(20,39,7,15);Stroke(28,54,-15,0);
+                    Stroke(34,56,11,0);
+                    break;
                 case ActionArt.Enter:
                 case ActionArt.Exit:
                     Bar(4,6,4,52);Bar(4,6,23,4);Bar(4,54,23,4);Bar(23,6,4,13);
@@ -53,6 +67,15 @@ namespace EscapeFromSahur
                 case ActionArt.Read:
                     Bar(12,6,40,4);Bar(12,6,4,52);Bar(48,6,4,52);Bar(12,54,40,4);
                     for(int i=0;i<4;i++)Bar(21,17+i*9,i==3?12:22,3);
+                    break;
+                case ActionArt.Clock:
+                    Dot(32,34,46);
+                    ink=MenuVisuals.Surface;
+                    Dot(32,34,37);
+                    ink=MenuVisuals.Paper;
+                    Stroke(32,35,0,-13);Stroke(31,34,10,5);
+                    Stroke(6,15,13,-10,true);Stroke(45,5,13,10,true);
+                    Stroke(20,52,-5,8);Stroke(44,52,5,8);
                     break;
                 case ActionArt.Stun:
                     Stroke(40,4,-21,29,true);Stroke(18,33,26,-5,true);Stroke(44,28,-20,31,true);

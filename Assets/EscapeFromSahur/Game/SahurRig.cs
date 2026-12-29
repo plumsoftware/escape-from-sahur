@@ -15,6 +15,8 @@ namespace EscapeFromSahur
         float clock,cycle,move;
         int step;
         static Vector3 Fit(float x,float y,float z)=>new Vector3(x-.02f,y,z+.04f)*2;
+        // Midpoint of the eye sockets in the bind pose, relative to the torso joint.
+        internal Vector3 EyeCenter=>joints[0].TransformPoint(Fit(.016f,.945f,.06f)-rest);
         // Hip to knee is .36 rig units. At 80 degrees the hips sit .378 m
         // above the floor at patrol scale, just above the .315 m cushion.
         const float SeatedBend=80f,Thigh=.36f;

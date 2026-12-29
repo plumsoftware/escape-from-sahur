@@ -18,13 +18,14 @@ namespace EscapeFromSahur
             pursueUntil=Time.time+PursuitSeconds;
             trailUntil=pursueUntil+2;
         }
-        float PursuitSeconds=>Rank switch {0=>1f,1=>1.5f,_=>2f};
-        float SearchSeconds=>3+Rank;
+        float PursuitSeconds=>Rank switch {0=>2f,1=>3f,_=>4f};
+        float SearchSeconds=>2*(3+Rank);
         Quaternion searchFacing;
         int waypoint;
         float inspecting,waitDoor;
 
         internal void FallPose()=>rig.Pose(0,Time.deltaTime,-1);
+        internal Vector3 EyeCenter=>rig.EyeCenter;
 
         internal void Strike(Vector3 eye,float progress)
         {
@@ -49,8 +50,25 @@ namespace EscapeFromSahur
         float noiseRadius;
         Vector3 noiseSource,pursuitGoal;
         bool trackingCover;
+        float lureUntil;
+        internal bool Lure(Vector3 source,float seconds)
+        {
+            if(Stunned || Scripted || !agent || !agent.isOnNavMesh || trapAlarm)return false;
+            CancelPlacement();
+            ForgetPursuit();
+            investigating=false;
+            pause=0;
+            agent.isStopped=false;
+            lureUntil=Time.time+seconds;
+            pendingNoise=loudNoise=true;
+            noiseSource=source;
+            noiseRadius=float.PositiveInfinity;
+            noiseSample=0;
+            return true;
+        }
         internal void Hear(Vector3 source,float radius,bool alarm=false)
         {
+            if(Time.time<lureUntil)return;
             if(trapAlarm || Stunned || Scripted || !agent || !agent.isOnNavMesh ||
                PrototypeScreen.modeId is "free" or "ghost" ||
                (!alarm && (investigating || pendingNoise && loudNoise || PrototypeScreen.modeId=="easy")) ||
@@ -99,7 +117,7 @@ namespace EscapeFromSahur
             pendingNoise=false;
         }
 
-        bool searchCover,checkedCover;
+        bool searchCover,checkedCover,witnessedEntry;
         float inspectingCover;
 
         int Rank=>DifficultyStats.Rank(PrototypeScreen.modeId);
@@ -108,7 +126,9 @@ namespace EscapeFromSahur
         {
             var eyes=Actor.position+Vector3.up*1.52f;
             var delta=target-eyes;
-            return delta.magnitude<DifficultyStats.Sight(PrototypeScreen.modeId) &&
+            float sight=DifficultyStats.Sight(PrototypeScreen.modeId);
+            if(player.IsCrouched)sight*=.5f+.1f*Rank;
+            return delta.magnitude<sight &&
                ((allowBehind && delta.magnitude<3.2f) || Vector3.Dot(Actor.forward,delta.normalized)>.25f) &&
                 !Physics.Linecast(eyes,target,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         }
@@ -121,7 +141,9 @@ namespace EscapeFromSahur
             checkedCover=false;
             inspectingCover=0;
             bool nearby=Time.time<trailUntil && (player.Feet-lastSeen).sqrMagnitude<25;
-            searchCover=!Stunned && (nearby || Time.time<pursueUntil || Visible(eyes,false));
+            // A recent trail leads to the shelter but does not reveal the player.
+            witnessedEntry=!Stunned && Visible(eyes,false);
+            searchCover=witnessedEntry || (!Stunned && (nearby || Time.time<pursueUntil));
             if(searchCover)
             {
                 pendingNoise=investigating=false;
@@ -135,7 +157,7 @@ namespace EscapeFromSahur
         {
             crossingDoor=false;
             trailUntil=pursueUntil=inspectingCover=trackAt=0;
-            searchCover=trackingCover=chasing=false;
+            witnessedEntry=searchCover=trackingCover=chasing=false;
             coverSample=0;
         }
 
@@ -193,6 +215,7 @@ namespace EscapeFromSahur
             if(!player.InCover && WithinReach())return Catch();
             if(trapAlarm && player.Trapped)return false;
             if(player.Exiting && CatchAtExit(player.Entrance))return true;
+            if(Time.time<lureUntil)return false;
             if(inspectingCover>0)
             {
                 if(player.IsHidden && !player.Exiting)return InspectShelter();
@@ -204,15 +227,15 @@ namespace EscapeFromSahur
             bool seen=false;
             if(!player.InCover)
             {
-                searchCover=checkedCover=false;
+                witnessedEntry=searchCover=checkedCover=false;
                 coverSample=0;
                 // Only real visual contact extends the pursuit, never a path update.
                 seen=Visible(player.Eyes,true);
                 if(seen)RememberPlayer();
             }
             else if(!player.IsHidden && !player.Exiting && Visible(player.Eyes,false))
-                searchCover=true;
-            bool searching=player.InCover && !checkedCover && (searchCover || Rank==3);
+                witnessedEntry=searchCover=true;
+            bool searching=player.InCover && !checkedCover && searchCover;
             if(player.InCover)crossingDoor=false;
             if(crossingDoor)
             {
@@ -251,7 +274,7 @@ namespace EscapeFromSahur
                !Physics.Linecast(Actor.position+Vector3.up,goal+Vector3.up,
                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
             {
-                if(player.IsHidden)return InspectShelter();
+                if(player.IsHidden)return witnessedEntry ? Catch() : InspectShelter();
                 // Don't walk into the player or select another patrol during the entry animation.
                 CancelPlacement();
                 trackAt=0;

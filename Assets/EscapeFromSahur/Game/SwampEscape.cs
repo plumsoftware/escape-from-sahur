@@ -12,6 +12,10 @@ namespace EscapeFromSahur
         sealed class EscapeRun
         {
             internal readonly int seed=new System.Random().Next();
+            internal readonly int selected=PrototypeScreen.supplies;
+            internal int consumed;
+            internal bool settled;
+            internal readonly HashSet<Gear> collected=new();
             internal readonly HashSet<Gear> used=new();
             internal readonly Dictionary<Gear,Vector3> dropped=new();
             internal Gear held;
@@ -21,6 +25,42 @@ namespace EscapeFromSahur
             internal readonly string mode=PrototypeScreen.modeId;
         }
         static EscapeRun run;
+        internal int Nights=>!Exploring && run!=null && (run.selected&(1<<ExtraNight))!=0?6:5;
+        internal bool Available(int id)=>!Exploring && run!=null && !run.settled &&
+            (run.selected & ~run.consumed & (1<<id))!=0 && P.Stock(id)>0;
+
+        internal bool Consume(int id)
+        {
+            if(!Available(id) || !P.ChangeStock(id,-1) || !P.Save())return false;
+            run.consumed|=1<<id;
+            return true;
+        }
+
+        internal int FinishCampaign(bool won)
+        {
+            if(Exploring || run==null || run.settled)return 0;
+            int reward=won?VictoryPay(run.mode):0;
+            P.Calendar();
+            if(!won)
+                for(int i=0;i<3;i++)
+                    if(Available(i))P.ChangeStock(i,-1);
+            P.games++;
+            P.rankedGames++;
+            if(P.rankedGames>=10)P.Unlock("ach16");
+            if(won)
+            {
+                P.shards+=reward;
+                P.wins++;
+                P.Unlock("ach02");
+                if(SwampWalk.Night==Nights)P.Unlock("ach03");
+                if(run.mode=="hard")P.Unlock("ach05");
+                if(Nightmare)P.Unlock("ach06");
+            }
+            if(Done(Gear.Fuse))P.Unlock("ach12");
+            P.Daily(new[]{0,run.collected.Count,0,Done(Gear.Fuse)?1:0,0,won?1:0});
+            run.settled=P.Save();
+            return run.settled?reward:0;
+        }
         readonly Dictionary<Gear,Transform> gearModels=new();
         readonly Dictionary<Collider,Gear> pickups=new();
         readonly Dictionary<Collider,Gear> controls=new();
@@ -258,7 +298,7 @@ namespace EscapeFromSahur
                     var badge=Tinted(66,drawerRoot,new Vector3(-.51f,.896f,-.373f),colors[Gear.Orange],.48f);
                     badge.localRotation=Quaternion.identity;
                     seals[Gear.Orange]=badge.gameObject;
-                    Item(Gear.Spare,Gear.Orange,drawerRoot,new Vector3(-.51f+Offset(.121f),.963f,-.24f),
+                    Item(Gear.Spare,Gear.Orange,drawerRoot,new Vector3(-.51f+Offset(.121f),.963f,-.29f),
                         "Выдвижной ящик стола в гараже","Garage table drawer");
                 }
             }
@@ -361,20 +401,74 @@ namespace EscapeFromSahur
         internal bool Drop(Vector3 feet,Vector3 forward,SwampPatrol hunter)
         {
             if(Held==Gear.None)return false;
-            var point=feet+Vector3.up*.38f;
-            float reach=Physics.SphereCast(point,.15f,forward,out var wall,.8f,Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Ignore)?Mathf.Max(0,wall.distance-.05f):.8f;
-            var pos=point+forward*reach;
-            if(!Physics.Raycast(pos,Vector3.down,out var ground,1.5f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
-                || ground.normal.y<.65f || ground.rigidbody)pos=feet;
-            else pos=ground.point;
-            var local=yard.InverseTransformPoint(pos+Vector3.up*(colors.ContainsKey(Held)?.018f:.069f));
-            run.dropped[Held]=local;
-            PlaceDrop(Held,local);
+            var gear=Held;
+            var item=gearModels[gear];
+            var point=feet+Vector3.up*Mathf.Clamp(hand.position.y-feet.y,.45f,1.45f);
+            const float throwRange=1.25f;
+            float reach=Physics.SphereCast(point,.15f,forward,out var wall,throwRange,Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore)?Mathf.Max(0,wall.distance-.05f):throwRange;
+            // Shorten the throw above a moving drawer, a steep edge or an open stairwell.
+            var pos=feet;
+            for(int i=0;i<5;i++)
+            {
+                var probe=point+forward*(reach*(1-.2f*i));
+                if(!Physics.Raycast(probe,Vector3.down,out var ground,5f,Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore) || ground.normal.y<.65f || ground.rigidbody)continue;
+                pos=ground.point;
+                break;
+            }
+            var local=yard.InverseTransformPoint(pos+Vector3.up*(colors.ContainsKey(gear)?.018f:.069f));
+            run.dropped[gear]=local;
             run.held=Gear.None;
-            SoundStage.Play("World.item_drop",pos);
-            if(hunter)hunter.Hear(pos,14,true);
+            item.SetParent(yard,true);
+            StartCoroutine(Toss(gear,item,local,hunter));
             return true;
+        }
+
+        System.Collections.IEnumerator Toss(Gear gear,Transform item,Vector3 end,SwampPatrol hunter)
+        {
+            var start=item.localPosition;
+            var scale=item.localScale;
+            var rotation=item.localRotation;
+            var resting=gear==Gear.Remote?Quaternion.identity:Quaternion.Euler(90,90,0);
+            const float gravity=9.81f,lift=1.05f;
+            float duration=(lift+Mathf.Sqrt(lift*lift+2*gravity*Mathf.Max(0,start.y-end.y)))/gravity;
+            bool falling=false;
+            // The hand's pickup sensor stays disabled until the landing.
+            for(float t=0;t<duration;t+=Time.deltaTime)
+            {
+                float u=t/duration;
+                var next=Vector3.Lerp(start,end,u)+Vector3.up*(.5f*gravity*t*(duration-t));
+                // A low railing or the edge of a desk can interrupt the arc.
+                if(!falling && Physics.Linecast(item.position,yard.TransformPoint(next),out var hit,
+                    Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) && !hit.rigidbody)
+                {
+                    var above=hit.point+hit.normal*.035f;
+                    if(Physics.Raycast(above,Vector3.down,out var floor,5f,Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore) && floor.normal.y>=.65f && !floor.rigidbody)
+                    {
+                        end=yard.InverseTransformPoint(floor.point+Vector3.up*(colors.ContainsKey(gear)?.018f:.069f));
+                        run.dropped[gear]=end;
+                        if(hit.normal.y>=.65f)break;
+                        falling=true;
+                        start=yard.InverseTransformPoint(above);
+                        duration=Mathf.Sqrt(2*Mathf.Max(.001f,start.y-end.y)/gravity);
+                        t=0;
+                        rotation=item.localRotation;
+                        scale=item.localScale;
+                        item.localPosition=start;
+                        yield return null;
+                        continue;
+                    }
+                }
+                item.localPosition=next;
+                item.localScale=Vector3.Lerp(scale,Vector3.one,u);
+                item.localRotation=Quaternion.Slerp(rotation,resting,u);
+                yield return null;
+            }
+            PlaceDrop(gear,end);
+            SoundStage.Play("World.item_drop",item.position);
+            if(hunter)hunter.Hear(item.position,float.PositiveInfinity,true);
         }
 
         internal readonly struct Interaction
@@ -425,6 +519,7 @@ namespace EscapeFromSahur
             {
                 if(Held!=Gear.None)return T("Сначала бросьте предмет в руке","Drop your item first");
                 run.held=g;
+                run.collected.Add(g);
                 run.dropped.Remove(g);
                 ShowHand();
                 SoundStage.Play("World.switch_click",at);
@@ -565,8 +660,10 @@ namespace EscapeFromSahur
         }
         internal string Journal()
         {
-            string note=T("На обороте схемы ворот чужой почерк. «Я спрятал синий ключ на диване в зале. Если услышишь сирену, не беги к воротам. Пережди в дальнем боксе. У тебя пять ночей».",
-                "On the gate diagram someone wrote: “I hid the blue key on the sofa. When the alarm sounds, hide in the far bay. You have five nights.”");
+            string note=T("На обороте схемы ворот чужой почерк. «Я спрятал синий ключ на диване в зале. Если услышишь сирену, не беги к воротам. Пережди в дальнем боксе.",
+                "On the gate diagram someone wrote: “I hid the blue key on the sofa. When the alarm sounds, hide in the far bay.");
+            if(!Hard)note+=Nights==6?T(" У тебя шесть ночей."," You have six nights."):T(" У тебя пять ночей."," You have five nights.");
+            note+=T("».","”");
             if(Done(Gear.Remote))note+=T("\nНа брелоке нацарапано: «Щит у забора питает ворота. Зелёный ключ открывает шкаф в гараже».",
                 "\nScratched into the fob: “The fuse box by the fence powers the gate. The green key opens the garage locker.”");
             if(Hard && Done(Gear.Green))note+=T("\nНа дверце шкафа вырезан силуэт будки. Под ним видны следы фиолетовой краски.",

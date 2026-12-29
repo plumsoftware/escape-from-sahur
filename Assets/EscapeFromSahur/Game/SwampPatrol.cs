@@ -169,6 +169,7 @@ namespace EscapeFromSahur
             }
             var h=map.cottage;
             Stop(map.CagePatrolStop);
+            Stop(SwampMap.GazeboCenter);
             Stop(h+new Vector3(-2.5f,.76f,1.55f));
             Stop(h+new Vector3(-1.3f,.76f,8.35f));
             Stop(map.BedroomStart);

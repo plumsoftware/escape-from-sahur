@@ -55,7 +55,9 @@ Shader "Swamp/NightSky"
             {
                 float3 d=normalize(input.ray);
                 float radius=length(d-_MoonDir.xyz);
-                half3 sky=lerp(unity_FogColor.rgb,half3(.001,.002,.009),smoothstep(0,.82,d.y));
+                // Keep the horizon and distant geometry at exactly the same tint.
+                half haze=smoothstep(.08,.72,d.y);
+                half3 sky=lerp(unity_FogColor.rgb,half3(.001,.002,.009),haze);
                 half glow=.09*exp(-radius*16)+.022*exp(-radius*4);
                 half disc=1-smoothstep(.021,.023,radius);
                 #if defined(SWAMP_LOW)
@@ -66,6 +68,8 @@ Shader "Swamp/NightSky"
                 half horizon=smoothstep(.02,.29,d.y);
                 float2 p=dome*float2(3.2,5.1)+input.wind.xy;
                 half broad=CloudNoise(p);
+                half mistBand=smoothstep(.015,.19,d.y)*(1-smoothstep(.19,.46,d.y));
+                sky=lerp(sky,unity_FogColor.rgb,broad*mistBand*.48);
                 half detail=CloudNoise(float2(p.x-p.y,p.x+p.y)*1.74);
                 half wisps=CloudNoise(dome*float2(5.2,12.4)+input.wind.zw);
                 half bank=smoothstep(.36,.73,broad*.68+detail*.32);

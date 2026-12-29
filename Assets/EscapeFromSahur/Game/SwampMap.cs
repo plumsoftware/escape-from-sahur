@@ -9,6 +9,7 @@ namespace EscapeFromSahur
     public sealed partial class SwampMap : MonoBehaviour
     {
         internal float OutdoorLight=>PrototypeScreen.modeId is "easy" or "normal" ? HouseLight : .45f;
+        static readonly Color GuideMist=new Color(.205f,.255f,.295f);
         public Vector3 cottage=new(0,0,2);
         public Vector3 brickBuilding=new(-12.4f,0,-1);
         public Vector3 wellPosition=new(9.65f,0,10.95f);
@@ -460,8 +461,8 @@ namespace EscapeFromSahur
             // Pick from open ground, leaving the gate, porches and well clear.
             Vector2[] sites={
                 new(-21,-4),new(-21,3),new(-19,10),new(-20,17),new(-13,18),
-                new(-8,14),new(-5,18),new(2,18),new(12,18),new(18,16),
-                new(17,9),new(14,5),new(11,1),new(10,-6),new(10,-13),
+                new(-8,14),new(-5,18),new(2,18),new(10,18),new(12,9),
+                new(16,8),new(14,5),new(11,1),new(10,-6),new(10,-13),
                 new(17,-17),new(6,-16),new(4,-9),new(-3,-6),new(-7,-12),
                 new(-9,-16),new(-10,6),new(-5,-16),new(1,-12)
             };
@@ -507,7 +508,7 @@ namespace EscapeFromSahur
                 new(-22.8f,-4.8f),new(-18.9f,-3.6f),new(-15.8f,2.4f),
                 new(-22.7f,8.5f),new(-17.2f,14.4f),new(-9.4f,11.3f),
                 new(-15.3f,20.5f),new(-3.7f,20.6f),new(10.3f,20.5f),
-                new(17.6f,12.7f),new(20.3f,6.1f),new(16.7f,3.8f),
+                new(13.4f,11.6f),new(20.3f,6.1f),new(16.7f,3.8f),
                 new(20.7f,-7.3f),new(15.1f,-15.7f),new(7.5f,-17.8f),
                 new(-6.3f,-17.9f),new(-8.1f,-5.7f),new(9.9f,7.3f)
             };
@@ -617,6 +618,36 @@ namespace EscapeFromSahur
             Place(0,"Дом",-Vector3.forward*6,0);
         }
 
+        // Model 71 uses a 1.2 scale. Local y=0 is the continuous porch and room floor.
+        internal static readonly Vector3 GazeboCenter=new(16.7f,.30f,17.4f);
+        readonly Transform[] gazeboRacks=new Transform[2];
+        Transform gazebo;
+        void BuildGazebo()
+        {
+            gazebo=Node("Беседка",yard,GazeboCenter);
+            Model(71,gazebo,Vector3.down*.36f);
+            if(physics)
+            {
+                Box(gazebo,new Vector3(0,-.16f,-1.02f),new Vector3(7.2f,.32f,7.56f));
+                Box(gazebo,new Vector3(1.68f,-.225f,-5.37f),new Vector3(1.42f,.15f,1.14f));
+                foreach(float side in new[]{-1f,1f})
+                    Box(gazebo,new Vector3(side*3.54f,1.44f,.36f),new Vector3(.12f,2.88f,4.8f));
+                Box(gazebo,new Vector3(0,1.44f,2.7f),new Vector3(7.2f,2.88f,.12f));
+                // Leave the doorway clear between the jambs at x=1.14 and 2.22.
+                Box(gazebo,new Vector3(-1.23f,1.44f,-1.95f),new Vector3(4.74f,2.88f,.18f));
+                Box(gazebo,new Vector3(2.91f,1.44f,-1.95f),new Vector3(1.38f,2.88f,.18f));
+                Box(gazebo,new Vector3(1.68f,2.64f,-1.95f),new Vector3(1.08f,.50f,.18f));
+                foreach(float x in new[]{-2.88f,-1.2f,.48f,2.4f})
+                    Box(gazebo,new Vector3(x,1.4f,-4.26f),new Vector3(.14f,2.8f,.14f));
+                Box(gazebo,new Vector3(-3.78f,1.6f,1.01f),new Vector3(.88f,3.2f,.9f));
+            }
+            gazeboRacks[0]=MetalRack(gazebo,new Vector3(-2.05f,0,2.33f));
+            gazeboRacks[1]=MetalRack(gazebo,new Vector3(.05f,0,2.33f));
+            PlaceWardrobe(GazeboCenter+new Vector3(-3.12f,0,-.72f),90);
+            PlaceWardrobe(GazeboCenter+new Vector3(3.12f,0,.78f),-90);
+            HangingBulb(gazebo,new Vector3(0,4.6f,.2f),2.52f,5.6f,3.2f);
+        }
+
         internal System.Collections.IEnumerator Build(bool playing)
         {
             Clear();
@@ -647,9 +678,9 @@ namespace EscapeFromSahur
             Block(hutShelf,Vector3.zero,new Vector3(1.28f,.04f,.39f),Surface("21_22"));
             if(physics)Box(hutShelf,Vector3.zero,new Vector3(1.28f,.04f,.39f));
             PlaceWardrobe(brickBuilding+new Vector3(-4.48f,WorkshopDeck+.004f,0),90);
+            if(playing)PlaceWardrobe(cottage+new Vector3(4.16f,Down,-5.85f),-90);
             if(playing && PrototypeScreen.modeId is ("hard" or "nightmare"))
             {
-                PlaceWardrobe(cottage+new Vector3(4.16f,Down,-5.85f),-90);
                 PlaceWardrobe(new Vector3(LeftFence+.36f,.02f,-1),90);
                 if(PrototypeScreen.modeId=="nightmare")
                 {
@@ -658,6 +689,7 @@ namespace EscapeFromSahur
                 }
             }
             yield return null;
+            BuildGazebo();
             MarshPlants();
             ScatterLitter();
             Perimeter();
@@ -673,9 +705,9 @@ namespace EscapeFromSahur
             RenderSettings.reflectionIntensity=.08f;
             RenderSettings.ambientLight=OutdoorLight*new Color(.095f,.126f,.19f)*(.55f+.09f*PlayerProfile.P.brightness);
             RenderSettings.fog=true;
-            RenderSettings.fogColor=new Color(.0095f,.016f,.029f);
+            RenderSettings.fogColor=GuideMist;
             RenderSettings.fogMode=FogMode.Linear;
-            RenderSettings.fogStartDistance=1.8f;
+            RenderSettings.fogStartDistance=1.35f;
             RenderSettings.fogEndDistance=8.5f;
             var camera=GetComponentInChildren<Camera>();
             var sky=new Material(Resources.Load<Shader>("Swamp/NightSky"));
@@ -689,6 +721,7 @@ namespace EscapeFromSahur
             else BuildSecrets();
             FillTrays();
             Physics.SyncTransforms();
+            CacheRoomLights();
             yield return null;
             if(PrototypeScreen.modeId!="ghost")
             {
@@ -731,6 +764,8 @@ namespace EscapeFromSahur
             owned.Clear();
             models.Clear();
             fineDetails.Clear();
+            roomLights=null;
+            partitions.Clear();
             cageDecor=null;
             gameCamera=null;
             surfaces.Clear();

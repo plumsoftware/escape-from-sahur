@@ -15,7 +15,9 @@ namespace EscapeFromSahur
             for(int i=0;i<titles.Length;i++)
             {
                 int n=i;
-                Button(viewport,titles[i],()=>change(n),i*(width+12),0,width,86,tab==i);
+                Button(viewport,titles[i],()=>change(n),i*(width+12),0,width,86,page==Page.Settings || tab==i);
+                if(page==Page.Settings && tab==i)
+                    Paint(At(viewport,"Active tab",i*(width+12),80,width,6),Paper);
             }
         }
         void SetupPage()
@@ -73,8 +75,13 @@ namespace EscapeFromSahur
                 DifficultyComparison(x,details);
             }
             float top=campaign?417:108;
+            if(campaign)description+=T($" За победу +{VictoryPay(modeId)} монет.",$" Win to earn {VictoryPay(modeId)} coins.");
             Label(viewport,description,x,top,details,h-top-132,32,Muted);
-            Button(viewport,T("НАЧАТЬ","START"),()=>{ supplies=0; Launch(false); },x,h-114,details,114,true);
+            Button(viewport,campaign && P.HasSupplies?T("Выбрать расходники","Choose supplies"):T("НАЧАТЬ","START"),()=>{
+                supplies=0;
+                if(campaign && P.HasSupplies)Go(Page.Loadout);
+                else Launch(false);
+            },x,h-114,details,114,true);
         }
         void DifficultyComparison(float x,float width)
         {
@@ -103,71 +110,49 @@ namespace EscapeFromSahur
             Stat(2,T("Зрение Сахура","Sight range"),DifficultyStats.Sight(modeId),DifficultyStats.Sight(baseline),T(" м"," m"));
             Stat(3,T("Расход заряда","Battery drain"),DifficultyStats.Drain(modeId),DifficultyStats.Drain(baseline),"×");
         }
-        void UpgradeToggle(float x,float y,float width)
-        {
-            Button(viewport,noUpgrades?T("Без улучшений","No upgrades"):T("Улучшения включены","Upgrades enabled"),
-                ()=>{noUpgrades=!noUpgrades;Render();},x,y,width,80,noUpgrades);
-        }
         void LoadoutPage()
         {
-            float w=ContentWidth,bottom=viewport.rect.height;
-            float width=(w-64)/5;
-            Label(viewport,ModeName(Selected).ToUpperInvariant()+"    /    "+(Restricted?
-                T("Припасы недоступны","Supplies unavailable"):
-                T("Выберите до двух разных припасов","Choose up to two supplies")),0,0,w,54,26,Gold,true);
-            for(int i=0;i<5;i++)
+            float w=ContentWidth,h=viewport.rect.height;
+            Label(viewport,ModeName(Selected)+T("   /   За побег +","   /   Escape +")+VictoryPay(modeId)+T(" монет"," coins"),
+                12,0,w-24,55,30,Gold,true);
+            float step=(h-230)/3;
+            for(int i=0;i<3;i++)
             {
                 int bit=1<<i;
                 bool chosen=(supplies&bit)!=0;
-                var row=At(viewport,Product(i),i*(width+16),75,width,335);
+                var row=At(viewport,SupplyName(i),0,58+i*step,w,step-8);
                 Paint(row,chosen?Neutral:Card);
-                Paint(At(row,"Selection",0,0,width,4),chosen?Gold:Edge);
-                Icon(row,i,(width-134)/2,14,134,true);
-                Text(At(row,"Item",4,148,width-8,46),Product(i),24,Paper,true,TextAnchor.MiddleCenter);
-                Text(At(row,"Stock",4,194,width-8,44),T("В запасе: ","In stock: ")+P.stock[i],21,Muted,false,TextAnchor.MiddleCenter);
-                Button(row,chosen?T("Выбрано","Selected"):T("Взять","Take"),()=>{
-                    if(chosen)supplies^=bit;
-                    else if((supplies&(supplies-1))==0)supplies|=bit;
-                    else {Toast(T("Можно взять только два разных припаса.","Choose up to two different supplies."));return;}
-                    Render();
-                },10,246,width-20,74,chosen,-1,!Restricted && P.stock[i]>0);
+                Paint(At(row,"Selection",0,0,6,step-8),chosen?AccentEdge:Edge);
+                Label(row,SupplyName(i)+"   × "+P.Stock(i),28,0,w-420,(step-8)*.5f,32,Paper,true);
+                Label(row,SupplyInfo(i),28,(step-8)*.5f,w-420,(step-8)*.5f,25,Muted);
+                Button(row,chosen?T("Убрать","Remove"):T("Взять","Take"),()=>{
+                    supplies^=bit;Render();
+                },w-344,9,328,step-26,!chosen,-1,P.Stock(i)>0);
             }
-            UpgradeToggle(0,bottom-86,w*.43f);
-            Button(viewport,T("НАЧАТЬ НОЧЬ","START THE NIGHT"),()=>Launch(false),w*.47f,bottom-90,w*.53f,90,true);
+            Paint(At(viewport,"Loss warning",0,h-166,w,62),Crimson);
+            Text(At(viewport,"Warning",12,h-166,w-24,62),
+                T("При поражении вы потеряете все выбранные расходники!","Defeat costs every selected supply!"),
+                30,Paper,true,TextAnchor.MiddleCenter);
+            Label(viewport,T("При победе неиспользованные останутся у вас.","Win to keep unused supplies."),10,h-96,w*.57f,96,26,Muted);
+            Button(viewport,supplies==0?T("Играть без расходников","Play without supplies"):T("Начать игру","Start game"),
+                ()=>Launch(false),w*.59f,h-91,w*.41f,88,true);
         }
 
         void StorePage()
         {
-            Tabs(new[]{T("Припасы","Supplies"),T("Улучшения","Upgrades"),T("Фонари","Flashlights")},i=>{tab=i;Render();});
-            var list=Scroll(104);
             float w=ContentWidth-12;
-            for(int i=tab*5;i<Math.Min(12,tab*5+5);i++)
+            Label(viewport,T("Расходники можно выбрать перед началом игры.","Choose your supplies before starting a game."),12,0,w-24,68,31,Gold,true);
+            var list=Scroll(78);
+            for(int i=0;i<3;i++)
             {
-                int n=i,price=P.Price(i);
-                bool max=i>=5 && i<10 && price==0;
-                bool equipped=i>=10 && P.skin==i-9;
-                var row=Row(list,Product(i),214);
-                Icon(row,i,18,18,178,true);
-                Label(row,Product(i),218,18,w-602,78,Heading,Paper,true);
-                string info=i<5?T("На одну игру. В запасе: ","Single use. In stock: ")+P.stock[i]:
-                    i<10?T("Уровень ","Level ")+P.levels[i-5]+" / "+MaxUpgrade:
-                    T("Внешний вид фонаря","Flashlight finish");
-                if(i>=5 && i<10)
-                {
-                    Label(row,info,218,94,w-602,54,BodySize,Muted);
-                    float step=Mathf.Min(88,(w-602)/MaxUpgrade);
-                    for(int j=0;j<MaxUpgrade;j++)
-                        Paint(At(row,"Level",218+j*step,162,step-8,12),j<P.levels[i-5]?Gold:Neutral);
-                }
-                else Label(row,info,218,101,w-602,94,BodySize,Muted);
-                string action=max?T("Максимум","Max level"):equipped?T("Выбрано","Equipped"):
-                    price==0?T("Выбрать","Equip"):T("Купить","Buy");
-                if(price>0)
-                {
-                    Coin(row,w-280,12,68);
-                    Label(row,price.ToString("N0"),w-200,12,178,68,42,CoinGold,true);
-                }
-                Button(row,action,()=>Purchase(n),w-350,price>0?93:54,324,100,!max && !equipped,-1,!max && !equipped);
+                int n=i;
+                var row=Row(list,SupplyName(i),182);
+                Label(row,SupplyName(i),26,8,w-405,62,38,Paper,true);
+                Label(row,SupplyInfo(i),26,69,w-405,56,28,Muted);
+                Label(row,T("В запасе: ","In stock: ")+P.Stock(i),26,124,w-405,50,24,Gold,true);
+                Coin(row,w-260,8,58);
+                Label(row,P.Price(i).ToString(),w-186,8,154,58,40,CoinGold,true);
+                Button(row,T("Купить","Buy"),()=>Purchase(n),w-350,77,324,88,true);
             }
         }
         void Purchase(int n)
@@ -177,8 +162,8 @@ namespace EscapeFromSahur
                 Notice(T("НЕ ХВАТАЕТ МОНЕТ","NOT ENOUGH COINS"));
                 return;
             }
-            Modal(Product(n),T("Стоимость: ","Price: ")+P.Price(n)+T(" монет. Подтвердить покупку?"," coins. Confirm purchase?"),
-                P.Price(n)>0?T("Купить","Buy"):T("Выбрать","Equip"),()=>{
+            Modal(SupplyName(n),T("Стоимость: ","Price: ")+P.Price(n)+T(" монет. Подтвердить покупку?"," coins. Confirm purchase?"),
+                T("Купить","Buy"),()=>{
                     if(P.Buy(n)){Render();Toast(T("Готово.","Done."));}
                     else Toast(T("Покупка не выполнена.","Purchase failed."));
                 },8);
@@ -201,9 +186,9 @@ namespace EscapeFromSahur
         void BadgesPage()
         {
             float w=ContentWidth-12;
-            int amount=0;
+            int amount=P.pendingAwards.Contains("backstage")?5:0;
             foreach(var badge in data.catalog.achievements)
-                if(P.pendingAwards.Contains(badge.key)) amount+=int.Parse(badge.fields[3]);
+                if(P.pendingAwards.Contains(badge.key)) amount+=BadgePay(badge.fields[3]);
             Label(viewport,T("Открыто   ","Unlocked   ")+P.awards.Count+" / "+(1+System.Linq.Enumerable.Count(data.catalog.achievements)),
                 8,0,w-610,96,39,Paper,true);
             if(amount>0) RewardButton(w,amount,false);
@@ -213,6 +198,11 @@ namespace EscapeFromSahur
             Icon(secret,found?10:14,25,24,144);
             Label(secret,T("Закулисье","Backstage"),192,12,w-240,72,Heading,found?CoinGold:Paper,true);
             Label(secret,found?T("Вы нашли проход за холодильником","You found the passage behind the fridge"):T("Скрытое достижение","Hidden achievement"),192,83,w-240,104,BodySize,Muted);
+            if(P.pendingAwards.Contains("backstage"))
+            {
+                Coin(secret,w-238,24,56);
+                Label(secret,"+5",w-162,14,140,68,36,CoinGold,true);
+            }
             foreach(var badge in data.catalog.achievements)
             {
                 bool got=P.awards.Contains(badge.key),pending=P.pendingAwards.Contains(badge.key);
@@ -226,7 +216,7 @@ namespace EscapeFromSahur
                 else
                 {
                     Coin(r,w-238,62,70);
-                    Label(r,"+"+badge.fields[3],w-154,44,142,104,40,CoinGold,true);
+                    Label(r,"+"+BadgePay(badge.fields[3]),w-154,44,142,104,40,CoinGold,true);
                     if(pending) Dot(r);
                 }
             }
@@ -258,10 +248,8 @@ namespace EscapeFromSahur
                 Paint(At(r,"Progress track",124,117,w-340,5),new Color(1,1,1,.08f));
                 Paint(At(r,"Progress",124,117,(w-340)*Mathf.Clamp01((float)P.progress[i]/goal),5),Gold);
                 Coin(r,w-230,45,60);
-                Label(r,"+"+(i+1)*50,w-160,44,140,62,36,CoinGold,true);
+                Label(r,"+"+MissionPay[i],w-160,44,140,62,36,CoinGold,true);
             }
-            var bonus=Row(list,"All missions bonus",87);
-            Icon(bonus,12,22,10,64);Label(bonus,T("За все три задания — ещё 100 монет","Complete all three: +100 extra coins"),110,8,w-145,66,24,Gold);
         }
         void SettingsPage()
         {
@@ -271,7 +259,7 @@ namespace EscapeFromSahur
             {
                 var row=Row(list,name,134);Label(row,name,32,12,w-420,110,35,Paper,true);
                 Button(row,ToggleLabel(value),()=>{apply(!value);P.Apply();P.Save();Render();},
-                    w-355,18,308,98,value);
+                    w-355,18,308,98,true);
             }
             void Range(string name,int value,int min,int max,Action<int> apply,string sample=null)
             {
@@ -285,7 +273,7 @@ namespace EscapeFromSahur
                 var slider=track.gameObject.AddComponent<MenuSettingSave>();
                 slider.min=min;slider.max=max;slider.value=value;
                 slider.fill=Node(rail,"Fill");Stretch(slider.fill);
-                Paint(slider.fill,Gold);
+                Paint(slider.fill,AccentEdge);
                 slider.thumb=Node(track,"Thumb");
                 slider.thumb.sizeDelta=Vector2.one*56;
                 slider.thumb.anchoredPosition=Vector2.zero;
@@ -317,12 +305,11 @@ namespace EscapeFromSahur
                     for(int i=0;i<4;i++)
                     {
                         int preset=i;
+                        float x=24+i*(buttonWidth+12);
                         Button(graphics,GameGraphics.LabelFor(preset),()=>{
-                            P.graphicsMode=preset;
-                            P.Apply();
-                            P.Save();
-                            Render();
-                        },24+i*(buttonWidth+12),73,buttonWidth,87,P.graphicsMode==preset);
+                            StartCoroutine(ChangeGraphics(preset,Render));
+                        },x,73,buttonWidth,87,true);
+                        if(P.graphicsMode==preset)Paint(At(graphics,"Selected preset",x,154,buttonWidth,6),Paper);
                     }
                     Toggle(T("Показывать FPS","Show FPS"),P.showFps,v=>P.showFps=v);
                     Range(T("Яркость","Brightness"),P.brightness,1,10,v=>P.brightness=v);
@@ -332,9 +319,10 @@ namespace EscapeFromSahur
                     break;
                 default:
                     var ru=Row(list,"Русский",106);
-                    Button(ru,"Русский",()=>{P.english=false;P.Save();Render();},20,12,w-50,82,!P.english);
+                    Button(ru,"Русский",()=>{P.english=false;P.Save();Render();},20,12,w-50,82,true);
                     var en=Row(list,"English",106);
-                    Button(en,"English",()=>{P.english=true;P.Save();Render();},20,12,w-50,82,P.english);
+                    Button(en,"English",()=>{P.english=true;P.Save();Render();},20,12,w-50,82,true);
+                    Paint(At(P.english?en:ru,"Selected language",20,88,w-50,6),Paper);
                     break;
             }
         }

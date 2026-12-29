@@ -10,12 +10,18 @@ namespace EscapeFromSahur
         {
             if(!vase || !vase.isKinematic || Mathf.Abs(normal.y)>.4f) return;
             float impact=-Vector3.Dot(velocity,normal);
-            if(impact<3.05f) return;
+            if(impact<.15f)return;
+            var push=-Vector3.ProjectOnPlane(normal,Vector3.up).normalized;
+            var tilt=Vector3.Cross(Vector3.up,push);
+            var table=GetComponent<Rigidbody>();
+            table.isKinematic=false;
+            table.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
+            table.AddForce(push*(.65f+.22f*impact),ForceMode.VelocityChange);
+            table.AddTorque(tilt*4.8f,ForceMode.VelocityChange);
             vase.isKinematic=false;
             vase.collisionDetectionMode=CollisionDetectionMode.ContinuousDynamic;
-            var outward=Vector3.ProjectOnPlane(normal,Vector3.up).normalized;
-            vase.AddForce(outward*(impact*.48f)+Vector3.up*1.35f,ForceMode.VelocityChange);
-            vase.AddTorque(Vector3.Cross(Vector3.up,outward)*5,ForceMode.VelocityChange);
+            vase.AddForce(push*(1.4f+impact*.45f)+Vector3.up*.8f,ForceMode.VelocityChange);
+            vase.AddTorque(tilt*6,ForceMode.VelocityChange);
         }
     }
 }

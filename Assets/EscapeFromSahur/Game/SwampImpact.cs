@@ -15,7 +15,7 @@ namespace EscapeFromSahur
             var patrol=GetComponentInParent<SwampPatrol>();
             if(patrol) patrol.Hear(hit.point,picture?18:14,true);
             SoundStage.Play(picture?"Amb.portrait_fall":"World.item_drop",hit.point);
-            if(picture || collision.relativeVelocity.sqrMagnitude>6.25f)
+            if(picture || (!TryGetComponent<SwampDresser>(out _) && collision.relativeVelocity.sqrMagnitude>6.25f))
                 SoundStage.Play("Amb.glass_rattle",hit.point);
         }
     }

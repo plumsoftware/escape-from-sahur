@@ -13,7 +13,7 @@ namespace EscapeFromSahur
             return gameLabel?gameLabel:gameLabel=Make(0,"ЗАГРУЗКА ИГРЫ");
         }
 
-        internal static Texture2D Make(int night,string caption=null)
+        internal static Texture2D Make(int night,string caption=null,int total=5)
         {
             int width=caption==null?924:caption.Length*77+40;
             const int height=190;
@@ -54,6 +54,7 @@ namespace EscapeFromSahur
                     case 3:Stroke(0,12,25,1,52,5,64,22,57,51,28,66,53,70,68,91,64,119,42,137,16,134,-2,119);break;
                     case 4:Stroke(48,0,0,94,75,92);Stroke(55,23,56,145);break;
                     case 5:Stroke(71,0,7,3,4,64,26,54,50,59,66,81,62,116,43,137,14,134,-1,118);break;
+                    case 6:Stroke(62,1,29,18,8,52,2,95,11,126,34,140,58,129,69,101,58,76,35,67,5,85);break;
                 }
             }
             Texture2D Finish()
@@ -105,7 +106,7 @@ namespace EscapeFromSahur
             Digit(3);
             x+=108;
             scale=1;
-            Digit(5);
+            Digit(total);
             return Finish();
         }
     }

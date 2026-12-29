@@ -41,6 +41,7 @@ namespace EscapeFromSahur
         Quaternion attackRotation;
         Quaternion caughtLook;
         Vector3 caughtEye,attackEye;
+        const float CaptureDistanceScale=1.5f;
         bool struck;
         bool restoreTorch;
         Light captureLight;
@@ -68,8 +69,12 @@ namespace EscapeFromSahur
                 scare.priority=12;
                 sting=Resources.Load<AudioClip>("NightCapture");
                 impact=Resources.Load<AudioClip>("BatImpact");
-                lettering=NightLettering.Make(Night);
-                Change(Phase.Title);
+                if(Hints)
+                {
+                    lettering=NightLettering.Make(Night,total:map.Nights);
+                    Change(Phase.Title);
+                }
+                else Change(Phase.Wake);
             }
         }
 
@@ -134,6 +139,8 @@ namespace EscapeFromSahur
                 ShowBedAttack();
                 return;
             }
+            // Rebuild the base pose each frame so the extra clearance never accumulates.
+            hunter.Actor.position=attackStart;
             float swingTime=elapsed;
             if(shelter!=null)
             {
@@ -146,7 +153,22 @@ namespace EscapeFromSahur
             hunter.Strike(attackEye,Mathf.InverseLerp(.12f,1.02f,swingTime));
             float turn=Mathf.SmoothStep(0,1,elapsed/.32f);
             var eye=Vector3.Lerp(caughtEye,attackEye,turn);
-            var direction=hunter.Actor.position+Vector3.up*1.48f-eye;
+            var face=hunter.EyeCenter;
+            eye.y=Mathf.Lerp(caughtEye.y,face.y,turn);
+            var separation=Vector3.ProjectOnPlane(eye-face,Vector3.up);
+            float distance=separation.magnitude;
+            var away=distance>.001f?separation/distance:hunter.Actor.forward;
+            // The camera is already inside the wardrobe. Keep it in front of the back panel.
+            float extra=(CaptureDistanceScale-1)*Mathf.Max(distance,.84f)*turn;
+            float retreat=shelter==null?extra:0;
+            if(retreat>0 && Physics.SphereCast(eye,.09f,away,out var wall,retreat,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                retreat=Mathf.Max(0,wall.distance-.025f);
+            eye+=away*retreat;
+            var offset=away*(extra-retreat);
+            hunter.Actor.position-=offset;
+            face-=offset;
+            var direction=face-eye;
             var facing=direction.sqrMagnitude>.001f?Quaternion.LookRotation(direction):caughtLook;
             float recoil=Mathf.SmoothStep(0,1,(elapsed-ContactTime)/.26f);
             var rotation=Quaternion.Slerp(caughtLook,facing,turn);
@@ -167,7 +189,7 @@ namespace EscapeFromSahur
             float rush=Mathf.SmoothStep(0,1,(elapsed-.49f)/.62f);
             // Roll onto one shoulder so the face stays turned toward the camera.
             var prone=Quaternion.LookRotation(-outward, right);
-            var head=caughtEye+outward*Mathf.Lerp(1.02f,.21f,rush);
+            var head=caughtEye+outward*(Mathf.Lerp(1.02f,.21f,rush)*CaptureDistanceScale);
             actor.SetPositionAndRotation(Vector3.Lerp(attackStart,head-right*1.43f,drop),
                 Quaternion.Slerp(attackRotation,prone,drop));
             hunter.FallPose();
@@ -183,8 +205,10 @@ namespace EscapeFromSahur
         float cryDuration;
         bool victorySound;
         const float PorchCut=.85f,VictoryTitle=5.6f;
+        int victoryCoins;
         void Escape()
         {
+            victoryCoins=map.FinishCampaign(true);
             Change(Phase.Escaped);
             // The victory shot moves six metres away from the porch.
             RenderSettings.fogEndDistance=Mathf.Max(9,RenderSettings.fogEndDistance);
@@ -283,13 +307,14 @@ namespace EscapeFromSahur
                     ShowEscape();
                     if(elapsed>=VictoryTitle+3)
                     {
-                        ScreenTransition.Open(gameObject,"Frontend",showAd:true,failed:()=>elapsed=VictoryTitle);
+                        ScreenTransition.Open(gameObject,"Frontend",failed:()=>elapsed=VictoryTitle);
                     }
                     return true;
                 case Phase.Caught:
                     ShowStrike();
-                    if(Night==5 && elapsed>=ContactTime+.55f)
+                    if(Night==map.Nights && elapsed>=ContactTime+.55f)
                     {
+                        map.FinishCampaign(false);
                         finale=new SwampMap.Finale(map,hunter.Actor);
                         Change(Phase.Finale);
                         captureLight.intensity=1.5f;
@@ -308,10 +333,10 @@ namespace EscapeFromSahur
         void LeaveNight()
         {
             int previous=Night;
-            bool over=Night>=5;
+            bool over=Night>=map.Nights;
             Night=over?1:Night+1;
             Debug.Log($"[Swamp] Leaving night {previous}, loading {(over?"menu":Night.ToString())}");
-            ScreenTransition.Open(gameObject,over?"Frontend":"Manor",showAd:previous==1 || over,failed:()=>{
+            ScreenTransition.Open(gameObject,over?"Frontend":"Manor",showAd:previous==4,failed:()=>{
                 Night=previous;
                 if(finale!=null)
                 {
@@ -347,7 +372,7 @@ namespace EscapeFromSahur
                     Letter(new Rect(275,250,298,220),"NIGHT",78,Color.white);
                     Letter(new Rect(578,250,115,220),Night.ToString(),110,Color.white);
                     Letter(new Rect(704,250,138,220),"OF",78,Color.white);
-                    Letter(new Rect(852,250,115,220),"5",110,Color.white);
+                    Letter(new Rect(852,250,115,220),map.Nights.ToString(),110,Color.white);
                 }
                 else GUI.DrawTexture(new Rect(178,265,924,190),lettering);
                 GUI.color=Color.white;
@@ -360,7 +385,10 @@ namespace EscapeFromSahur
                 if(elapsed>=VictoryTitle)
                 {
                     Letter(new Rect(0,225,1280,160),T("ВЫ СБЕЖАЛИ","YOU ESCAPED"),88,MenuVisuals.Paper);
-                    Letter(new Rect(0,397,1280,64),SessionLabel,32,MenuVisuals.Gold);
+                    if(Hints)Letter(new Rect(0,397,1280,64),SessionLabel,32,MenuVisuals.Gold);
+                    Letter(new Rect(0,471,1280,76),victoryCoins>0?
+                        T($"+{victoryCoins} монет    /    Баланс {P.shards}",$"+{victoryCoins} coins    /    Balance {P.shards}"):
+                        T("Не удалось сохранить награду","Could not save reward"),38,MenuVisuals.Gold);
                 }
                 return true;
             }
@@ -383,7 +411,11 @@ namespace EscapeFromSahur
                 }
                 if(mobile && after<0)ActionKey(Control(Keys[0].box),GlyphIds[0],"",false);
                 if(after>.62f)
+                {
                     Letter(new Rect(0,250,1280,220),T("ИГРА ОКОНЧЕНА","GAME OVER"),82,MenuVisuals.Paper);
+                    if(PrototypeScreen.supplies!=0)
+                        Letter(new Rect(60,440,1160,82),T("Вы потеряли все выбранные расходники","All selected supplies were lost"),32,MenuVisuals.Gold);
+                }
                 return true;
             }
             if(phase is Phase.Wake or Phase.Hall)

@@ -55,11 +55,11 @@ namespace EscapeFromSahur
             SoundStage.Play("UI.press");
             return true;
         }
-        protected void DrawBack()
+        protected void DrawBack(bool primary=false)
         {
             var box=BackBounds;
             float s=MenuScale,side=UITheme.IconSize*s;
-            Plaque(box,1,1);
+            Plaque(box,primary?0:1,1);
             var icon=UITheme.Art(UITheme.BackIcon);
             if(icon)
             {
@@ -121,7 +121,7 @@ namespace EscapeFromSahur
         protected static Rect Option(int i)=>new Rect(102+(i%2)*548,120+(i/2)*111,528,96);
         protected void DrawOptions(bool extended)
         {
-            void Choice(int i,string name,string value,bool selected=false)
+            void Choice(int i,string name,string value)
             {
                 Rect r=Option(i);
                 GUI.color=UITheme.Card;
@@ -129,10 +129,10 @@ namespace EscapeFromSahur
                 GUI.color=Color.white;
                 Letter(new Rect(r.x+8,r.y,292,r.height),name,27,UITheme.Paper,false);
                 Rect button=new Rect(r.x+302,r.y+10,216,r.height-20);
-                Plaque(button,selected?0:1,1);
+                Plaque(button,0,1);
                 Letter(button,value,27,UITheme.Paper,false);
             }
-            void Toggle(int i,string name,bool on)=>Choice(i,name,UITheme.ToggleLabel(on),on);
+            void Toggle(int i,string name,bool on)=>Choice(i,name,UITheme.ToggleLabel(on));
             Choice(0,T("Язык","Language"),T("Русский","English"));
             Choice(1,T("Громкость","Volume"),P.volume.ToString());
             Toggle(2,T("Вспышки","Flashes"),P.flashes);
@@ -152,7 +152,7 @@ namespace EscapeFromSahur
             for(int i=0;i<2;i++)
             {
                 var key=new Rect(range.x+438*i,range.y+10,90,range.height-20);
-                Plaque(key,1,1);
+                Plaque(key,0,1);
                 Letter(key,i==0?"−":"+",30,UITheme.Paper,false);
             }
             Letter(new Rect(range.x+90,range.y,348,range.height),T("Чувствительность ","Sensitivity ")+P.sensitivity,25,UITheme.Paper,false);

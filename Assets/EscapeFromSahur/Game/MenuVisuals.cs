@@ -20,7 +20,7 @@ namespace EscapeFromSahur
             color.a=Mathf.Clamp01(alpha);
             return color;
         }
-        internal static string ToggleLabel(bool value)=>value?PlayerProfile.T("Включено","On"):PlayerProfile.T("Выключено","Off");
+        internal static string ToggleLabel(bool value)=>value?PlayerProfile.T("Выключить","Disable"):PlayerProfile.T("Включить","Enable");
         internal static readonly Color Crimson=new Color32(127,23,25,250);
         internal static readonly Color Ink=new Color32(9,17,22,248);
         internal static readonly Color Paper=new Color32(245,243,239,255);
@@ -61,9 +61,9 @@ namespace EscapeFromSahur
         internal const int IconLeft=18,IconSize=40,IconTextLeft=64,TextPad=22,TextTop=7,EdgeHeight=3;
         internal static string BackLabel=>PlayerProfile.T("Назад","Back");
         internal static int ButtonSize(float height)=>height>=115?48:height>=80?38:32;
-        internal static void BackButton(Transform parent,Action action,bool inset=false)
+        internal static void BackButton(Transform parent,Action action,bool inset=false,bool primary=false)
         {
-            Button(parent,BackLabel,action,inset?InsetX:0,inset?InsetY:0,BackWidth,BackHeight,false,BackIcon);
+            Button(parent,BackLabel,action,inset?InsetX:0,inset?InsetY:0,BackWidth,BackHeight,primary,BackIcon);
         }
         static readonly Dictionary<int,Sprite> sprites=new();
         static Texture2D ui,inventory;
@@ -164,6 +164,46 @@ namespace EscapeFromSahur
             r.gameObject.AddComponent<MenuButtonMotion>();
             return b;
         }
+        internal static bool ApplyingGraphics {get;private set;}
+        internal static System.Collections.IEnumerator ChangeGraphics(int preset,Action refresh)
+        {
+            if(ApplyingGraphics || preset==PlayerProfile.P.graphicsMode)yield break;
+            var overlay=CreateCanvas("Graphics dialog",500);
+            ApplyingGraphics=true;
+            try
+            {
+                var blocker=Node(overlay.transform,"Scrim");
+                Stretch(blocker);
+                Paint(blocker,Scrim,null,true);
+                var card=Node(blocker,"Dialog");
+                card.anchorMin=card.anchorMax=card.pivot=Vector2.one*.5f;
+                card.sizeDelta=new Vector2(830,246);
+                Paint(card,Surface);
+                Paint(At(card,"Rule",0,0,830,6),AccentEdge);
+                Text(At(card,"Title",20,24,790,78),PlayerProfile.T("Применяем настройки графики","Applying graphics settings"),
+                    44,Paper,true,TextAnchor.MiddleCenter);
+                Text(At(card,"Preset",20,105,790,62),GameGraphics.LabelFor(preset),34,Gold,true,TextAnchor.MiddleCenter);
+                Paint(At(card,"Track",60,193,710,10),Edge);
+                var bar=At(card,"Progress",60,193,142,10);
+                Paint(bar,AccentEdge);
+                // Render the dialog before the pipeline changes, even when paused.
+                yield return null;
+                PlayerProfile.P.graphicsMode=preset;
+                PlayerProfile.P.Apply();
+                bar.sizeDelta=new Vector2(480,10);
+                yield return null;
+                PlayerProfile.P.Save();
+                refresh();
+                bar.sizeDelta=new Vector2(710,10);
+                yield return new WaitForSecondsRealtime(.32f);
+            }
+            finally
+            {
+                ApplyingGraphics=false;
+                if(overlay)UnityEngine.Object.Destroy(overlay.gameObject);
+            }
+        }
+
         internal static Canvas CreateCanvas(string name,int order)
         {
             var canvas=new GameObject(name,typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster)).GetComponent<Canvas>();

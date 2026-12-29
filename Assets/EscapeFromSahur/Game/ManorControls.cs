@@ -210,10 +210,10 @@ namespace EscapeFromSahur
                     return;
                 }
                 if(paused) for(int i=0;i<3;i++) if(Side(i).Contains(p)) { pausePage=i+1; return; }
-                if(Back.Contains(p)) { Checkpoint(); started=false; ScreenTransition.Open(gameObject,"Frontend",showAd:won || lost,failed:()=>started=true); }
+                if(Back.Contains(p)) { Checkpoint(); started=false; ScreenTransition.Open(gameObject,"Frontend",failed:()=>started=true); }
                 else if(Main.Contains(p))
                 {
-                    if(won || lost) { started=false; PrototypeScreen.prepare=true; ScreenTransition.Open(gameObject,"Frontend",showAd:true,failed:()=>started=true); }
+                    if(won || lost) { started=false; PrototypeScreen.prepare=true; ScreenTransition.Open(gameObject,"Frontend",failed:()=>started=true); }
                     else { paused=false; CursorMode(); }
                 }
                 return;

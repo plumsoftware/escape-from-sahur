@@ -228,16 +228,38 @@ namespace EscapeFromSahur
             caughtTrap=null;
         }
 
+        static readonly string[] TrapPercent=MakePercentLabels();
+        static string[] MakePercentLabels()
+        {
+            var labels=new string[101];
+            for(int i=0;i<labels.Length;i++)labels[i]=i+"%";
+            return labels;
+        }
+
         void DrawTrap()
         {
             ActionKey(Control(Keys[0].box),GlyphIds[0],"",false);
-            var panel=new Rect(368,480,544,126);
-            Fill(panel,new Color(.055f,.025f,.019f,.9f));
-            Letter(new Rect(380,487,520,46),LookingDown?
+            var dark=new Color(.055f,.025f,.019f,.92f);
+            var accent=LookingDown?MenuVisuals.CoinGold:MenuVisuals.Gold;
+            GUI.color=dark;
+            GUI.DrawTexture(new Rect(550,426,180,180),MenuVisuals.Disc.texture);
+            GUI.color=Color.white;
+            var old=GUI.matrix;
+            var center=old*Matrix4x4.Translate(new Vector3(640,516,0));
+            const int segments=40;
+            for(int i=0;i<segments;i++)
+            {
+                GUI.matrix=center*Matrix4x4.Rotate(Quaternion.Euler(0,0,i*(360f/segments)));
+                float fraction=Mathf.Clamp01(releaseProgress*segments-i);
+                Fill(new Rect(-4,-82,8,16),Color.Lerp(new Color(.35f,.25f,.2f),accent,fraction));
+            }
+            GUI.matrix=old;
+            Letter(new Rect(579,483,122,66),TrapPercent[Mathf.FloorToInt(releaseProgress*100)],40,MenuVisuals.Paper);
+            var panel=new Rect(368,618,544,60);
+            Fill(panel,dark);
+            Letter(panel,LookingDown?
                 (mobile?T("Быстро нажимайте на экран","Tap rapidly"):T("Быстро нажимайте ЛКМ или E","Click or press E rapidly")):
                 T("Капкан! Посмотрите вниз ↓","Trapped! Look down ↓"),30,MenuVisuals.Paper);
-            Fill(new Rect(399,548,482,24),new Color(.25f,.12f,.09f));
-            Fill(new Rect(402,551,476*releaseProgress,18),LookingDown?MenuVisuals.Gold:MenuVisuals.Crimson);
         }
     }
 
@@ -257,15 +279,13 @@ namespace EscapeFromSahur
             var caught=trapKit?.Trigger(feet);
             if(!caught)return null;
             CancelPlacement();
-            chasing=false;
+            ForgetPursuit();
             investigating=false;
-            inspectingCover=0;
             noiseSource=feet;
             noiseSample=0;
             pause=0;
             trapAlarm=pendingNoise=loudNoise=true;
-            SoundStage.Play("World.item_drop",feet);
-            SoundStage.Play("World.switch_click",feet);
+            SoundStage.Play("World.trap_snap",feet);
             return caught;
         }
     }

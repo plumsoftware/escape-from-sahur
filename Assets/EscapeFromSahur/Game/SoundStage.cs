@@ -70,18 +70,20 @@ namespace EscapeFromSahur
                     if(index<clips.Length && clips[index]) cue.variants.Add(clips[index]);
                 if(cue.variants.Count==0) Debug.LogWarning("Missing audio: "+r.key);
             }
-            void DoorCue(string key,string resource,float gain)
+            void RegisterEffect(string key,string resource,float gain,float distance=9)
             {
                 var clip=Resources.Load<AudioClip>(resource);
-                if(!clip){Debug.LogError("Missing door clip: "+resource);return;}
-                var cue=new Cue{distance=9,gain=gain};
+                if(!clip){Debug.LogError("Missing effect: "+resource);return;}
+                var cue=new Cue{distance=distance,gain=gain};
                 cue.variants.Add(clip);
                 bank[key]=cue;
             }
-            DoorCue("Door.Open","WoodDoorOpen",.4f);
-            DoorCue("Door.Close","WoodDoorClose",.16f);
-            DoorCue("Closet.Open","WoodDoorOpen",.105f);
-            DoorCue("Closet.Close","WoodDoorClose",.065f);
+            RegisterEffect("Door.Open","WoodDoorOpen",.4f);
+            RegisterEffect("Door.Close","WoodDoorClose",.16f);
+            RegisterEffect("Closet.Open","WoodDoorOpen",.105f);
+            RegisterEffect("Closet.Close","WoodDoorClose",.065f);
+            if(config.showMap && PrototypeScreen.modeId is not ("free" or "ghost"))
+                RegisterEffect("World.trap_snap","BearTrapSnap",.84f,0);
             for(int i=0;i<voices.Length;i++)
             {
                 var obj=new GameObject("Voice"+i);

@@ -15,11 +15,9 @@ namespace EscapeFromSahur
         bool previousPause;
         float previousVolume;
         Canvas overlay;
-        Text title,detail,percentage;
+        Text title,detail;
         MarshLoadingArt spinner;
         RectTransform footer;
-        int shown=-1;
-        static int backgroundIndex=-1;
         bool error,leaving;
         bool preparing;
         bool enteringWorld;
@@ -49,7 +47,7 @@ namespace EscapeFromSahur
                 failed?.Invoke();
             }
         }
-        // The old scene and its canvas are gone. Continue with the same panorama
+        // The old scene and its canvas are gone. Continue with the same loading screen
         // until navigation, player setup and the first camera views are ready.
         internal static void PrepareWorld(SwampMap map)
         {
@@ -98,7 +96,7 @@ namespace EscapeFromSahur
                 Cursor.visible=true;
                 Button(footer,T("В меню","Main menu"),()=>{
                     if(!leaving)leaving=SceneManager.LoadSceneAsync("Frontend")!=null;
-                },0,203,350,78,true);
+                },135,100,350,78,true);
                 yield break;
             }
             Destroy(this);
@@ -136,73 +134,38 @@ namespace EscapeFromSahur
         {
             overlay=CreateCanvas("Transition • Please wait",200);
             overlay.transform.SetParent(transform,false);
-            if(!preparing || backgroundIndex<0)
-                backgroundIndex=backgroundIndex<0?UnityEngine.Random.Range(0,5):(backgroundIndex+1)%5;
-            var scene=Node(overlay.transform,"Swamp panorama");
-            Stretch(scene);
-            var panorama=scene.gameObject.AddComponent<RawImage>();
-            panorama.texture=Resources.Load<Texture2D>("MenuArt/Marsh"+(backgroundIndex+1));
-            float ratio=panorama.texture?(float)Screen.width/Mathf.Max(1,Screen.height)*panorama.texture.height/panorama.texture.width:1;
-            float w=Mathf.Min(1,ratio),h=Mathf.Min(1,1/ratio);
-            panorama.uvRect=new Rect((1-w)/2,(1-h)/2,w,h);
-            if(!panorama.texture)panorama.color=Ink;
-            var dim=Node(overlay.transform,"Marsh dusk");Stretch(dim);
-            dim.gameObject.AddComponent<MarshLoadingArt>();
+            var dim=Node(overlay.transform,"Dark background");
+            Stretch(dim);
+            Paint(dim,new Color32(6,9,12,255),null,true);
             var safe=Node(dim,"Safe area");
             var area=Screen.safeArea;
             safe.anchorMin=new Vector2(area.xMin/Screen.width,area.yMin/Screen.height);
             safe.anchorMax=new Vector2(area.xMax/Screen.width,area.yMax/Screen.height);
             safe.offsetMin=safe.offsetMax=Vector2.zero;
             footer=Node(safe,"Loading");
-            footer.anchorMin=Vector2.zero;
-            footer.anchorMax=Vector2.right;
-            footer.offsetMin=new Vector2(78,48);
-            footer.offsetMax=new Vector2(-78,348);
-            bool campaign=enteringWorld && PrototypeScreen.modeId is not ("free" or "ghost");
-            if(campaign)
-            {
-                var tally=At(footer,"Night marks",0,21,68,48).gameObject.AddComponent<MarshLoadingArt>();
-                tally.layer=MarshLoadingArt.Layer.Tally;
-                tally.night=SwampWalk.Night;
-            }
-            float left=campaign?90:0;
-            Paint(At(footer,"Ember",left,44,55,3),Gold);
-            Label(footer,"ESCAPE  FROM  SAHUR",left+72,22,430,45,24,Gold,true);
-            var heading=Node(footer,"Destination");
-            Stretch(heading,0,65,278,112);
-            title=Text(heading,"",82,Paper,true);
-            var caption=Node(footer,"Loading stage");
-            Stretch(caption,2,193,278,43);
-            detail=Text(caption,"",30,Muted);
-            var line=Node(footer,"Horizon");
-            Stretch(line,0,286,0,12);
-            Paint(line,new Color32(189,202,194,81));
-            Paint(At(line,"Accent",0,-1,96,4),Gold);
-            var dial=Node(footer,"Night dial");
-            dial.anchorMin=dial.anchorMax=new Vector2(1,.5f);
-            dial.sizeDelta=Vector2.one*228;
-            dial.anchoredPosition=new Vector2(-114,1);
-            spinner=dial.gameObject.AddComponent<MarshLoadingArt>();
-            spinner.layer=MarshLoadingArt.Layer.Dial;
-            percentage=Text(At(dial,"Percent",60,74,108,80),"",43,Paper,true,TextAnchor.MiddleCenter);
-            Destination();
+            footer.anchorMin=footer.anchorMax=footer.pivot=Vector2.right;
+            footer.sizeDelta=new Vector2(620,176);
+            footer.anchoredPosition=new Vector2(-72,52);
+            spinner=At(footer,"Progress",0,0,620,176).gameObject.AddComponent<MarshLoadingArt>();
+            spinner.raycastTarget=false;
+            title=Text(At(footer,"Title",0,16,500,78),"",46,Paper,true,TextAnchor.MiddleRight);
+            detail=Text(At(footer,"Ad info",0,93,620,38),"",23,Muted,false,TextAnchor.MiddleRight);
+            LoadingLabel();
             Illuminate(prepared);
         }
 
-        void Destination()
+        void LoadingLabel()
         {
-            title.text=!enteringWorld?T("ГЛАВНОЕ МЕНЮ","MAIN MENU"):PrototypeScreen.modeId switch
-            {
-                "free"=>T("СВОБОДНЫЙ РЕЖИМ","FREE ROAM"),
-                "ghost"=>T("ПРИЗРАК","GHOST"),
-                _=>T("НОЧЬ ","NIGHT ")+SwampWalk.Night.ToString("00")
-            };
-            detail.text=enteringWorld?T("Загрузка карты","Loading map"):
-                GetComponent<Bootstrap>()?T("Загрузка игры","Loading game"):T("Возвращение в меню","Returning to menu");
+            title.text=T("Загрузка","Loading");
+            detail.text="";
         }
 
         void ShowError(string message)
         {
+            footer.anchorMin=footer.anchorMax=footer.pivot=Vector2.one*.5f;
+            footer.anchoredPosition=Vector2.zero;
+            title.alignment=TextAnchor.MiddleCenter;
+            title.transform.parent.GetComponent<RectTransform>().anchoredPosition=new Vector2(60,-4);
             title.text=message;
             detail.gameObject.SetActive(false);
             spinner.gameObject.SetActive(false);
@@ -233,7 +196,7 @@ namespace EscapeFromSahur
                     while(!Application.isFocused) yield return null;
                     AudioListener.pause=previousPause;
                 }
-                Destination();
+                LoadingLabel();
                 yield return null;
                 string destination=System.IO.Path.GetFileNameWithoutExtension(scene);
                 try { load=SceneManager.LoadSceneAsync(destination); }
@@ -250,7 +213,7 @@ namespace EscapeFromSahur
             ShowError(T("НЕ УДАЛОСЬ ОТКРЫТЬ СЦЕНУ","UNABLE TO OPEN THE SCENE"));
             var close=Button(footer,T("Вернуться","Go back"),()=>{
                 failed?.Invoke();Destroy(this);
-            },0,203,350,78,true);
+            },135,100,350,78,true);
             close.transform.SetAsLastSibling();
         }
         void Update()
@@ -264,16 +227,6 @@ namespace EscapeFromSahur
             int value=Mathf.RoundToInt(progress*100);
             int head=P.motion && !P.eco?Mathf.FloorToInt(Time.unscaledTime*12)%12:-1;
             spinner.Display(value,head);
-            if(shown==value)return;
-            shown=value;
-            percentage.text=value+"%";
-            if(preparing)
-            {
-                detail.text=value>=100?T("Готово","Ready"):
-                    value>=85?T("Подготовка камеры","Preparing camera"):
-                    value>=74 && PrototypeScreen.modeId!="ghost"?T("Подготовка маршрутов Сахура","Preparing Sahur’s routes"):
-                    T("Загрузка карты","Loading map");
-            }
         }
         void OnDestroy()
         {

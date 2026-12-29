@@ -23,6 +23,8 @@ namespace EscapeFromSahur
         internal static string T(string ru,string en)=>P.english?en:ru;
         public int revision,shards=300,xp,games,rankedGames,wins,exits,skin,gift,day,lastGift;
         public bool english,configured,subtitles=true,flashes=true,invert,left,large,eco,motion=true;
+        public bool showFps;
+        public int graphicsMode;
         public int volume=8,sensitivity=5,brightness=5,alpha=8;
         public int music=7,effects=9,threat=4;
         public bool threatDefaultUpdated;
@@ -57,6 +59,7 @@ namespace EscapeFromSahur
                 catch(Exception e) { Debug.LogWarning(e.Message); }
             }
             result??=new PlayerProfile();
+            if(result.graphicsMode<0 || result.graphicsMode>3)result.graphicsMode=0;
             result.pendingAwards??=new List<string>();
             // Migrate only the old default. Preserve quieter settings and subsequent edits.
             if(!result.threatDefaultUpdated && result.threat==9)result.threat=4;
@@ -84,6 +87,7 @@ namespace EscapeFromSahur
         {
             ApplyVolume();
             Application.targetFrameRate=eco?30:60;
+            GameGraphics.Apply(graphicsMode,eco);
         }
         internal void Calendar()
         {

@@ -7,6 +7,8 @@ namespace EscapeFromSahur
         static readonly Vector3 FieldCenter=new(5.525f,0,5.6f);
 
         Transform workshopFloor,hutFloor;
+        // The imported workshop slab slopes from 0.004 m up to 0.039 m at the entrance.
+        const float WorkshopDeck=.049f;
 
         internal bool InsideOutbuilding(Vector3 feet)
         {
@@ -25,10 +27,11 @@ namespace EscapeFromSahur
             floor.localScale=new Vector3(width,1,depth);
             var wood=Finish(new Color(.54f,.39f,.26f));
             var pale=Finish(new Color(.61f,.46f,.32f));
-            Block(floor,Vector3.down*.036f,new Vector3(1,.024f,1),Finish(new Color(.22f,.15f,.1f)));
+            // Keep the dark backing visible between planks above both original slabs.
+            Block(floor,Vector3.down*.027f,new Vector3(1,.042f,1),Finish(new Color(.22f,.15f,.1f)));
             for(int i=0;i<count;i++)
-                Block(floor,new Vector3((i+.5f)/count-.5f,-.012f,0),
-                    new Vector3(1f/count-.005f/width,.024f,1),i%3==1?pale:wood);
+                Block(floor,new Vector3((i+.5f)/count-.5f,-.003f,0),
+                    new Vector3(1f/count-.005f/width,.006f,1),i%3==1?pale:wood);
             if(physics)Box(floor,Vector3.down*.024f,new Vector3(1,.048f,1));
             return floor;
         }
@@ -51,7 +54,7 @@ namespace EscapeFromSahur
         void Fixtures()
         {
             // The workbench faces local +X in its GLB. The workshop faces east.
-            var bench=Node("Верстак",yard,brickBuilding+new Vector3(-2.44f,.024f,1.16f),90);
+            var bench=Node("Верстак",yard,brickBuilding+new Vector3(-2.44f,WorkshopDeck+.001f,1.16f),90);
             // Only the wooden frame and worktop, without the vise and tool sets.
             var frame=Surface("35_2");
             foreach(var p in Read(35))

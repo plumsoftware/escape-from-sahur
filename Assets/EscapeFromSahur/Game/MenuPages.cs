@@ -311,6 +311,20 @@ namespace EscapeFromSahur
                     Range(T("Непрозрачность кнопок","Button opacity"),P.alpha,4,10,v=>P.alpha=v);
                     break;
                 case 2:
+                    var graphics=Row(list,"Graphics",180);
+                    Label(graphics,T("Графика • ","Graphics • ")+GameGraphics.Selection,32,4,w-80,60,35,Paper,true);
+                    float buttonWidth=(w-100)/4;
+                    for(int i=0;i<4;i++)
+                    {
+                        int preset=i;
+                        Button(graphics,GameGraphics.LabelFor(preset),()=>{
+                            P.graphicsMode=preset;
+                            P.Apply();
+                            P.Save();
+                            Render();
+                        },24+i*(buttonWidth+12),73,buttonWidth,87,P.graphicsMode==preset);
+                    }
+                    Toggle(T("Показывать FPS","Show FPS"),P.showFps,v=>P.showFps=v);
                     Range(T("Яркость","Brightness"),P.brightness,1,10,v=>P.brightness=v);
                     Toggle(T("Вспышки","Flashes"),P.flashes,v=>P.flashes=v);
                     Toggle(T("Движение камеры","Camera motion"),P.motion,v=>P.motion=v);

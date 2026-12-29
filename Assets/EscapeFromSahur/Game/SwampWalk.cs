@@ -71,7 +71,7 @@ namespace EscapeFromSahur
             torch.spotAngle=59.8f;
             torch.innerSpotAngle=31.05f;
             torch.intensity=15;
-            torch.shadows=P.eco?LightShadows.None:LightShadows.Soft;
+            torch.shadows=GameGraphics.Shadows;
             torch.enabled=false;
             if(Campaign)
             {
@@ -159,7 +159,7 @@ namespace EscapeFromSahur
                 if(Exit.Contains(point) && note+1<P.notes.Count) note++;
                 return;
             }
-            for(int i=0;i<8;i++)
+            for(int i=0;i<10;i++)
             {
                 if(!Option(i).Contains(point)) continue;
                 switch(i)
@@ -176,8 +176,12 @@ namespace EscapeFromSahur
                         P.sensitivity=Mathf.Clamp(P.sensitivity+(x<90?-1:1),1,10);
                         break;
                     case 7:P.invert=!P.invert;break;
+                    case 8:P.graphicsMode=(P.graphicsMode+1)%4;break;
+                    case 9:P.showFps=!P.showFps;break;
                 }
                 P.Apply();
+                if(RenderSettings.sun)RenderSettings.sun.shadows=GameGraphics.Shadows;
+                torch.shadows=GameGraphics.Shadows;
                 P.Save();
                 return;
             }
@@ -275,9 +279,26 @@ namespace EscapeFromSahur
             }
         }
 
+        int fpsFrames,lastFps=-1;
+        float fpsTime;
+        string fpsLabel="— FPS";
+        void SampleFps()
+        {
+            fpsTime+=Time.unscaledDeltaTime;
+            fpsFrames++;
+            if(fpsTime<.5f)return;
+            int value=Mathf.RoundToInt(fpsFrames/fpsTime);
+            if(value!=lastFps)fpsLabel=value+" FPS";
+            lastFps=value;
+            fpsTime=0;
+            fpsFrames=0;
+        }
+
         void Update()
         {
             if(ScreenTransition.Busy) return;
+            if(P.showFps && page==Page.Walk)SampleFps();
+            else { fpsFrames=0; fpsTime=0; }
             var k=Keyboard.current;
             var mouse=Mouse.current;
             if(page==Page.Safe)
@@ -576,7 +597,9 @@ namespace EscapeFromSahur
             string[] options={"RU / EN",T("Громкость ","Volume ")+P.volume,T("Вспышки","Flashes")+State(P.flashes),
                 T("Субтитры","Subtitles")+State(P.subtitles),T("Левша","Left handed")+State(P.left),
                 T("Крупные кнопки","Large buttons")+State(P.large),T("Чувствительность ","Sensitivity ")+P.sensitivity,
-                T("Инверсия","Invert Y")+State(P.invert)};
+                T("Инверсия","Invert Y")+State(P.invert),
+                T("Графика • ","Graphics • ")+GameGraphics.Selection,
+                T("Показывать FPS","Show FPS")+State(P.showFps)};
             for(int i=0;i<options.Length;i++)
             {
                 var r=Option(i);
@@ -765,6 +788,12 @@ namespace EscapeFromSahur
             {
                 if(Trapped)DrawTrap();
                 else DrawWalk();
+            }
+            if(P.showFps && page==Page.Walk)
+            {
+                var box=Control(new Rect(1140,126,126,42));
+                Fill(box,new Color(.02f,.03f,.04f,.82f));
+                Letter(box,fpsLabel,23,MenuVisuals.Paper);
             }
             GUI.matrix=old;
         }

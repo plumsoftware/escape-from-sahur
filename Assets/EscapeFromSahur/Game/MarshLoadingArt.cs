@@ -3,16 +3,13 @@ using UnityEngine.UI;
 
 namespace EscapeFromSahur
 {
-    // Untextured UI geometry. The panorama stays still while the dial advances.
+    // A single UI mesh, independent of the scene's render scale.
     public sealed class MarshLoadingArt : MaskableGraphic
     {
-        internal enum Layer { Shade, Dial, Tally }
-        internal Layer layer;
-        internal int night;
         int head=-1,percent;
-        static readonly Color32 Ember=new(238,91,65,255);
-        static readonly Color32 Ash=new(122,131,129,195);
-        static readonly Color32 Bone=new(255,230,190,255);
+        static readonly Color32 Ember=new(231,91,67,255);
+        static readonly Color32 Bone=new(255,224,193,255);
+        static readonly Color32 Ash=new(71,75,79,255);
 
         internal void Display(int value,int tick)
         {
@@ -37,55 +34,32 @@ namespace EscapeFromSahur
         {
             m.Clear();
             var r=rectTransform.rect;
-            if(layer==Layer.Shade)
-            {
-                void Band(float low,float high,byte bottom,byte top)
-                {
-                    float a=r.yMin+r.height*low,b=r.yMin+r.height*high;
-                    Quad(m,new Vector2(r.xMin,a),new Vector2(r.xMax,a),
-                        new Vector2(r.xMax,b),new Vector2(r.xMin,b),
-                        new Color32(4,10,14,bottom),new Color32(4,10,14,top));
-                }
-                Band(0,.27f,255,209);
-                Band(.27f,.61f,209,24);
-                Band(.61f,1,24,112);
-                return;
-            }
-            if(layer==Layer.Tally)
-            {
-                for(int i=0;i<5;i++)
-                {
-                    var a=r.min+new Vector2(6+i*14,i%3*3);
-                    var b=a+new Vector2(6-i,41-i%2*6);
-                    if(i==4){a=r.min+new Vector2(0,7);b=r.min+new Vector2(66,36);}
-                    var side=Vector2.Perpendicular(b-a).normalized;
-                    var ink=i<night?Ember:Ash;
-                    Quad(m,a,a+side*2,b+side*4,b-side*2,ink,ink);
-                }
-                return;
-            }
-            // Twelve chipped strokes and a finer, continuous progress scale.
-            for(int i=0;i<100;i++)
-            {
-                float angle=i*Mathf.PI*.02f;
-                var axis=new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
-                var side=Vector2.Perpendicular(axis)*(i%5==0?1.5f:.85f);
-                var a=r.center+axis*61;
-                var b=a+axis*(i%5==0?9:4);
-                var ink=i<percent?Ember:Ash;
-                Quad(m,a-side,a+side,b+side,b-side,ink,ink);
-            }
+            var center=r.min+new Vector2(570,121);
             for(int i=0;i<12;i++)
             {
                 float angle=i*Mathf.PI/6;
                 var axis=new Vector2(Mathf.Sin(angle),Mathf.Cos(angle));
-                var side=Vector2.Perpendicular(axis);
-                var a=r.center+axis*77;
-                var b=r.center+axis*(i%3==0?112:102);
+                var side=Vector2.Perpendicular(axis)*3.6f;
+                var a=center+axis*21;
+                var b=center+axis*42;
                 int age=(head+12-i)%12;
-                float glow=head<0?0:Mathf.Clamp01(1-age*.26f);
+                float glow=head<0?0:Mathf.Clamp01(1-age*.2f);
                 Color ink=Color.Lerp(i*100<percent*12?Ember:Ash,Bone,glow);
-                Quad(m,a-side*3,a+side*6,b+side*3,b-side*6-axis*5,ink,ink);
+                Quad(m,a-side,a+side,b+side,b-side-axis*4,ink,ink);
+            }
+
+            // Slanted ends and small breaks at each tenth of the track.
+            var origin=r.min+new Vector2(0,20);
+            var cut=new Vector2(5,9);
+            for(int i=0;i<10;i++)
+            {
+                var a=origin+Vector2.right*(i*62);
+                var b=a+Vector2.right*57;
+                Quad(m,a,a+cut,b+cut,b,Ash,Ash);
+                float amount=Mathf.Clamp01((percent-i*10)*.1f);
+                if(amount<=0)continue;
+                var tip=Vector2.Lerp(a,b,amount);
+                Quad(m,a,a+cut,tip+cut,tip,Ember,percent<100 && percent<=(i+1)*10?Bone:Ember);
             }
         }
     }

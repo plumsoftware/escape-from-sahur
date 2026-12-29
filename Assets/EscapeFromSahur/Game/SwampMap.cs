@@ -156,7 +156,7 @@ namespace EscapeFromSahur
             if(id==7) gate=site;
             if(id==9)
             {
-                workshopFloor=TimberFloor(site,new Vector3(0,.023f,2.56f),3.64f,5.06f,16);
+                workshopFloor=TimberFloor(site,new Vector3(0,WorkshopDeck,2.60f),3.64f,5.14f,16);
                 CeilingFixture(site,new Vector3(0,2.43f,2.56f),4.6f,2.1f);
             }
             if(id==17)
@@ -552,7 +552,7 @@ namespace EscapeFromSahur
             Place(17,"Уличный туалет",new Vector3(-13,0,11.5f),155);
             var hut=yard.Find("Уличный туалет");
             MetalCabinet(yard.InverseTransformPoint(hut.TransformPoint(-.48f,.084f,.18f)),245,.84f,false,inHut:true);
-            PlaceWardrobe(brickBuilding+new Vector3(-4.48f,.027f,0),90);
+            PlaceWardrobe(brickBuilding+new Vector3(-4.48f,WorkshopDeck+.004f,0),90);
             yield return null;
             MarshPlants();
             ScatterLitter();
@@ -563,7 +563,7 @@ namespace EscapeFromSahur
             sun.color=new Color(.54f,.69f,1);
             sun.intensity=playing ? .26f*OutdoorLight : .13f;
             if(!playing) yield break;
-            sun.shadows=PlayerProfile.P.eco?LightShadows.None:LightShadows.Soft;
+            sun.shadows=GameGraphics.Shadows;
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.sun=sun;
             RenderSettings.reflectionIntensity=.08f;

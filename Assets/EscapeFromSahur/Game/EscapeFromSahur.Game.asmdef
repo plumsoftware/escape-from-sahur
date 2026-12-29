@@ -4,6 +4,8 @@
     "EscapeFromSahur.Core",
     "EscapeFromSahur.Platform",
     "Unity.InputSystem",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime",
     "UnityEngine.UI"
   ]
 }

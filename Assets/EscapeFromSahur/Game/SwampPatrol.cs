@@ -195,8 +195,7 @@ namespace EscapeFromSahur
             stunnedUntil=Time.time+8;
             trapAlarm=pendingNoise=false;
             investigating=false;
-            chasing=false;
-            witnessed=false;
+            ForgetPursuit();
             if(!agent || !agent.isOnNavMesh)return;
             agent.speed=1.42f;
             agent.ResetPath();

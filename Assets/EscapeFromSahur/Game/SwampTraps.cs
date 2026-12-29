@@ -13,7 +13,10 @@ namespace EscapeFromSahur
             readonly Transform arms;
             readonly Transform[] hands=new Transform[2];
             readonly Finale.BentArm[] sleeves=new Finale.BentArm[2];
-            readonly Transform[] traps=new Transform[5],beams=new Transform[5];
+            readonly Transform[] traps=new Transform[5];
+            readonly Transform[,] jaws=new Transform[5,2];
+            int caught=-1;
+            float snappedAt;
             int slot=-1;
             float time,nextAttempt;
             Vector3 floor;
@@ -23,17 +26,21 @@ namespace EscapeFromSahur
             internal TrapKit(SwampMap map,SahurRig actor)
             {
                 rig=actor;
-                var glow=map.Finish(new Color(1,.08f,.015f),2);
-                var beamMaterial=map.Surface("69_1");
                 for(int i=0;i<traps.Length;i++)
                 {
                     var root=traps[i]=map.Node("Капкан",map.yard);
                     foreach(var part in map.Read(69))
                     {
-                        bool laser=part.mat==beamMaterial;
-                        var piece=map.Node(laser?"Лазер":"Корпус",root);
-                        if(laser)beams[i]=piece;
-                        map.Visual(piece,part.mesh,laser?glow:part.mat);
+                        var parent=root;
+                        if(part.leaf!=0)
+                        {
+                            // Jaw joints in the source GLB, scaled to 57 cm overall width.
+                            int side=part.leaf==1?1:0;
+                            var pivot=new Vector3(side==0?-.014f:.014f,.01561f,0);
+                            var hinge=jaws[i,side]=map.Node("Шарнир",root,pivot);
+                            parent=map.Node("Зубчатая дуга",hinge,-pivot);
+                        }
+                        map.Visual(parent,part.mesh,part.mat);
                     }
                     root.gameObject.SetActive(false);
                 }
@@ -50,6 +57,20 @@ namespace EscapeFromSahur
                     map.Visual(hands[i],fist,rig.Wood);
                 }
                 arms.gameObject.SetActive(false);
+            }
+
+            void SetJaws(int index,float angle)
+            {
+                jaws[index,0].localRotation=Quaternion.Euler(0,0,-angle);
+                jaws[index,1].localRotation=Quaternion.Euler(0,0,angle);
+            }
+
+            internal void ReleasePose(float progress)
+            {
+                if(caught<0)return;
+                float snap=Mathf.SmoothStep(0,1,(Time.time-snappedAt)/.12f);
+                SetJaws(caught,76*snap*(1-Mathf.Clamp01(progress)));
+                if(progress>=1)caught=-1;
             }
 
             internal bool TryBegin(int rank,Vector3 player)
@@ -81,7 +102,7 @@ namespace EscapeFromSahur
                    hit.normal.y<.97f || hit.rigidbody ||
                    Physics.CheckBox(hit.point+Vector3.up*.19f,new Vector3(.3f,.16f,.3f),facing,
                        Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))return false;
-                floor=hit.point+Vector3.up*.051f;
+                floor=hit.point+Vector3.up*.002f;
                 int free=-1;
                 for(int i=0;i<traps.Length;i++)
                     if(!traps[i].gameObject.activeSelf)free=i;
@@ -90,7 +111,6 @@ namespace EscapeFromSahur
                 slot=free;
                 time=0;
                 arms.gameObject.SetActive(true);
-                beams[slot].gameObject.SetActive(false);
                 traps[slot].gameObject.SetActive(true);
                 rig.HoldShotgun(true);
                 Animate(0);
@@ -99,6 +119,7 @@ namespace EscapeFromSahur
 
             internal bool Animate(float dt)
             {
+                float previous=time;
                 time+=dt;
                 float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,time));
                 float bend=Ease(0,.84f)-Ease(2.6f,3.35f);
@@ -115,12 +136,13 @@ namespace EscapeFromSahur
                 trap.rotation=actor.rotation*Quaternion.Euler(82*(1-Ease(.9f,1.65f)),0,0);
                 trap.localScale=Vector3.one*Mathf.Lerp(.48f,1,Ease(.82f,1.8f));
                 float pull=Ease(2,2.4f);
+                SetJaws(slot,82*(1-pull));
                 for(int i=0;i<2;i++)
                 {
                     int side=i==0?-1:1;
                     var shoulder=rig.TrapShoulder(side);
                     var rest=shoulder+actor.rotation*new Vector3(side*.1f,-.5f,.07f);
-                    var grip=trap.TransformPoint(side*Mathf.Lerp(.1f,.225f,pull),.068f,0);
+                    var grip=jaws[slot,i].TransformPoint(side*.252f,.011f,0);
                     float hold=Ease(i==0?.12f:1f,i==0?.62f:1.46f)-Ease(2.48f,3.28f);
                     var hand=Vector3.Lerp(rest,grip,hold);
                     var delta=hand-shoulder;
@@ -130,11 +152,8 @@ namespace EscapeFromSahur
                     sleeves[i].Bend(arms.InverseTransformPoint(shoulder),arms.InverseTransformPoint(elbow),
                         arms.InverseTransformPoint(hands[i].TransformPoint(.016f,.083f,-.015f)));
                 }
-                if(time>=2.4f && !beams[slot].gameObject.activeSelf)
-                {
-                    beams[slot].gameObject.SetActive(true);
+                if(previous<2.4f && time>=2.4f)
                     SoundStage.Play("World.switch_click",floor);
-                }
                 if(time<3.35f)return false;
                 FinishPlacement();
                 return true;
@@ -156,7 +175,10 @@ namespace EscapeFromSahur
                 {
                     if(i==slot || !traps[i].gameObject.activeSelf)continue;
                     var d=feet-traps[i].position;
-                    if(Mathf.Abs(d.y)<.2f && d.x*d.x+d.z*d.z<.13f)return traps[i];
+                    if(Mathf.Abs(d.y)>=.2f || d.x*d.x+d.z*d.z>=.13f)continue;
+                    caught=i;
+                    snappedAt=Time.time;
+                    return traps[i];
                 }
                 return null;
             }
@@ -198,8 +220,8 @@ namespace EscapeFromSahur
             pitch=Mathf.Clamp(pitch+vertical*P.sensitivity*.2f*(P.invert?1:-1),-80,80);
             view.transform.localRotation=Quaternion.Euler(pitch,0,0);
             releaseProgress=Mathf.Max(0,releaseProgress-Time.deltaTime*.16f);
-            if(!LookingDown || taps==0)return;
-            releaseProgress+=.135f*taps;
+            if(LookingDown)releaseProgress+=.135f*taps;
+            hunter.MoveTrapJaws(releaseProgress);
             if(releaseProgress<1)return;
             SoundStage.Play("World.switch_click",Feet);
             caughtTrap.gameObject.SetActive(false);
@@ -222,6 +244,7 @@ namespace EscapeFromSahur
     public sealed partial class SwampPatrol
     {
         SwampMap.TrapKit trapKit;
+        internal void MoveTrapJaws(float progress)=>trapKit?.ReleasePose(progress);
         bool trapAlarm;
         void CancelPlacement()
         {

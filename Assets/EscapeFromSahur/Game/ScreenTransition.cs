@@ -15,16 +15,16 @@ namespace EscapeFromSahur
         bool previousPause;
         float previousVolume;
         Canvas overlay;
-        Text title,detail;
-        RectTransform spinner;
-        readonly Image[] spokes=new Image[12];
+        Text title,detail,percentage;
+        MarshLoadingArt spinner;
+        RectTransform footer;
+        int shown=-1;
         static int backgroundIndex=-1;
         bool error,leaving;
         bool preparing;
         bool enteringWorld;
         const float SceneShare=.2f;
         float prepared;
-        float began;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetState()=>Busy=false;
@@ -36,7 +36,7 @@ namespace EscapeFromSahur
             var flow=host.AddComponent<ScreenTransition>();
             flow.previousPause=AudioListener.pause;
             flow.previousVolume=AudioListener.volume;
-            flow.began=Time.unscaledTime;
+            flow.enteringWorld=System.IO.Path.GetFileNameWithoutExtension(scene)=="Manor";
             try
             {
                 flow.Build();
@@ -56,6 +56,7 @@ namespace EscapeFromSahur
             var flow=map.gameObject.AddComponent<ScreenTransition>();
             flow.previousVolume=AudioListener.volume;
             flow.preparing=true;
+            flow.enteringWorld=true;
             flow.prepared=SceneShare;
             Busy=true;
             Time.timeScale=0;
@@ -92,13 +93,12 @@ namespace EscapeFromSahur
             }
             if(error)
             {
-                title.text=T("ОШИБКА ЗАГРУЗКИ КАРТЫ","MAP LOAD FAILED");
-                spinner.gameObject.SetActive(false);
+                ShowError(T("ОШИБКА ЗАГРУЗКИ КАРТЫ","MAP LOAD FAILED"));
                 Cursor.lockState=CursorLockMode.None;
                 Cursor.visible=true;
-                Button(title.transform.parent,T("В меню","Main menu"),()=>{
+                Button(footer,T("В меню","Main menu"),()=>{
                     if(!leaving)leaving=SceneManager.LoadSceneAsync("Frontend")!=null;
-                },195,300,350,78,true);
+                },0,203,350,78,true);
                 yield break;
             }
             Destroy(this);
@@ -145,26 +145,67 @@ namespace EscapeFromSahur
             float ratio=panorama.texture?(float)Screen.width/Mathf.Max(1,Screen.height)*panorama.texture.height/panorama.texture.width:1;
             float w=Mathf.Min(1,ratio),h=Mathf.Min(1,1/ratio);
             panorama.uvRect=new Rect((1-w)/2,(1-h)/2,w,h);
-            var dim=Node(overlay.transform,"Input blocker");Stretch(dim);
-            Paint(dim,new Color(.01f,.018f,.025f,.16f),null,true);
-            var card=Node(dim,"Loading");
-            card.anchorMin=card.anchorMax=card.pivot=Vector2.one*.5f;
-            card.sizeDelta=new Vector2(740,470);
-            title=Text(At(card,"Title",0,72,740,76),"",39,Paper,true,TextAnchor.MiddleCenter);
-            detail=Text(At(card,"Details",20,151,700,60),"",26,Paper,false,TextAnchor.MiddleCenter);
-            spinner=At(card,"Progress",370,287,180,180);
-            spinner.pivot=Vector2.one*.5f;
-            for(int i=0;i<spokes.Length;i++)
+            if(!panorama.texture)panorama.color=Ink;
+            var dim=Node(overlay.transform,"Marsh dusk");Stretch(dim);
+            dim.gameObject.AddComponent<MarshLoadingArt>();
+            var safe=Node(dim,"Safe area");
+            var area=Screen.safeArea;
+            safe.anchorMin=new Vector2(area.xMin/Screen.width,area.yMin/Screen.height);
+            safe.anchorMax=new Vector2(area.xMax/Screen.width,area.yMax/Screen.height);
+            safe.offsetMin=safe.offsetMax=Vector2.zero;
+            footer=Node(safe,"Loading");
+            footer.anchorMin=Vector2.zero;
+            footer.anchorMax=Vector2.right;
+            footer.offsetMin=new Vector2(78,48);
+            footer.offsetMax=new Vector2(-78,348);
+            bool campaign=enteringWorld && PrototypeScreen.modeId is not ("free" or "ghost");
+            if(campaign)
             {
-                var bar=At(spinner,"Tick",90,90,14,39);
-                bar.pivot=Vector2.one*.5f;
-                var rotation=Quaternion.Euler(0,0,-30*i);
-                bar.localRotation=rotation;
-                bar.anchoredPosition=new Vector2(90,-90)+(Vector2)(rotation*Vector3.up)*63;
-                spokes[i]=Paint(bar,Gold);
-                Paint(At(bar,"Cap",0,-7,14,14),Color.white,Disc);
-                Paint(At(bar,"Cap",0,32,14,14),Color.white,Disc);
+                var tally=At(footer,"Night marks",0,21,68,48).gameObject.AddComponent<MarshLoadingArt>();
+                tally.layer=MarshLoadingArt.Layer.Tally;
+                tally.night=SwampWalk.Night;
             }
+            float left=campaign?90:0;
+            Paint(At(footer,"Ember",left,44,55,3),Gold);
+            Label(footer,"ESCAPE  FROM  SAHUR",left+72,22,430,45,24,Gold,true);
+            var heading=Node(footer,"Destination");
+            Stretch(heading,0,65,278,112);
+            title=Text(heading,"",82,Paper,true);
+            var caption=Node(footer,"Loading stage");
+            Stretch(caption,2,193,278,43);
+            detail=Text(caption,"",30,Muted);
+            var line=Node(footer,"Horizon");
+            Stretch(line,0,286,0,12);
+            Paint(line,new Color32(189,202,194,81));
+            Paint(At(line,"Accent",0,-1,96,4),Gold);
+            var dial=Node(footer,"Night dial");
+            dial.anchorMin=dial.anchorMax=new Vector2(1,.5f);
+            dial.sizeDelta=Vector2.one*228;
+            dial.anchoredPosition=new Vector2(-114,1);
+            spinner=dial.gameObject.AddComponent<MarshLoadingArt>();
+            spinner.layer=MarshLoadingArt.Layer.Dial;
+            percentage=Text(At(dial,"Percent",60,74,108,80),"",43,Paper,true,TextAnchor.MiddleCenter);
+            Destination();
+            Illuminate(prepared);
+        }
+
+        void Destination()
+        {
+            title.text=!enteringWorld?T("ГЛАВНОЕ МЕНЮ","MAIN MENU"):PrototypeScreen.modeId switch
+            {
+                "free"=>T("СВОБОДНЫЙ РЕЖИМ","FREE ROAM"),
+                "ghost"=>T("ПРИЗРАК","GHOST"),
+                _=>T("НОЧЬ ","NIGHT ")+SwampWalk.Night.ToString("00")
+            };
+            detail.text=enteringWorld?T("Загрузка карты","Loading map"):
+                GetComponent<Bootstrap>()?T("Загрузка игры","Loading game"):T("Возвращение в меню","Returning to menu");
+        }
+
+        void ShowError(string message)
+        {
+            title.text=message;
+            detail.gameObject.SetActive(false);
+            spinner.gameObject.SetActive(false);
         }
         IEnumerator Transfer(string scene,bool level,bool continuing,Action failed)
         {
@@ -192,10 +233,9 @@ namespace EscapeFromSahur
                     while(!Application.isFocused) yield return null;
                     AudioListener.pause=previousPause;
                 }
-                title.text=detail.text="";
+                Destination();
                 yield return null;
                 string destination=System.IO.Path.GetFileNameWithoutExtension(scene);
-                enteringWorld=destination=="Manor";
                 try { load=SceneManager.LoadSceneAsync(destination); }
                 catch(Exception e) {Debug.LogWarning(e.Message);}
                 if(load!=null)
@@ -207,12 +247,10 @@ namespace EscapeFromSahur
                 }
             }
             error=true;
-            title.text=T("НЕ УДАЛОСЬ ОТКРЫТЬ СЦЕНУ","UNABLE TO OPEN THE SCENE");
-            detail.text=T("Закройте окно и повторите попытку.","Close this window and try again.");
-            spinner.gameObject.SetActive(false);
-            var close=Button(title.transform.parent,T("Вернуться","Go back"),()=>{
+            ShowError(T("НЕ УДАЛОСЬ ОТКРЫТЬ СЦЕНУ","UNABLE TO OPEN THE SCENE"));
+            var close=Button(footer,T("Вернуться","Go back"),()=>{
                 failed?.Invoke();Destroy(this);
-            },195,300,350,78,true);
+            },0,203,350,78,true);
             close.transform.SetAsLastSibling();
         }
         void Update()
@@ -223,13 +261,18 @@ namespace EscapeFromSahur
         }
         void Illuminate(float progress)
         {
-            int head=P.motion?Mathf.FloorToInt((Time.unscaledTime-began)*14)%12:0;
-            for(int i=0;i<12;i++)
+            int value=Mathf.RoundToInt(progress*100);
+            int head=P.motion && !P.eco?Mathf.FloorToInt(Time.unscaledTime*12)%12:-1;
+            spinner.Display(value,head);
+            if(shown==value)return;
+            shown=value;
+            percentage.text=value+"%";
+            if(preparing)
             {
-                float glow=Mathf.Pow(1-((head-i+12)%12)/12f,3);
-                var color=Color.Lerp(i<progress*12?Gold:new Color(.37f,.32f,.27f),Paper,glow);
-                spokes[i].color=color;
-                for(int cap=0;cap<2;cap++)spokes[i].transform.GetChild(cap).GetComponent<Image>().color=color;
+                detail.text=value>=100?T("Готово","Ready"):
+                    value>=85?T("Подготовка камеры","Preparing camera"):
+                    value>=74 && PrototypeScreen.modeId!="ghost"?T("Подготовка маршрутов Сахура","Preparing Sahur’s routes"):
+                    T("Загрузка карты","Loading map");
             }
         }
         void OnDestroy()

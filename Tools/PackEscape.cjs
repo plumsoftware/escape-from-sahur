@@ -1,7 +1,7 @@
 // node Tools/PackEscape.cjs <directory containing the user GLBs>
 const fs=require('fs'),path=require('path'),read=require('./ReadSwamp.cjs');
 const names=["bolt_cutters","low_poly_hummer","rusty_steel_door_lock","electric_door_key_-_5mb","electric_meter_with_fuse_boxes","electronic_fuse","electronic_car_key","old_chest","old_iron_safe","pulse_taser_project_breakdown","6_3d_number_-_6_six","number_7_3d_number_-_7_seven","labubu_-_farmer","c02db1caf1e84770bbadfd6c5c98ff08","labubu","bird_cage","lock","metal_locker"];
-names.push("battery","sci_fi_trap_game_ready");
+names.push("battery","bear_trap");
 for(const [i,name] of names.entries()){
   if(process.argv.includes("--trap") ? i!==19 :
      process.argv.includes("--chest") ? i!==7 && i!==18 :
@@ -14,18 +14,16 @@ for(const [i,name] of names.entries()){
     const coords=points.map(v=>v[d]);
     return (coords.reduce((a,b)=>Math.max(a,b))+coords.reduce((a,b)=>Math.min(a,b)))/2;
   });
-  const scale=[.89,.032,.24,.31,.215,.016,2.1,.008,.214,1.58,.44,.44,.29,.55,.92,.008,.019,1,.041,.0135][i];
+  const scale=[.89,.032,.24,.31,.215,.016,2.1,.008,.214,1.58,.44,.44,.29,.55,.92,.008,.019,1,.041,.70][i];
+  if(i===19){
+    // Keep the base on the ground and the two jaw joints on their original axes.
+    mid[1]=Math.min(...points.map(v=>v[1]));
+    if(all.length!==3 || !['Base','Jaw_1','Jaw_2'].every(n=>all.some(a=>a.name.startsWith(n+'_'))))
+      throw Error('Expected the bear trap base and both jaws');
+  }
   j.materials.forEach((m,k)=>{
     const p=m.pbrMetallicRoughness??={};
     p.metallicRoughnessTexture=undefined;
-    if(i===19){
-      m.occlusionTexture=undefined;
-      if(k===1){
-        p.baseColorTexture=undefined;
-        p.baseColorFactor=[1,.085,.015,1];
-        m.alphaMode='OPAQUE';
-      }
-    }
     p.roughnessFactor=.68;
     require('./SwampMaterials.cjs')(id,k,m,j,bytes);
   });
@@ -58,6 +56,11 @@ for(const [i,name] of names.entries()){
       if(i===5)[x,y]=[-y,x];
       return [x,y,z,u,v];
     });
+    if(i===19){
+      const leaf=a.name.startsWith('Jaw_1_')?1:a.name.startsWith('Jaw_2_')?2:0;
+      append(leaf,vertices,a.idx);
+      continue;
+    }
     if(i===7){
       for(const part of splitChest({v:vertices,idx:a.idx}))
         append(part.leaf,part.v,part.idx);

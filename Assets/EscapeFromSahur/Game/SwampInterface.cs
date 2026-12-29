@@ -28,8 +28,7 @@ namespace EscapeFromSahur
                 p.z<(p.x>1.92f && p.y<3.8f?8.56f:10.8f));
             bool inside=house || map.InsideOutbuilding(Feet);
             indoors=Mathf.MoveTowards(indoors,inside?1:0,Time.deltaTime*2);
-            float outside=(PrototypeScreen.modeId is "easy" or "normal") ? .375f : .5f;
-            float strength=Mathf.Lerp(outside*SwampMap.OutdoorLightScale,map.HouseLight,indoors);
+            float strength=Mathf.Lerp(map.OutdoorLight,map.HouseLight,indoors);
             if(RenderSettings.sun)RenderSettings.sun.intensity=.26f*strength;
             RenderSettings.ambientLight=new Color(.095f,.126f,.19f)*((.55f+.09f*P.brightness)*strength);
             RenderSettings.fogStartDistance=Mathf.Lerp(1.8f,3.1f,indoors);

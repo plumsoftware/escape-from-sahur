@@ -17,7 +17,7 @@ namespace EscapeFromSahur
         internal float Charge=1;
         internal float HouseLight=>PrototypeScreen.modeId switch
         {
-            "easy" or "normal"=>1.375f,"hard"=>.85f,"nightmare"=>.65f,_=>1
+            "easy" or "normal"=>1.5125f,"hard"=>.85f,"nightmare"=>.65f,_=>1
         };
         readonly System.Collections.Generic.List<Renderer> glints=new();
         readonly System.Collections.Generic.List<Transform> sparklingItems=new();

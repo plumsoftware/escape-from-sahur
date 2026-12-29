@@ -8,7 +8,7 @@ namespace EscapeFromSahur
     [ExecuteAlways]
     public sealed partial class SwampMap : MonoBehaviour
     {
-        internal static float OutdoorLightScale=>(PrototypeScreen.modeId is "easy" or "normal") ? .99f : .9f;
+        internal float OutdoorLight=>PrototypeScreen.modeId is "easy" or "normal" ? HouseLight : .45f;
         public Vector3 cottage=new(0,0,2);
         public Vector3 brickBuilding=new(-12.4f,0,-1);
         public Vector3 wellPosition=new(9.65f,0,10.95f);
@@ -548,13 +548,13 @@ namespace EscapeFromSahur
             sun.type=LightType.Directional;
             sun.transform.rotation=Quaternion.Euler(39,-38,0);
             sun.color=new Color(.54f,.69f,1);
-            sun.intensity=playing ? .13f*OutdoorLightScale : .13f;
+            sun.intensity=playing ? .26f*OutdoorLight : .13f;
             if(!playing) return;
             sun.shadows=PlayerProfile.P.eco?LightShadows.None:LightShadows.Soft;
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.sun=sun;
             RenderSettings.reflectionIntensity=.08f;
-            RenderSettings.ambientLight=.5f*OutdoorLightScale*new Color(.095f,.126f,.19f)*(.55f+.09f*PlayerProfile.P.brightness);
+            RenderSettings.ambientLight=OutdoorLight*new Color(.095f,.126f,.19f)*(.55f+.09f*PlayerProfile.P.brightness);
             RenderSettings.fog=true;
             RenderSettings.fogColor=new Color(.0095f,.016f,.029f);
             RenderSettings.fogMode=FogMode.Linear;

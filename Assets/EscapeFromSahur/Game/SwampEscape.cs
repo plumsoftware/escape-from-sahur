@@ -251,11 +251,8 @@ namespace EscapeFromSahur
                 upper?"Green cabinet, upper shelf":"Green cabinet, lower shelf");
             if(Hard)
             {
-                var hut=yard.Find("Уличный туалет");
-                var shelf=Node("Тайник",hut,new Vector3(0,1.49f,-.825f));
-                Block(shelf,Vector3.zero,new Vector3(1.35f,.04f,.48f),wood);
                 int sign=rng.Next(2)==0?1:-1;
-                Item(Gear.Red,Gear.Violet,shelf,new Vector3((.32f+Offset(.12f))*sign,.039f,.1f),"Полка в уличной будке","Outhouse shelf");
+                Item(Gear.Red,Gear.Violet,hutShelf,new Vector3((.32f+Offset(.12f))*sign,.039f,.1f),"Полка в уличном туалете","Outhouse shelf");
                 if(Nightmare)
                 {
                     var badge=Tinted(66,drawerRoot,new Vector3(-.51f,.896f,-.373f),colors[Gear.Orange],.48f);
@@ -554,6 +551,18 @@ namespace EscapeFromSahur
             world=yard.TransformPoint(local);
             return found && Held==Gear.None;
         }
+        internal int ObjectivePages=>(order.Count+3)/4;
+        internal string Objectives(int index)
+        {
+            string text="";
+            for(int i=index*4;i<order.Count && i<index*4+4;i++)
+            {
+                var g=order[i];
+                if(text.Length>0)text+="\n";
+                text+=(Done(g)?T("Готово  ·  ","Done  ·  "):"") + Label(g)+"   —   "+Destination(g);
+            }
+            return text;
+        }
         internal string Journal()
         {
             string note=T("На обороте схемы ворот чужой почерк. «Я спрятал синий ключ на диване в зале. Если услышишь сирену, не беги к воротам. Пережди в дальнем боксе. У тебя пять ночей».",
@@ -563,8 +572,6 @@ namespace EscapeFromSahur
             if(Hard && Done(Gear.Green))note+=T("\nНа дверце шкафа вырезан силуэт будки. Под ним видны следы фиолетовой краски.",
                 "\nAn outhouse is carved into the cabinet door. Flecks of violet paint remain.");
             if(lockerPin!=null && (NeedsPin || run.readCode))note+="\n"+LockerObjective;
-            foreach(var g in order)
-                note+="\n"+(Done(g)?"✓  ":"·  ")+Label(g)+"   —   "+Destination(g);
             return note;
         }
     }

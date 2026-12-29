@@ -53,7 +53,12 @@ namespace EscapeFromSahur
                 spots.RemoveAt(index);
                 Item(key,needs,spot.parent,spot.point,spot.ru,spot.en);
             }
-            PlaceKey(Gear.Remote,Gear.Yellow);
+            // Reserve a visible middle shelf first. No unlock or stock roll hides the fob.
+            int shelf=rng.Next(garageRacks.Length);
+            spots.RemoveAt(shelf);
+            Item(Gear.Remote,Gear.None,garageRacks[shelf],new Vector3(0,1.001f,-.12f),
+                "Средняя полка металлического стеллажа в боксе рядом с машиной",
+                "Middle shelf of a metal rack in the bay next to the car");
             PlaceKey(Hard?Gear.Violet:Gear.Red,Gear.Green);
             if(Nightmare)PlaceKey(Gear.Orange,Gear.Violet);
             if(!Nightmare && rng.Next(4)==0)PlaceKey(Gear.Green,Gear.Yellow);

@@ -23,6 +23,7 @@ namespace EscapeFromSahur
         bool enteringWorld;
         const float SceneShare=.2f;
         float prepared;
+        SwampWalk readyWalk;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetState()=>Busy=false;
@@ -127,7 +128,7 @@ namespace EscapeFromSahur
             }
             prepared=1;
             yield return null;
-            walk.StartPlaying();
+            readyWalk=walk;
         }
 
         void Build()
@@ -234,6 +235,8 @@ namespace EscapeFromSahur
             if(overlay)Destroy(overlay.gameObject);
             AudioListener.volume=previousVolume;
             AudioListener.pause=!leaving && previousPause;
+            // Let the first-run guide own the pause after loading releases it.
+            if(readyWalk)readyWalk.StartPlaying();
         }
     }
 }

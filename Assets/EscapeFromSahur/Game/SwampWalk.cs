@@ -29,9 +29,7 @@ namespace EscapeFromSahur
         enum Page { Walk,Pause,Journal,Settings,Safe }
         Page page;
         bool mobile=>Touchscreen.current!=null;
-        static readonly Rect Resume=new(98,561,530,116),Exit=new(652,561,530,116);
         static Rect PauseRow(int i)=>new Rect(370,247+i*127,540,105);
-        int note;
         int previousSleepTimeout;
         void Awake()
         {
@@ -73,7 +71,6 @@ namespace EscapeFromSahur
             torch.enabled=false;
             if(Campaign)
             {
-                note=-1;
                 map.BindHand(view.transform);
                 map.HandVisible(false);
             }
@@ -105,7 +102,136 @@ namespace EscapeFromSahur
             yield return null;
         }
 
-        internal void StartPlaying()=>SetPage(Page.Walk);
+        internal void StartPlaying()
+        {
+            if(!P.survivalGuideRead)OpenGuide(true);
+            else SetPage(Page.Walk);
+        }
+
+        int guideIndex,guideCount,guideFinger;
+        bool firstGuide;
+        Vector2 guideDown;
+        float pageShift;
+        string guideTitle,guideBody,guideNumber;
+        static readonly Rect Earlier=new(62,578,329,94),Later=new(889,578,329,94);
+
+        void OpenGuide(bool first)
+        {
+            firstGuide=first;
+            guideCount=first?3:3+(Campaign?1+map.ObjectivePages:0)+P.notes.Count;
+            guideFinger=-1;
+            SetPage(Page.Journal);
+            ShowSheet(0);
+            pageShift=0;
+        }
+
+        void ShowSheet(int index)
+        {
+            pageShift=P.motion?Mathf.Sign(index-guideIndex)*120:0;
+            guideIndex=index;
+            guideNumber=(index+1)+"   /   "+guideCount;
+            switch(index)
+            {
+                case 0:
+                    guideTitle=T("Где спрятаться","Find cover");
+                    guideBody=T("В спальне подойдите к шкафу спереди или к кровати сбоку. Наведите прицел и нажмите «Спрятаться» или E.\n\nДождитесь, пока шаги удалятся. Чтобы выйти, нажмите ту же кнопку.",
+                        "Face the wardrobe or stand beside the bed. Aim at it and tap Hide or press E.\n\nWait until the footsteps fade. Use the same button to come out.");
+                    break;
+                case 1:
+                    guideTitle=T("Сахур и капканы","Sahur and traps");
+                    guideBody=T("Сахур слышит шум и продолжает погоню за углом. Если он заметил вас рядом с укрытием, то подойдёт и осмотрится.\n\nПопали в капкан? Посмотрите вниз и быстро нажимайте на экран или E, пока круг не заполнится. Сахур уже бежит на звук.",
+                        "Sahur follows noise and keeps chasing around corners. If he saw you near cover, he will come and look around.\n\nCaught in a trap? Look down and tap rapidly or press E repeatedly until the ring fills. Sahur is on his way.");
+                    break;
+                case 2:
+                    guideTitle=T("Как сбежать","How to escape");
+                    guideBody=T("За пять ночей откройте ворота. Начните с синего ключа на диване в зале. Ищите блики в ящиках, шкафах и на полках.\n\nСбейте доски молотком, перекусите цепи и откройте замок. Установите предохранитель из машины в щиток. Включите привод слева от ворот.",
+                        "Open the gate within five nights. Start with the blue key on the hall sofa. Look for glints in drawers, cabinets and on shelves.\n\nKnock off the boards, cut the chains and unlock the gate. Fit the car fuse in the power box, then use the drive on the left gatepost.");
+                    break;
+                default:
+                    if(Campaign && index==3)
+                    {
+                        guideTitle=T("Записка на схеме ворот","Note on the gate plan");
+                        guideBody=map.Journal();
+                    }
+                    else if(Campaign && index<4+map.ObjectivePages)
+                    {
+                        guideTitle=T("План побега","Escape plan");
+                        guideBody=map.Objectives(index-4);
+                    }
+                    else
+                    {
+                        string id=P.notes[index-(Campaign?4+map.ObjectivePages:3)];
+                        guideTitle=T("Записка  ·  ","Note  ·  ")+id;
+                        guideBody=Texts.Note(id);
+                    }
+                    break;
+            }
+        }
+
+        void TurnSheet(int direction)
+        {
+            if(direction<0 && guideIndex==0)return;
+            if(guideIndex==2 && direction>0 && !P.survivalGuideRead)
+            {
+                P.survivalGuideRead=true;
+                P.Save();
+            }
+            if(guideIndex+direction>=guideCount)SetPage(Page.Walk);
+            else ShowSheet(guideIndex+direction);
+        }
+
+        void GuideInput(Keyboard keyboard,Mouse mouse)
+        {
+            pageShift=Mathf.MoveTowards(pageShift,0,Time.unscaledDeltaTime*950);
+            if(keyboard?.tabKey.wasPressedThisFrame==true){SetPage(Page.Walk);return;}
+            if(keyboard?.leftArrowKey.wasPressedThisFrame==true){TurnSheet(-1);return;}
+            if(keyboard?.rightArrowKey.wasPressedThisFrame==true || keyboard?.enterKey.wasPressedThisFrame==true)
+            {TurnSheet(1);return;}
+            void Pointer(int id,Vector2 point,bool pressed,bool released)
+            {
+                if(pressed && guideFinger<0){guideDown=point;guideFinger=id;}
+                if(!released || guideFinger!=id)return;
+                guideFinger=-1;
+                Vector2 delta=point-guideDown;
+                if(Mathf.Abs(delta.x)>76 && Mathf.Abs(delta.x)>Mathf.Abs(delta.y))
+                    TurnSheet(delta.x<0?1:-1);
+                else if(delta.sqrMagnitude<35*35)
+                {
+                    if(BackPressed(point))SetPage(Page.Walk);
+                    else if(Later.Contains(point))TurnSheet(1);
+                    else if(Earlier.Contains(point))TurnSheet(-1);
+                }
+            }
+            if(mobile)
+            {
+                var touches=Touchscreen.current.touches;
+                for(int i=0;i<touches.Count;i++)
+                {
+                    var touch=touches[i];
+                    if(!touch.press.wasPressedThisFrame && !touch.press.wasReleasedThisFrame)continue;
+                    Pointer(i,Point(touch.position.ReadValue()),touch.press.wasPressedThisFrame,touch.press.wasReleasedThisFrame);
+                    if(page!=Page.Journal || guideFinger<0)break;
+                }
+            }
+            else if(mouse!=null)Pointer(0,Point(mouse.position.ReadValue()),mouse.leftButton.wasPressedThisFrame,mouse.leftButton.wasReleasedThisFrame);
+        }
+
+        void DrawGuidePages()
+        {
+            Letter(new Rect(300,16,680,78),T("ПАМЯТКА","SURVIVAL GUIDE"),39,MenuVisuals.Paper);
+            Letter(new Rect(988,16,234,78),guideNumber,32,MenuVisuals.Muted);
+            float x=48+pageShift;
+            Fill(new Rect(x,108,1184,437),MenuVisuals.Surface);
+            Fill(new Rect(x,108,1184,5),MenuVisuals.Crimson);
+            Letter(new Rect(x+42,124,1100,84),guideTitle,51,MenuVisuals.Gold,false);
+            Letter(new Rect(x+54,213,1076,310),guideBody,36,MenuVisuals.Paper,false);
+            if(guideIndex>0)Panel(Earlier,T("Предыдущая","Previous"),false,32);
+            float step=Mathf.Min(38,390f/guideCount);
+            for(int i=0;i<guideCount;i++)
+                Fill(new Rect(640+(i-guideCount*.5f)*step+3,618,step-6,9),i==guideIndex?MenuVisuals.Gold:MenuVisuals.Edge);
+            Panel(Later,guideIndex+1<guideCount?T("Далее","Next"):
+                firstGuide?T("Начать игру","Start game"):T("В игру","Resume"),true,34);
+        }
 
         void SetPage(Page next)
         {
@@ -151,12 +277,6 @@ namespace EscapeFromSahur
                 return;
             }
             if(BackPressed(point)) { SetPage(page==Page.Settings?Page.Pause:Page.Walk); return; }
-            if(page==Page.Journal)
-            {
-                if(Resume.Contains(point) && note>(Campaign?-1:0)) note--;
-                if(Exit.Contains(point) && note+1<P.notes.Count) note++;
-                return;
-            }
             for(int i=0;i<10;i++)
             {
                 if(!Option(i).Contains(point)) continue;
@@ -199,7 +319,7 @@ namespace EscapeFromSahur
 
         void EnterWardrobe()
         {
-            if(hunter && phase==Phase.Play) hunter.WitnessEntry(Eyes);
+            if(hunter && (phase==Phase.Play || phase==Phase.Hide)) hunter.WitnessEntry(Eyes);
             shelter=nearbyCabinet;
             nearbyCabinet=null;
             outside=walker.transform.position;
@@ -322,9 +442,14 @@ namespace EscapeFromSahur
                 SetPage(page==Page.Walk || page==Page.Settings?Page.Pause:Page.Walk);
                 return;
             }
-            if(Hints && k?.tabKey.wasPressedThisFrame==true && (page==Page.Walk || page==Page.Journal))
+            if(page==Page.Journal)
             {
-                SetPage(page==Page.Walk?Page.Journal:Page.Walk);
+                GuideInput(k,mouse);
+                return;
+            }
+            if(k?.tabKey.wasPressedThisFrame==true && page==Page.Walk)
+            {
+                OpenGuide(false);
                 return;
             }
             if(page!=Page.Walk)
@@ -393,7 +518,7 @@ namespace EscapeFromSahur
                             switch(Keys[index].key)
                             {
                                 case "Esc":SetPage(Page.Pause);return;
-                                case "Tab":SetPage(Page.Journal);return;
+                                case "Tab":OpenGuide(false);return;
                                 case "H":help=true;break;
                                 case "F":lamp=true;break;
                                 case "C":squat=true;break;
@@ -585,23 +710,7 @@ namespace EscapeFromSahur
             DrawBack();
             if(page==Page.Journal)
             {
-                Letter(new Rect(300,24,680,80),T("ЖУРНАЛ","JOURNAL"),48,MenuVisuals.Paper);
-                if(Campaign && note<0)
-                {
-                    Plaque(new Rect(115,114,1050,424),1,.95f);
-                    Letter(new Rect(145,125,990,399),map.Journal(),22,MenuVisuals.Paper);
-                    if(P.notes.Count>0) Panel(Exit,T("Записки","Notes"));
-                    return;
-                }
-                if(P.notes.Count==0)
-                    Letter(new Rect(130,185,1020,190),T("Записок пока нет","No notes yet"),36,MenuVisuals.Muted);
-                else
-                {
-                    Panel(new Rect(430,144,420,74),P.notes[note]+"    "+(note+1)+" / "+P.notes.Count);
-                    Letter(new Rect(130,235,1020,280),Texts.Note(P.notes[note]),34,MenuVisuals.Paper);
-                    if(note>0 || Campaign) Panel(Resume,T("Предыдущая","Previous"));
-                    if(note+1<P.notes.Count) Panel(Exit,T("Следующая","Next"));
-                }
+                DrawGuidePages();
                 return;
             }
             Letter(new Rect(300,24,680,80),T("НАСТРОЙКИ","SETTINGS"),48,MenuVisuals.Paper);
@@ -640,7 +749,7 @@ namespace EscapeFromSahur
 
         bool ShowKey(int i)=>i switch
         {
-            1 or 2=>Hints,
+            2=>Hints,
             4=>CanUse,
             5=>Campaign && phase==Phase.Play && shelter==null && map.Held!=Gear.None,
             _=>true
@@ -724,6 +833,7 @@ namespace EscapeFromSahur
                 if(!ShowKey(i))continue;
                 string caption=i switch
                 {
+                    1=>T("Памятка","Guide"),
                     3=>crouched?T("Встать","Stand"):T("Присесть","Crouch"),
                     4=>action,
                     5=>T("Бросить","Drop"),

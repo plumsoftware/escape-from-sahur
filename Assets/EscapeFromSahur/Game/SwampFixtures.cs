@@ -38,6 +38,25 @@ namespace EscapeFromSahur
             return floor;
         }
 
+        void HangingBulb(Transform site,Vector3 ceiling,float height,float range,float power)
+        {
+            var socket=Node("Подвесная лампа",site,new Vector3(ceiling.x,height,ceiling.z));
+            var metal=Finish(new Color(.16f,.14f,.12f));
+            float length=ceiling.y-height;
+            Block(socket,Vector3.up*(length*.5f),new Vector3(.016f,length,.016f),metal);
+            Block(socket,Vector3.up*.085f,new Vector3(.105f,.13f,.105f),metal);
+            var bulb=Node("Лампочка",socket);
+            bulb.localScale=new Vector3(.155f,.205f,.155f);
+            var warm=new Color(1,.83f,.62f);
+            Visual(bulb,Resources.GetBuiltinResource<Mesh>("Sphere.fbx"),Finish(warm,3));
+            var source=Node("Свет лампы",socket,Vector3.down*.14f).gameObject.AddComponent<Light>();
+            source.type=LightType.Point;
+            source.shadows=LightShadows.None;
+            source.color=warm;
+            source.range=range;
+            source.intensity=power*Mathf.Max(.85f,HouseLight);
+        }
+
         void CeilingFixture(Transform site,Vector3 ceiling,float range,float power)
         {
             var root=Node("Потолочный светильник",site,ceiling);

@@ -10,6 +10,17 @@ namespace EscapeFromSahur
         internal Vector3 Feet=>walker.transform.position;
         internal bool InCover=>shelter!=null;
         internal Vector3 Entrance=>outside;
+        internal Vector3 SearchPoint
+        {
+            get
+            {
+                if(shelter==null)return outside;
+                var root=shelter.root;
+                if(!shelter.bed)return root.TransformPoint(0,0,.92f);
+                var side=root.InverseTransformPoint(outside);
+                return root.TransformPoint(Mathf.Sign(side.x)*1.02f,0,Mathf.Clamp(side.z,-.5f,.5f));
+            }
+        }
         internal bool Exiting=>leaving;
         SwampPatrol hunter;
         Transform mess;
@@ -69,8 +80,8 @@ namespace EscapeFromSahur
             if(next==Phase.Play && hunter) hunter.Scripted=false;
             if(next==Phase.Play && Intro && Hints)
             {
-                Say(T("В записке сказано, что синий ключ спрятан в доме. Откройте журнал.",
-                    "The note says the blue key is in the house. Open your journal."));
+                Say(T("Откройте памятку, чтобы свериться с планом побега.",
+                    "Open the guide to review your escape plan."));
                 noticeUntil=Time.time+7;
             }
             if(next!=Phase.Hide && next!=Phase.Play) return;
@@ -175,6 +186,9 @@ namespace EscapeFromSahur
         void Escape()
         {
             Change(Phase.Escaped);
+            // The victory shot moves six metres away from the porch.
+            RenderSettings.fogEndDistance=Mathf.Max(9,RenderSettings.fogEndDistance);
+            view.farClipPlane=Mathf.Max(10,view.farClipPlane);
             hunter.StopAtEscape();
             map.HandVisible(false);
             torch.enabled=false;

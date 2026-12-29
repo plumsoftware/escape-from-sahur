@@ -63,7 +63,7 @@ namespace EscapeFromSahur
                 var at=item.position+Vector3.up*.055f+eye.right*.025f;
                 float distance=Vector3.Distance(at,eye.position);
                 if(distance>9f)continue;
-                float radius=Mathf.Clamp(distance*.012f,.026f,.065f)*pulse;
+                float radius=Mathf.Clamp(distance*.012f,.026f,.065f)*pulse*2.5f;
                 var pose=Matrix4x4.TRS(at,eye.rotation,Vector3.one*radius);
                 Graphics.DrawMesh(sparkleMesh,pose,sparkleMaterial,item.gameObject.layer,camera,0,null,
                     UnityEngine.Rendering.ShadowCastingMode.Off,false);

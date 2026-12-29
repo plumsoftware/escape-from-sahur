@@ -20,7 +20,7 @@ namespace EscapeFromSahur
         float wrongUntil;
 
 
-        float indoors;
+        float indoors,beam;
         bool exposureDirty=true;
         void UpdateExposure()
         {
@@ -28,22 +28,27 @@ namespace EscapeFromSahur
             bool house=SwampMap.InCageRoom(p) || (p.y>.68f && p.x> -6.4f && p.x<8.5f && p.z>-.3f &&
                 p.z<(p.x>1.92f && p.y<3.8f?8.56f:10.8f));
             bool inside=house || map.InsideOutbuilding(Feet);
-            if(!exposureDirty && indoors==(inside?1f:0f))return;
+            float targetBeam=torch.enabled && !InCover?1f:0f;
+            if(!exposureDirty && indoors==(inside?1f:0f) && beam==targetBeam)return;
             exposureDirty=false;
+            beam=Mathf.MoveTowards(beam,targetBeam,Time.deltaTime*3);
             indoors=Mathf.MoveTowards(indoors,inside?1:0,Time.deltaTime*2);
             float strength=Mathf.Lerp(map.OutdoorLight,map.HouseLight,indoors);
             if(RenderSettings.sun)RenderSettings.sun.intensity=.26f*strength;
             RenderSettings.ambientLight=new Color(.095f,.126f,.19f)*((.55f+.09f*P.brightness)*strength);
-            RenderSettings.fogStartDistance=Mathf.Lerp(1.8f,3.1f,indoors);
-            RenderSettings.fogEndDistance=Mathf.Lerp(8.5f,13.5f,indoors);
-            if(GameGraphics.Lightweight)view.farClipPlane=RenderSettings.fogEndDistance+.55f;
+            int rank=Campaign?DifficultyStats.Rank(PrototypeScreen.modeId):0;
+            float limit=GameGraphics.Lightweight?14f:17f;
+            RenderSettings.fogStartDistance=Mathf.Lerp(2.35f-.48f*rank,3.35f-.35f*rank,indoors)+beam*.42f;
+            float end=Mathf.Lerp(9.6f-rank*1.1f,13.45f-rank*.72f,indoors)+beam*1.05f;
+            RenderSettings.fogEndDistance=Mathf.Min(limit-.35f,end);
+            view.farClipPlane=Mathf.Min(limit,RenderSettings.fogEndDistance+.55f);
         }
 
         float Drain=>DifficultyStats.Drain(PrototypeScreen.modeId);
         void UpdateBattery()
         {
             map.Glint(view);
-            if(torch.enabled && phase==Phase.Play)
+            if(torch.enabled && Drain>0 && (phase==Phase.Play || phase==Phase.Hide))
             {
                 map.Charge=Mathf.Max(0,map.Charge-Time.deltaTime*Drain/DifficultyStats.BatterySeconds);
                 if(map.Charge<=0){torch.enabled=false;Say(T("Фонарь разряжен","Battery empty"));}

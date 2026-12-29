@@ -231,14 +231,29 @@ namespace EscapeFromSahur
             if(id==17)
             {
                 hutFloor=TimberFloor(site,new Vector3(0,.08f,.007f),1.54f,2.09f,7);
-                CeilingFixture(site,new Vector3(0,2.56f,.18f),3.25f,1.65f);
+                HangingBulb(site,new Vector3(0,2.56f,.1f),2.16f,3.6f,4.1f);
             }
             Transform panel=null,handles=null;
+            Material hutTimber=null;
             foreach(var part in Read(id))
             {
                 bool movable=part.leaf is 1 or 3 || id==16 && part.leaf==4;
                 var t=Node(movable?"Дверь "+part.leaf:part.mat.name,site);
-                Visual(t,part.mesh,part.mat);
+                var surface=part.mat;
+                if(id==17 && surface==Surface("17_0"))
+                {
+                    // The single-sided timber has outward normals even on its interior.
+                    if(!hutTimber)
+                    {
+                        hutTimber=new Material(surface);
+                        owned.Add(hutTimber);
+                        hutTimber.EnableKeyword("_EMISSION");
+                        hutTimber.SetTexture("_EmissionMap",surface.GetTexture("_BaseMap"));
+                        hutTimber.SetColor("_EmissionColor",new Color(.23f,.18f,.13f));
+                    }
+                    surface=hutTimber;
+                }
+                Visual(t,part.mesh,surface);
                 if(id==9 || id==17)
                 {
                     if(movable) panel=t;
@@ -626,8 +641,20 @@ namespace EscapeFromSahur
             Well();
             Place(17,"Уличный туалет",new Vector3(-13,0,11.5f),155);
             var hut=yard.Find("Уличный туалет");
-            MetalCabinet(yard.InverseTransformPoint(hut.TransformPoint(-.48f,.084f,.18f)),245,.84f,false,inHut:true);
+            hutShelf=Node("Полка туалета",hut,new Vector3(0,1.52f,-.825f));
+            Block(hutShelf,Vector3.zero,new Vector3(1.28f,.04f,.39f),Surface("21_22"));
+            if(physics)Box(hutShelf,Vector3.zero,new Vector3(1.28f,.04f,.39f));
             PlaceWardrobe(brickBuilding+new Vector3(-4.48f,WorkshopDeck+.004f,0),90);
+            if(playing && PrototypeScreen.modeId is ("hard" or "nightmare"))
+            {
+                PlaceWardrobe(cottage+new Vector3(4.16f,Down,-5.85f),-90);
+                PlaceWardrobe(new Vector3(LeftFence+.36f,.02f,-1),90);
+                if(PrototypeScreen.modeId=="nightmare")
+                {
+                    PlaceWardrobe(new Vector3(8,.02f,Entrance+.4f),0);
+                    PlaceWardrobe(new Vector3(-7,.02f,Back-.4f),180);
+                }
+            }
             yield return null;
             MarshPlants();
             ScatterLitter();

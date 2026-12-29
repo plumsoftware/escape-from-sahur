@@ -24,6 +24,7 @@ namespace EscapeFromSahur
         public int revision,shards=300,xp,games,rankedGames,wins,exits,skin,gift,day,lastGift;
         public bool english,configured,subtitles=true,flashes=true,invert,left,large,eco,motion=true;
         public bool showFps;
+        public bool survivalGuideRead;
         public int graphicsMode;
         public int volume=8,sensitivity=5,brightness=5,alpha=8;
         public int music=7,effects=9,threat=4;

@@ -66,7 +66,7 @@ namespace EscapeFromSahur
 
         Transform kitchenRoot;
         HingeJoint fridgeDoor,freezerDoor,coldDoor;
-        Transform coldShelf;
+        Transform coldShelf,hutShelf;
 
         static void FridgeCase(Transform body)
         {
@@ -291,6 +291,13 @@ namespace EscapeFromSahur
         {
             if(Exploring)StockFridgeWithKeyOrBattery();
             var rng=new System.Random(Exploring?Random.Range(1,10000000):run.seed ^ 12347);
+            var hutPoint=new Vector3(0,.046f,.075f);
+            if(LootSpace(hutShelf.TransformPoint(hutPoint)) && rng.Next(3)!=0)
+            {
+                lootSites.Add(hutShelf.TransformPoint(hutPoint));
+                if(Exploring || !run.cells.Contains(-4))
+                    FillTray(new Drawer{id=-4,itemPoint=hutPoint},hutShelf,true);
+            }
             foreach(var tray in trays)
             {
                 bool stock=rng.Next(3)==0;

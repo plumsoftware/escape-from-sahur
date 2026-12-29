@@ -189,11 +189,7 @@ namespace EscapeFromSahur
             // Face the double doors. The entire group is in the room beyond the hall.
             var play=Node("Комната с клетками",home,CageRow,180);
             cageDecor=Node("Фигурки и шарики",play);
-            var nightlight=Node("Свет над клетками",play,new Vector3(0,2.38f,-.8f)).gameObject.AddComponent<Light>();
-            nightlight.type=LightType.Point;
-            nightlight.range=3.45f;
-            nightlight.color=new Color(.64f,.78f,1);
-            nightlight.intensity=.93f*HouseLight;
+            HangingBulb(play,new Vector3(0,4.758f-Down,-.86f),2.79f,4.8f,2.7f);
             var wire=Finish(new Color(.23f,.18f,.12f));
             for(int i=0;i<3;i++)
             {

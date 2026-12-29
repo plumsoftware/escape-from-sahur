@@ -18,10 +18,16 @@ namespace EscapeFromSahur
             public Vector3 itemPoint;
             public float progress;
             public float travel=.33f;
-            public void Toggle()=>open=!open;
         }
 
         readonly Dictionary<Rigidbody,Drawer> drawers=new();
+        readonly List<Drawer> movingDrawers=new();
+        internal void SetDrawer(Drawer drawer,bool open)
+        {
+            if(drawer.open==open)return;
+            drawer.open=open;
+            if(!movingDrawers.Contains(drawer))movingDrawers.Add(drawer);
+        }
 
         internal Drawer FindDrawer(Collider hit,Vector3 point)
         {
@@ -45,15 +51,16 @@ namespace EscapeFromSahur
                 bool visible=Mathf.Abs(coldDoor.angle)>25f;
                 if(coldShelf.gameObject.activeSelf!=visible)coldShelf.gameObject.SetActive(visible);
             }
-            foreach(var drawer in drawers.Values)
+            for(int i=movingDrawers.Count-1;i>=0;i--)
             {
+                var drawer=movingDrawers[i];
                 float end=drawer.open?1:0;
-                if(drawer.progress==end) continue;
                 drawer.progress=Mathf.MoveTowards(drawer.progress,end,Time.fixedDeltaTime/.46f);
                 float distance=Mathf.SmoothStep(0,drawer.travel,drawer.progress);
                 if(drawer.contents && !drawer.taken && drawer.contents.gameObject.activeSelf!=(drawer.progress>.68f))
                     drawer.contents.gameObject.SetActive(drawer.progress>.68f);
                 drawer.body.MovePosition(drawer.body.transform.parent.TransformPoint(0,0,-distance));
+                if(drawer.progress==end)movingDrawers.RemoveAt(i);
             }
         }
 

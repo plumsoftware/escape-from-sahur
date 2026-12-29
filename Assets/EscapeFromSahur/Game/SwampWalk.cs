@@ -158,10 +158,16 @@ namespace EscapeFromSahur
             var closet=map.tutorialCloset;
             Transform trap=null,preview=null;
             RenderTexture buffer=null;
+            bool restoreView=view.enabled;
             try
             {
                 camera.CopyFrom(view);
                 camera.enabled=false;
+                // The loading overlay stays on screen while the guide renders offscreen.
+                view.enabled=false;
+                var data=camera.GetUniversalAdditionalCameraData();
+                data.requiresColorTexture=false;
+                data.requiresDepthTexture=false;
                 camera.depth=view.depth-1;
                 camera.allowHDR=camera.allowMSAA=false;
                 camera.nearClipPlane=.035f;
@@ -295,6 +301,7 @@ namespace EscapeFromSahur
             }
             finally
             {
+                if(view)view.enabled=restoreView;
                 rig.SetActive(false);
                 map.UpdateRoomLights(view.transform.position,true);
                 camera.targetTexture=null;
@@ -956,7 +963,7 @@ namespace EscapeFromSahur
             }
             if(drawer!=null && use && (!Campaign || phase==Phase.Play))
             {
-                drawer.Toggle();
+                map.SetDrawer(drawer,!drawer.open);
                 SoundStage.Play(drawer.open?"World.door_open":"World.door_close",hit.point);
                 if(hunter)hunter.Hear(hit.point,3);
                 return;

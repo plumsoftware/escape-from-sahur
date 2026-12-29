@@ -154,7 +154,7 @@ namespace EscapeFromSahur
             if(models.TryGetValue(id,out var cached)) return cached;
             var result=models[id]=new();
             var materials=new Dictionary<int,Material>();
-            var lite=compactModels && id is 18 or 25 or 33 or 46 or 47 or 60 or 61 or 62 or 63 or 64;
+            var lite=compactModels && id is 18 or 25 or 33 or 46 or 47 or 60 or 61 or 62 or 63 or 64 or 72 or 73;
             var asset=lite?Resources.Load<TextAsset>("Swamp/"+id+"_lite"):null;
             if(!asset)asset=Resources.Load<TextAsset>("Swamp/"+id);
             using var stream=new MemoryStream(asset.bytes);
@@ -175,6 +175,9 @@ namespace EscapeFromSahur
                 mesh.RecalculateNormals();
                 if(!materials.TryGetValue(key/10,out var mat)) materials[key/10]=mat=Surface((id==28?5:id)+"_"+key/10);
                 if(mat.IsKeywordEnabled("_NORMALMAP"))mesh.RecalculateTangents();
+                // These props use separate primitive colliders and no CPU mesh deformation.
+                // Upload here also covers the clock first loaded after the map is built.
+                if(physics && id is >=69 and <=73)mesh.UploadMeshData(true);
                 owned.Add(mesh);
                 result.Add((mesh,mat,key%10));
             }
@@ -194,7 +197,8 @@ namespace EscapeFromSahur
         void BatchBlocks(Transform root,Material material)
         {
             if(!physics)return;
-            var cube=Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            if(!cubeMesh)cubeMesh=Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            var cube=cubeMesh;
             if(!cube || !cube.isReadable)return;
             pieces.Clear();
             pieceRenderers.Clear();
@@ -773,6 +777,7 @@ namespace EscapeFromSahur
             tutorialCloset=null;
             wardrobes.Clear();
             drawers.Clear();
+            movingDrawers.Clear();
             storage.Clear();
             trays.Clear();
             lootSites.Clear();
@@ -783,6 +788,8 @@ namespace EscapeFromSahur
             looseDoors.Clear();
             cabinetItems.Clear();
             glints.Clear();
+            highlightedMaterials.Clear();
+            cubeMesh=null;
             sparklingItems.Clear();
             sparkleMesh=null;
             sparkleMaterial=null;

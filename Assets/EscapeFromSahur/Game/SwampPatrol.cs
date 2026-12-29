@@ -283,9 +283,10 @@ namespace EscapeFromSahur
         bool DoorAcross(Vector3 feet,Vector3 delta)
         {
             delta=Vector3.ProjectOnPlane(delta,Vector3.up);
-            float length=Mathf.Min(delta.magnitude,.58f);
-            if(length<.001f)return false;
-            var direction=delta.normalized;
+            float distance=delta.magnitude;
+            if(distance<.001f)return false;
+            float length=Mathf.Min(distance,.58f);
+            var direction=delta/distance;
             var origin=feet+Vector3.up;
             bool blocked=false;
             foreach(var d in doors)
@@ -295,10 +296,12 @@ namespace EscapeFromSahur
                 var nearest=box.ClosestPoint(origin)-origin;
                 if(nearest.sqrMagnitude>1)continue;
                 // Start swinging the door before the next step reaches the leaf.
-                if(d.hinge.spring.targetPosition==0 && box.Raycast(new Ray(origin,direction),out _,1f))
+                // One ray covers the early opening and the shorter movement check.
+                bool ahead=box.Raycast(new Ray(origin,direction),out var hit,1f);
+                if(ahead && d.hinge.spring.targetPosition==0)
                     OpenForSahur(d.hinge,d.body);
                 // Always stop for a direct crossing, even near a nearly open leaf.
-                bool intersects=box.Raycast(new Ray(origin,direction),out _,length);
+                bool intersects=ahead && hit.distance<=length;
                 if(!intersects)
                 {
                     if(Vector3.Dot(nearest,direction)<=0)continue;

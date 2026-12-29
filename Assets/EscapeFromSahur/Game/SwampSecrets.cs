@@ -20,6 +20,7 @@ namespace EscapeFromSahur
             "easy" or "normal"=>1.5125f,"hard"=>.85f,"nightmare"=>.65f,_=>1
         };
         readonly System.Collections.Generic.List<Renderer> glints=new();
+        readonly System.Collections.Generic.Dictionary<(Material,bool),Material> highlightedMaterials=new();
         readonly System.Collections.Generic.List<Transform> sparklingItems=new();
         Mesh sparkleMesh;
         Material sparkleMaterial;
@@ -30,11 +31,16 @@ namespace EscapeFromSahur
             foreach(var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
             {
                 if(!pickup && cell && renderer.transform.IsChildOf(cell.transform))continue;
-                var m=new Material(renderer.sharedMaterial);
-                owned.Add(m);
-                m.EnableKeyword("_EMISSION");
-                var glow=pickup?new Color(.22f,.17f,.095f):new Color(.095f,.074f,.046f);
-                m.SetColor("_EmissionColor",m.GetColor("_EmissionColor")+glow*GlintBoost);
+                var source=renderer.sharedMaterial;
+                if(!highlightedMaterials.TryGetValue((source,pickup),out var m))
+                {
+                    m=new Material(source);
+                    owned.Add(m);
+                    m.EnableKeyword("_EMISSION");
+                    var glow=pickup?new Color(.22f,.17f,.095f):new Color(.095f,.074f,.046f);
+                    m.SetColor(EmissionColor,m.GetColor(EmissionColor)+glow*GlintBoost);
+                    highlightedMaterials.Add((source,pickup),m);
+                }
                 renderer.sharedMaterial=m;
                 glints.Add(renderer);
             }
@@ -56,15 +62,19 @@ namespace EscapeFromSahur
                 sparkleMaterial=Finish(new Color(1,.9f,.62f),3f*GlintBoost);
             }
             var eye=camera.transform;
+            var origin=eye.position;
+            var offset=Vector3.up*.055f+eye.right*.025f;
+            var rotation=eye.rotation;
             foreach(var item in sparklingItems)
             {
                 if(!item || !item.gameObject.activeInHierarchy || hand && item.IsChildOf(hand))continue;
                 if(cell && item==cell.transform && !ChestOpen)continue;
-                var at=item.position+Vector3.up*.055f+eye.right*.025f;
-                float distance=Vector3.Distance(at,eye.position);
-                if(distance>9f)continue;
+                var at=item.position+offset;
+                float squared=(at-origin).sqrMagnitude;
+                if(squared>81)continue;
+                float distance=Mathf.Sqrt(squared);
                 float radius=Mathf.Clamp(distance*.012f,.026f,.065f)*pulse*3.75f;
-                var pose=Matrix4x4.TRS(at,eye.rotation,Vector3.one*radius);
+                var pose=Matrix4x4.TRS(at,rotation,Vector3.one*radius);
                 Graphics.DrawMesh(sparkleMesh,pose,sparkleMaterial,item.gameObject.layer,camera,0,null,
                     UnityEngine.Rendering.ShadowCastingMode.Off,false);
             }

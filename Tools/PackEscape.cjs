@@ -3,6 +3,14 @@ const fs=require('fs'),path=require('path'),read=require('./ReadSwamp.cjs');
 const names=["bolt_cutters","low_poly_hummer","rusty_steel_door_lock","electric_door_key_-_5mb","electric_meter_with_fuse_boxes","electronic_fuse","electronic_car_key","old_chest","old_iron_safe","pulse_taser_project_breakdown","6_3d_number_-_6_six","number_7_3d_number_-_7_seven","labubu_-_farmer","c02db1caf1e84770bbadfd6c5c98ff08","labubu","bird_cage","lock","metal_locker"];
 names.push("battery","bear_trap","metal_shelf_-_5mb","psx_abandoned_house");
 names.push("table_small_table_an_old_little_table","old_alarm_clock");
+const flags=process.argv.slice(3);
+if(!process.argv[2] || process.argv[2].startsWith('--') || flags.length>1 ||
+   (flags.length && !['--alarm','--table','--gazebo','--shelf','--trap','--chest','--locks','--room','--extras'].includes(flags[0])))
+  throw Error('Expected a GLB directory and at most one known model flag (Docs/UPDATE_GUIDE.md)');
+const prop=flags[0]==='--table'?72:flags[0]==='--alarm'?73:null;
+const simplifier=process.env.MESHOPT_SIMPLIFIER;
+if(prop && (!simplifier || !fs.existsSync(simplifier)))
+  throw Error('Set MESHOPT_SIMPLIFIER to meshoptimizer 0.24.0 meshopt_simplifier.js (Docs/UPDATE_GUIDE.md)');
 for(const [i,name] of names.entries()){
   if(process.argv.includes("--alarm") ? i!==23 :
      process.argv.includes("--table") ? i!==22 :
@@ -96,7 +104,9 @@ for(const [i,name] of names.entries()){
   fs.writeFileSync(file,Buffer.concat(chunks));
   if(!fs.existsSync(file+'.meta'))fs.writeFileSync(file+'.meta','fileFormatVersion: 2\nguid: '+require('crypto').randomUUID().replaceAll('-','')+'\n');
 }
-if(!["--gazebo","--table","--alarm"].some(flag=>process.argv.includes(flag)))require('./OptimizeSwamp.cjs')();
+require('./OptimizeSwamp.cjs')();
+if(prop)require('node:child_process').execFileSync(process.execPath,
+  [path.join(__dirname,'PackSwampLod.cjs'),simplifier,String(prop)],{stdio:'inherit'});
 
 // The wooden shell crosses the rear hinges. Clip in game space, preserving UVs.
 function splitChest(mesh){

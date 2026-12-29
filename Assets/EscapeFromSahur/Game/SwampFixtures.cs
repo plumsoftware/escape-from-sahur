@@ -52,11 +52,17 @@ namespace EscapeFromSahur
                 var source=lamp.transform.position;
                 float radius=lamp.range+3f;
                 var delta=source-eye;
-                float distance=delta.magnitude;
+                float squared=delta.sqrMagnitude;
+                if(squared>=radius*radius)
+                {
+                    if(lamp.enabled)lamp.enabled=false;
+                    continue;
+                }
+                float distance=Mathf.Sqrt(squared);
                 // Test both directions for single-sided walls. Furniture is not a partition.
-                bool visible=distance<radius && (distance<.01f ||
+                bool visible=distance<.01f ||
                     WallDistance(eye,delta/distance,distance)>=distance &&
-                    WallDistance(source,-delta/distance,distance)>=distance);
+                    WallDistance(source,-delta/distance,distance)>=distance;
                 if(lamp.enabled!=visible)lamp.enabled=visible;
             }
         }

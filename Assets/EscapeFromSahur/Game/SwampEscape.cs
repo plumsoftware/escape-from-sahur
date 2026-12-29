@@ -102,11 +102,13 @@ namespace EscapeFromSahur
             if(glow>0){m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",color*glow);}
             return m;
         }
+        Mesh cubeMesh;
         Transform Block(Transform parent,Vector3 at,Vector3 size,Material finish)
         {
             var t=Node("Деталь",parent,at);
             t.localScale=size;
-            Visual(t,Resources.GetBuiltinResource<Mesh>("Cube.fbx"),finish);
+            if(!cubeMesh)cubeMesh=Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            Visual(t,cubeMesh,finish);
             return t;
         }
         Transform Model(int id,Transform parent,Vector3 at,float yaw=0)
@@ -335,7 +337,7 @@ namespace EscapeFromSahur
             if(!StockFridgeWithKeyOrBattery())PlaceStorageKey(Gear.Yellow,Gear.Blue);
             PlaceGarageLoot();
             RefreshLocks();
-            if(Nightmare && Done(Gear.Orange) && !Done(Gear.Spare))toolDrawer.open=true;
+            if(Nightmare && Done(Gear.Orange) && !Done(Gear.Spare))SetDrawer(toolDrawer,true);
             if(CanEscape)
                 foreach(var pair in locks)if(pair.Value==Gear.Switch)OpenLeaf(pair.Key);
         }
@@ -545,7 +547,7 @@ namespace EscapeFromSahur
             if(g==Gear.Green && NeedsPin)return Hard?T("Замок открыт","Unlocked"):LockerObjective;
             if(g==Gear.Orange)
             {
-                toolDrawer.open=true;
+                SetDrawer(toolDrawer,true);
                 UpdateDrawerItem();
             }
             if(g==Gear.Switch)

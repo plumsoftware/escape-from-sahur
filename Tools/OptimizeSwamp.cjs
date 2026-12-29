@@ -6,6 +6,8 @@ const tex=root+'SwampTextures/',mats=root+'Resources/Swamp/Materials/';
 const read=file=>fs.readFileSync(file,'utf8');
 
 function limit(id,role){
+  if(id===71)return 256; // The six tiled gazebo maps are already 256 square.
+  if(id===72 || id===73)return role==='Color'?512:256;
   // Keep the house, terrain and full-size characters detailed at close range.
   const large=[8,9,21,29,36,37,41,46].includes(id);
   const small=[30,31,32,33,39,40,45,47,50,51,52,53,55,56,60,61,66,68].includes(id);
@@ -28,7 +30,8 @@ function android(meta,size){
   return meta.replace(block,(_,entries)=>{
     const platforms=entries.split(/\r?\n(?=  - serializedVersion:)/).filter(Boolean);
     const index=platforms.findIndex(s=>s.includes('buildTarget: Android'));
-    if(index>=0)platforms[index]=platforms[index].replace(/maxTextureSize: \d+/,'maxTextureSize: '+size);
+    if(index>=0)platforms[index]=platforms[index].replace(/maxTextureSize: \d+/,'maxTextureSize: '+size)
+      .replace(/overridden: 0/,'overridden: 1');
     else platforms.push(settings.replaceAll('\n',nl));
     if(!platforms.some(s=>s.includes('buildTarget: DefaultTexturePlatform'))){
       const max=meta.match(/^  maxTextureSize: (\d+)/m)[1];

@@ -3,7 +3,10 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const opt=require(path.resolve(process.argv[2]));
 const root=path.join(__dirname,'../Assets/EscapeFromSahur/Resources/Swamp');
-const ratios={18:.045,25:.18,33:.04,46:.22,47:.2,60:.08,61:.08,62:.065,63:.22,64:.08};
+const ratios={18:.045,25:.18,33:.04,46:.22,47:.2,60:.08,61:.08,62:.065,63:.22,64:.08,72:.35,73:.38};
+// Optional IDs allow updating a prop without rewriting the actor and other models.
+const selected=new Set(process.argv.slice(3));
+for(const id of selected)if(!Object.hasOwn(ratios,id))throw Error('Unknown LOD ID '+id);
 
 // The untextured 14 cm bulb has disconnected interior filaments. Use a closed
 // ten-sided silhouette instead of trying to collapse thousands of loose parts.
@@ -65,8 +68,9 @@ function actor(){
 
 async function pack(){
   await opt.ready;
-  actor();
+  if(!selected.size)actor();
   for(const [id,ratio] of Object.entries(ratios)){
+    if(selected.size && !selected.has(id))continue;
     const source=fs.readFileSync(path.join(root,id+'.bytes')),chunks=[];
     let before=0,after=0;
     for(let offset=0;offset<source.length;){

@@ -211,10 +211,9 @@ namespace EscapeFromSahur
             }
             error=true;
             ShowError(T("НЕ УДАЛОСЬ ОТКРЫТЬ СЦЕНУ","UNABLE TO OPEN THE SCENE"));
-            var close=Button(footer,T("Вернуться","Go back"),()=>{
+            BackButton(footer.parent,()=>{
                 failed?.Invoke();Destroy(this);
-            },135,100,350,78,true);
-            close.transform.SetAsLastSibling();
+            },inset:true);
         }
         void Update()
         {

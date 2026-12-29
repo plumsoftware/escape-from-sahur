@@ -239,8 +239,8 @@ namespace EscapeFromSahur
         void DrawTrap()
         {
             ActionKey(Control(Keys[0].box),GlyphIds[0],"",false);
-            var dark=new Color(.055f,.025f,.019f,.92f);
-            var accent=LookingDown?MenuVisuals.CoinGold:MenuVisuals.Gold;
+            var dark=MenuVisuals.WithAlpha(MenuVisuals.Surface,.92f);
+            var accent=LookingDown?MenuVisuals.Paper:MenuVisuals.Gold;
             GUI.color=dark;
             GUI.DrawTexture(new Rect(550,426,180,180),MenuVisuals.Disc.texture);
             GUI.color=Color.white;
@@ -251,7 +251,7 @@ namespace EscapeFromSahur
             {
                 GUI.matrix=center*Matrix4x4.Rotate(Quaternion.Euler(0,0,i*(360f/segments)));
                 float fraction=Mathf.Clamp01(releaseProgress*segments-i);
-                Fill(new Rect(-4,-82,8,16),Color.Lerp(new Color(.35f,.25f,.2f),accent,fraction));
+                Fill(new Rect(-4,-82,8,16),Color.Lerp(MenuVisuals.Edge,accent,fraction));
             }
             GUI.matrix=old;
             Letter(new Rect(579,483,122,66),TrapPercent[Mathf.FloorToInt(releaseProgress*100)],40,MenuVisuals.Paper);

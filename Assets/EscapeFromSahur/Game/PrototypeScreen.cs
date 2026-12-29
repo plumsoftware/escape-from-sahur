@@ -110,12 +110,12 @@ namespace EscapeFromSahur
             float position=activeList && page==renderedPage && tab==renderedTab?activeList.verticalNormalizedPosition:1;
             activeList=null;renderedPage=page;renderedTab=tab;
             if(screen) {screen.gameObject.SetActive(false);Destroy(screen.gameObject);}
-            screen=Node(safe,"Screen "+page); Stretch(screen,42,24,42,22);
+            screen=Node(safe,"Screen "+page); Stretch(screen,InsetX,InsetY,InsetX,22);
             fade=screen.gameObject.AddComponent<CanvasGroup>(); fade.alpha=.2f;
-            float w=Width-84,h=Height-46;
+            float w=Width-2*InsetX,h=Height-InsetY-22;
             if(page==Page.Home) { Home(w,h); return; }
             var shade=Node(screen,"Scrim");Stretch(shade,-180,-160,-180,-160);
-            Paint(shade,new Color(.01f,.012f,.014f,.86f));
+            Paint(shade,Scrim);
             BackButton(screen,Back);
             if(page==Page.SaveChoice)
             {
@@ -165,7 +165,7 @@ namespace EscapeFromSahur
         string Balance()=>T("Монеты  ","Coins  ")+P.shards.ToString("N0");
         void ShowWallet(float x)
         {
-            Paint(At(screen,"Wallet",x,0,420,96),new Color(.045f,.035f,.025f,.94f));
+            Paint(At(screen,"Wallet",x,0,420,96),Surface);
             Coin(screen,x+12,5,86);
             wallet=Text(At(screen,"Balance",x+111,0,294,96),Balance(),46,CoinGold,true);
             wallet.gameObject.AddComponent<Shadow>().effectDistance=new Vector2(2,-3);
@@ -254,7 +254,7 @@ namespace EscapeFromSahur
         {
             CloseDialog();
             dialog=Node(safe,"Modal input blocker"); Stretch(dialog);
-            Paint(dialog,new Color(0,0,0,.78f),null,true);
+            Paint(dialog,Scrim,null,true);
             var card=Node(dialog,"Dialog");
             card.anchorMin=card.anchorMax=card.pivot=Vector2.one*.5f;
             bool simple=description==null;
@@ -302,7 +302,7 @@ namespace EscapeFromSahur
         {
             var r=Node(list,name);
             r.gameObject.AddComponent<LayoutElement>().preferredHeight=height;
-            Paint(r,new Color(.125f,.13f,.145f,.97f));
+            Paint(r,Card);
             Paint(At(r,"Brass spine",0,9,3,height-18),Gold);
             return r;
         }

@@ -1,9 +1,10 @@
 // node Tools/PackEscape.cjs <directory containing the user GLBs>
 const fs=require('fs'),path=require('path'),read=require('./ReadSwamp.cjs');
 const names=["bolt_cutters","low_poly_hummer","rusty_steel_door_lock","electric_door_key_-_5mb","electric_meter_with_fuse_boxes","electronic_fuse","electronic_car_key","old_chest","old_iron_safe","pulse_taser_project_breakdown","6_3d_number_-_6_six","number_7_3d_number_-_7_seven","labubu_-_farmer","c02db1caf1e84770bbadfd6c5c98ff08","labubu","bird_cage","lock","metal_locker"];
-names.push("battery","bear_trap");
+names.push("battery","bear_trap","metal_shelf_-_5mb");
 for(const [i,name] of names.entries()){
-  if(process.argv.includes("--trap") ? i!==19 :
+  if(process.argv.includes("--shelf") ? i!==20 :
+     process.argv.includes("--trap") ? i!==19 :
      process.argv.includes("--chest") ? i!==7 && i!==18 :
      process.argv.includes("--locks") ? i<16 || i>17 :
      process.argv.includes("--room") ? i<10 || i>=16 :
@@ -14,7 +15,8 @@ for(const [i,name] of names.entries()){
     const coords=points.map(v=>v[d]);
     return (coords.reduce((a,b)=>Math.max(a,b))+coords.reduce((a,b)=>Math.min(a,b)))/2;
   });
-  const scale=[.89,.032,.24,.31,.215,.016,2.1,.008,.214,1.58,.44,.44,.29,.55,.92,.008,.019,1,.041,.70][i];
+  const scale=[.89,.032,.24,.31,.215,.016,2.1,.008,.214,1.58,.44,.44,.29,.55,.92,.008,.019,1,.041,.70,1][i];
+  if(i===20)mid[1]=Math.min(...points.map(v=>v[1]));
   if(i===19){
     // Keep the base on the ground and the two jaw joints on their original axes.
     mid[1]=Math.min(...points.map(v=>v[1]));
@@ -25,6 +27,7 @@ for(const [i,name] of names.entries()){
     const p=m.pbrMetallicRoughness??={};
     p.metallicRoughnessTexture=undefined;
     p.roughnessFactor=.68;
+    if(i===20)m.normalTexture=undefined;
     require('./SwampMaterials.cjs')(id,k,m,j,bytes);
   });
   for(const a of all){

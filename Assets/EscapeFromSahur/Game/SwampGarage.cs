@@ -7,6 +7,58 @@ namespace EscapeFromSahur
         AudioSource carAlarm;
         Transform garageCar;
         Vector3 garageApproach;
+        readonly Transform[] garageRacks=new Transform[2];
+
+        void GarageShelves(Transform block)
+        {
+            // Both backs meet the same partition (z = -.06) in the bay next to the car.
+            for(int i=0;i<garageRacks.Length;i++)
+            {
+                var rack=Model(70,block,new Vector3(-1.5f+i*2,.055f,-.336f));
+                garageRacks[i]=rack;
+                if(!physics)continue;
+                // Leave the spaces between boards open for pickup rays.
+                for(int level=0;level<5;level++)
+                    Box(rack,new Vector3(0,.153f+level*.4f,0),new Vector3(1.51f,.05f,.52f));
+                foreach(float x in new[]{-.76f,.76f})
+                    Box(rack,new Vector3(x,1,0),new Vector3(.03f,2,.55f));
+            }
+        }
+
+        static Vector3 RackPoint(System.Random rng,float lift)=>new Vector3(
+            (float)rng.NextDouble()*.24f-.12f,.578f+.4f*rng.Next(3)+lift,-.065f);
+
+        void PlaceGarageLoot()
+        {
+            var rng=new System.Random(run.seed ^ 22179);
+            var spots=new System.Collections.Generic.List<(Transform parent,Vector3 point,string ru,string en)>();
+            foreach(var rack in garageRacks)
+                spots.Add((rack,RackPoint(rng,.022f),"Металлический стеллаж в боксе рядом с машиной",
+                    "Metal rack in the bay next to the car"));
+            spots.Add((yard,new Vector3(19.36f,1.083f,-11.86f),"Полка в крайнем боксе у переднего забора",
+                "Shelf in the end bay nearest the front fence"));
+            if(!Nightmare)
+                spots.Add((yard,new Vector3(19.14f,1.052f,-7.96f),"Стол за машиной","Table behind the car"));
+
+            void PlaceKey(Gear key,Gear needs)
+            {
+                spots.RemoveAll(s=>!LootSpace(s.parent.TransformPoint(s.point)));
+                if(spots.Count==0)
+                {
+                    PlaceStorageKey(key,needs);
+                    return;
+                }
+                int index=rng.Next(spots.Count);
+                var spot=spots[index];
+                spots.RemoveAt(index);
+                Item(key,needs,spot.parent,spot.point,spot.ru,spot.en);
+            }
+            PlaceKey(Gear.Remote,Gear.Yellow);
+            PlaceKey(Hard?Gear.Violet:Gear.Red,Gear.Green);
+            if(Nightmare)PlaceKey(Gear.Orange,Gear.Violet);
+            if(!Nightmare && rng.Next(4)==0)PlaceKey(Gear.Green,Gear.Yellow);
+            else PlaceStorageKey(Gear.Green,Gear.None);
+        }
 
         internal void TryCarAlarm(HingeJoint door,SwampPatrol hunter)
         {
@@ -87,6 +139,7 @@ namespace EscapeFromSahur
             }
 
             GarageCar(block,2.29f);
+            GarageShelves(block);
             // Far bay, with a full partitioned bay between the closet and car.
             PlaceWardrobe(block.localPosition+block.localRotation*new Vector3(-2.16f,.055f,-5.93f),-90);
             var table=Node("Гаражный стол",block,new Vector3(-2.14f,.055f,1.96f),-90);

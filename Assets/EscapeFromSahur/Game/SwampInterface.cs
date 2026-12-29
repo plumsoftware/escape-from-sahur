@@ -119,7 +119,7 @@ namespace EscapeFromSahur
             else if(mouse?.leftButton.wasPressedThisFrame==true)touch=Point(mouse.position.ReadValue());
             if(touch.HasValue)
             {
-                if(Return.Contains(touch.Value)){SetPage(Page.Walk);return;}
+                if(BackPressed(touch.Value)){SetPage(Page.Walk);return;}
                 for(int i=0;i<12;i++)if(Digit(i).Contains(touch.Value))key=i;
             }
             if(key<0)return;
@@ -137,37 +137,28 @@ namespace EscapeFromSahur
 
         void DrawSafe()
         {
-            Panel(Return,T("‹   Назад","‹   Back"));
-            var brass=MenuVisuals.CoinGold;
-            Fill(new Rect(372,22,536,676),new Color(.31f,.25f,.18f));
-            Fill(new Rect(377,27,526,666),MenuVisuals.Surface);
-            Fill(new Rect(402,110,476,117),Color.black);
-            for(int i=0;i<4;i++)
-            {
-                float x=i%2==0?389:880,y=i<2?39:668;
-                GUI.color=Color.gray;
-                GUI.DrawTexture(new Rect(x,y,12,12),MenuVisuals.Disc.texture);
-                Fill(new Rect(x+2,y+5,8,2),MenuVisuals.Ink);
-            }
+            DrawBack();
+            Fill(new Rect(372,22,536,676),MenuVisuals.Surface);
+            Fill(new Rect(372,22,536,5),MenuVisuals.Crimson);
+            Fill(new Rect(402,110,476,117),MenuVisuals.Card);
             bool error=Time.unscaledTime<wrongUntil;
             Letter(new Rect(390,36,500,44),error?T("НЕВЕРНЫЙ КОД","WRONG CODE"):lockerInput?T("ГАРАЖ   /   ШКАФ","GARAGE   /   LOCKER"):T("СЕЙФ   /   КОД","SAFE   /   PIN"),
                 38,error?MenuVisuals.Gold:MenuVisuals.Paper);
-            if(Hints)Letter(new Rect(392,77,496,28),lockerInput?map.LockerObjective:T("Ищите красные цифры на стене","Look for red digits on a wall"),20,brass);
+            if(Hints)Letter(new Rect(392,77,496,28),lockerInput?map.LockerObjective:T("Ищите красные цифры на стене","Look for red digits on a wall"),20,MenuVisuals.Muted);
             for(int i=0;i<4;i++)
             {
                 var slot=new Rect(414+116*i,126,104,90);
                 Fill(slot,MenuVisuals.Ink);
-                Letter(slot,i<entry.Length?entry[i].ToString():"–",56,MenuVisuals.CoinGold);
+                Letter(slot,i<entry.Length?entry[i].ToString():"–",56,i<entry.Length?MenuVisuals.Paper:MenuVisuals.Muted);
                 if(i==entry.Length)Fill(new Rect(slot.x,slot.yMax-4,104,4),MenuVisuals.Gold);
             }
             for(int i=0;i<12;i++)
             {
                 var r=Digit(i);
-                Fill(new Rect(r.x,r.y+4,r.width,r.height),Color.black);
-                Fill(r,i==11?(entry.Length==4?new Color(.13f,.39f,.29f):MenuVisuals.Neutral):
-                    i==9?MenuVisuals.Crimson:new Color(.15f,.17f,.19f));
-                Fill(new Rect(r.x,r.y,r.width,2),i==11?MenuVisuals.Gold:Color.gray);
-                Letter(r,i==9?T("Стереть","Erase"):i==11?T("Открыть","Unlock"):pad[i],i==9 || i==11?25:40,MenuVisuals.Paper);
+                bool disabled=i==11?entry.Length!=4:i==9 && entry.Length==0;
+                Plaque(r,i==11 && !disabled?0:1,disabled?.5f:1);
+                Letter(r,i==9?T("Стереть","Erase"):i==11?T("Открыть","Unlock"):pad[i],
+                    i==9 || i==11?25:40,disabled?MenuVisuals.Muted:MenuVisuals.Paper,false);
             }
         }
 
@@ -184,7 +175,7 @@ namespace EscapeFromSahur
         {
             bool full=!Campaign || PrototypeScreen.modeId=="easy";
             var r=Control(new Rect(14,12,320,full?103:55));
-            Fill(r,new Color(.035f,.055f,.065f,P.alpha*.108f));
+            Fill(r,MenuVisuals.WithAlpha(MenuVisuals.Surface,P.alpha*.1f));
             Fill(new Rect(r.x,r.y,6,r.height),MenuVisuals.Gold);
             if(full)Letter(new Rect(r.x+8,r.y+2,r.width-12,54),SessionLabel,34,MenuVisuals.Paper);
             string stance=crouched?T("Тихий шаг","Sneaking"):T("Ходьба","Walking");
@@ -197,10 +188,10 @@ namespace EscapeFromSahur
             }
             Letter(new Rect(r.x+7,r.y+(full?52:7),r.width-10,40),statusText,24,MenuVisuals.Gold);
             if(!full)return;
-            if(Campaign)Meter(new Rect(r.x+14,r.yMax-9,r.width-28,6),map.Completion,MenuVisuals.CoinGold);
+            if(Campaign)Meter(new Rect(r.x+14,r.yMax-9,r.width-28,6),map.Completion,MenuVisuals.Gold);
             if(Guiding)return;
             var goal=Control(new Rect(350,12,510,103));
-            Fill(goal,new Color(.035f,.055f,.065f,P.alpha*.095f));
+            Fill(goal,MenuVisuals.WithAlpha(MenuVisuals.Surface,P.alpha*.1f));
             Letter(new Rect(goal.x,goal.y+4,goal.width,32),Campaign?T("ЦЕЛЬ","OBJECTIVE"):T("РАЗВЕДКА","EXPLORATION"),21,MenuVisuals.Gold);
             string text=Campaign?map.Goal():T("Исследуйте территорию","Explore the grounds");
             Letter(new Rect(goal.x+6,goal.y+35,goal.width-12,65),text,30,MenuVisuals.Paper);
@@ -210,9 +201,9 @@ namespace EscapeFromSahur
         {
             float d=Mathf.Min(r.width,r.height)-(caption.Length>0?36:4);
             var circle=new Rect(r.center.x-d/2,r.y+1,d,d);
-            GUI.color=active?MenuVisuals.Gold:new Color(.8f,.77f,.7f,P.alpha*.075f);
+            GUI.color=active?MenuVisuals.Gold:MenuVisuals.WithAlpha(MenuVisuals.Muted,P.alpha*.075f);
             GUI.DrawTexture(circle,MenuVisuals.Disc.texture);
-            GUI.color=active?MenuVisuals.Crimson:new Color(.025f,.04f,.05f,P.alpha*.11f);
+            GUI.color=active?MenuVisuals.Crimson:MenuVisuals.WithAlpha(MenuVisuals.Surface,P.alpha*.1f);
             GUI.DrawTexture(new Rect(circle.x+3,circle.y+3,d-6,d-6),MenuVisuals.Disc.texture);
             GUI.color=Color.white;
             var image=new Rect(circle.x+d*.19f,circle.y+d*.19f,d*.62f,d*.62f);

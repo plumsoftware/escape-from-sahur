@@ -11,6 +11,16 @@ namespace EscapeFromSahur
     {
         internal static readonly Color Surface=new Color32(17,18,20,247);
         internal static readonly Color Neutral=new Color32(39,41,44,246);
+        internal static readonly Color Scrim=new Color32(3,4,6,229);
+        internal static readonly Color Card=new Color32(32,33,37,247);
+        internal static readonly Color Edge=new Color32(97,99,99,255);
+        internal static readonly Color AccentEdge=new Color32(219,56,43,255);
+        internal static Color WithAlpha(Color color,float alpha)
+        {
+            color.a=Mathf.Clamp01(alpha);
+            return color;
+        }
+        internal static string ToggleLabel(bool value)=>value?PlayerProfile.T("Включено","On"):PlayerProfile.T("Выключено","Off");
         internal static readonly Color Crimson=new Color32(127,23,25,250);
         internal static readonly Color Ink=new Color32(9,17,22,248);
         internal static readonly Color Paper=new Color32(245,243,239,255);
@@ -47,9 +57,13 @@ namespace EscapeFromSahur
             image.texture=Resources.Load<Texture2D>("MenuArt/Coin");
             image.raycastTarget=false;
         }
-        internal static void BackButton(Transform parent,Action action)
+        internal const int InsetX=42,InsetY=24,BackWidth=262,BackHeight=94,BackIcon=5;
+        internal const int IconLeft=18,IconSize=40,IconTextLeft=64,TextPad=22,TextTop=7,EdgeHeight=3;
+        internal static string BackLabel=>PlayerProfile.T("Назад","Back");
+        internal static int ButtonSize(float height)=>height>=115?48:height>=80?38:32;
+        internal static void BackButton(Transform parent,Action action,bool inset=false)
         {
-            Button(parent,PlayerProfile.T("Назад","Back"),action,0,0,262,94,false,5);
+            Button(parent,BackLabel,action,inset?InsetX:0,inset?InsetY:0,BackWidth,BackHeight,false,BackIcon);
         }
         static readonly Dictionary<int,Sprite> sprites=new();
         static Texture2D ui,inventory;
@@ -132,7 +146,7 @@ namespace EscapeFromSahur
         {
             var r=At(parent,"Button "+caption,x,y,w,h);
             var image=Paint(r,primary?Crimson:Neutral,null,true);
-            Paint(At(r,"Edge",0,h-3,w,3),primary?new Color(.86f,.22f,.17f):new Color(.38f,.39f,.39f));
+            Paint(At(r,"Edge",0,h-EdgeHeight,w,EdgeHeight),primary?AccentEdge:Edge);
             var b=r.gameObject.AddComponent<Button>();
             b.targetGraphic=image;
             var colors=b.colors;
@@ -141,11 +155,11 @@ namespace EscapeFromSahur
             colors.fadeDuration=.12f; b.colors=colors; b.interactable=enabled;
             b.onClick.AddListener(()=>{SoundStage.Play("UI.press"); action?.Invoke();});
             var label=Text(r,caption,primary?30:24,null,true,TextAnchor.MiddleCenter);
-            Stretch(label.rectTransform,icon<0?22:64,7,22,7);
-            if(icon>=0) Icon(r,icon,caption.Length==0?(w-40)/2:18,(h-40)/2,40);
+            Stretch(label.rectTransform,icon<0?TextPad:IconTextLeft,TextTop,TextPad,TextTop);
+            if(icon>=0) Icon(r,icon,caption.Length==0?(w-IconSize)/2:IconLeft,(h-IconSize)/2,IconSize);
             label.resizeTextForBestFit=true;
             label.resizeTextMinSize=17;
-            label.resizeTextMaxSize=h>=115?48:h>=80?38:32;
+            label.resizeTextMaxSize=ButtonSize(h);
             label.fontSize=label.resizeTextMaxSize;
             r.gameObject.AddComponent<MenuButtonMotion>();
             return b;

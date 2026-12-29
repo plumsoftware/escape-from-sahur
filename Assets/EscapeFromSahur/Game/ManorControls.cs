@@ -10,10 +10,8 @@ namespace EscapeFromSahur
     {
         int pausePage;
         bool notesOpen;
-        static Rect PauseReturn=>new Rect(24-Mathf.Max(0,Area.width/Scale*.5f-640),14,250,88);
         static Rect Side(int i)=>new Rect(54+i*396,324,380,112);
-        static readonly Rect JournalTab=new(26,42,270,99);
-        static Rect Option(int i)=>new Rect(102+(i%2)*548,120+(i/2)*111,528,96);
+        static readonly Rect RadioSend=new(375,561,530,116);
         float notesOffset;
         bool ReadingNotes=>paused?pausePage==1:journal && notesOpen;
         static readonly Rect NotesArea=new(310,28,916,486);
@@ -189,7 +187,7 @@ namespace EscapeFromSahur
             {
                 if(paused && pausePage!=0)
                 {
-                    if(PauseReturn.Contains(p)) { pausePage=0; return; }
+                    if(BackPressed(p)) { pausePage=0; return; }
                     if(pausePage==3 && Main.Contains(p))
                     {
                         started=false;
@@ -220,7 +218,8 @@ namespace EscapeFromSahur
                 }
                 return;
             }
-            if(journal && JournalTab.Contains(p)) { notesOpen=!notesOpen; return; }
+            if(BackPressed(p)) { tuning=journal=notesOpen=false; CursorMode(); return; }
+            if(journal && Back.Contains(p)) { notesOpen=!notesOpen; return; }
             if(journal && Main.Contains(p)) { waterGoal=!waterGoal; notesOpen=false; Checkpoint(); return; }
             if(tuning)
             {
@@ -229,7 +228,7 @@ namespace EscapeFromSahur
                     if(Digit(i,true).Contains(p)) digits[i]=(digits[i]+1)%10;
                     if(Digit(i,false).Contains(p)) digits[i]=(digits[i]+9)%10;
                 }
-                if(Main.Contains(p))
+                if(RadioSend.Contains(p))
                 {
                     if(digits[0]*100+digits[1]*10+digits[2]!=frequency)
                     { focus.Emit(9); SoundStage.Play("World.code_error",focus.transform.position); Say("Помехи • проверьте частоту"); return; }
@@ -243,7 +242,6 @@ namespace EscapeFromSahur
                     CursorMode();
                 }
             }
-            if(Back.Contains(p)) { tuning=journal=notesOpen=false; CursorMode(); }
         }
 
         string Location()
@@ -296,7 +294,7 @@ namespace EscapeFromSahur
         {
             if(rect.width==1280 && rect.height==720)
             {
-                GUI.color=new Color(.01f,.018f,.024f,.85f);
+                GUI.color=MenuVisuals.Scrim;
                 GUI.DrawTexture(new Rect(-1280,-720,3840,2160),Texture2D.whiteTexture);
                 GUI.color=Color.white;
                 Meter(new Rect(98,533,1084,3),1,MenuVisuals.Crimson);
@@ -313,7 +311,7 @@ namespace EscapeFromSahur
                 if(text.Length>0) Letter(rect,text,size,size>34?MenuVisuals.Gold:MenuVisuals.Paper);
                 return;
             }
-            if(Menu) size=Mathf.Max(size,rect.height>=99?38:29);
+            if(Menu) size=Mathf.Max(size,Mathf.RoundToInt(MenuVisuals.ButtonSize(rect.height/.8f)*.8f));
             Plaque(rect,accent?0:1,Menu?1:P.alpha*.1f);
             Letter(new Rect(rect.x+9,rect.y,rect.width-18,rect.height),text,size,MenuVisuals.Paper);
         }
@@ -334,19 +332,14 @@ namespace EscapeFromSahur
                     if(pausePage==2)
                     {
                         Letter(new Rect(100,14,1080,81),T("НАСТРОЙКИ","SETTINGS"),48,MenuVisuals.Paper);
-                        string State(bool b)=>b?" +":" −";
-                        string[] options={"RU / EN",T("Громкость ","Volume ")+P.volume,T("Вспышки","Flashes")+State(P.flashes),
-                            T("Субтитры","Subtitles")+State(P.subtitles),T("Левша","Left handed")+State(P.left),
-                            T("Крупные кнопки","Large buttons")+State(P.large),T("Чувствительность ","Sensitivity ")+P.sensitivity,
-                            T("Инверсия","Invert Y")+State(P.invert)};
-                        for(int i=0;i<8;i++) Panel(Option(i),options[i],30);
+                        DrawOptions(false);
                     }
                     if(pausePage==3)
                     {
                         Panel(new Rect(240,175,800,230),T("Начать заново? Наград и возврата припасов не будет.","Restart? No rewards or supply refunds."),29);
                         Panel(Main,T("Заново","Restart"),27,true);
                     }
-                    Panel(PauseReturn,T("‹   Назад","‹   Back"),36);
+                    DrawBack();
                 }
                 else if(paused || won || lost)
                 {
@@ -376,12 +369,12 @@ namespace EscapeFromSahur
                         Panel(new Rect(410+i*160,303,140,86),digits[i].ToString(),48);
                         Panel(Digit(i,false),"−",42,true);
                     }
-                    Panel(Main,"Передать сигнал",29,true);
-                    Panel(Back,"Отойти");
+                    Panel(RadioSend,"Передать сигнал",29,true);
+                    DrawBack();
                 }
                 else
                 {
-                    Panel(JournalTab,notesOpen?T("Цели","Objectives"):T("Записки","Notes"));
+                    DrawBack();
                     if(notesOpen) Notebook();
                     else Panel(new Rect(318,38,922,465),waterGoal?
                         $"ВОДОСБРОС\n\nB4   Рукоять • {(handle?"установлена":"найти")}\nНасос • {turns*25}%   Осушение • {Mathf.CeilToInt(drain)} с\nB6   Прижимы • {bolts}/2\nРешётка • {(grate?"открыта":"закрыта")}\n\nЛестницы   U2 ↔ G2     G5 ↔ B5":
@@ -392,7 +385,7 @@ namespace EscapeFromSahur
                         "G6   Причал   "+(called?"лодка вызвана":"нет сигнала")+"\n\n"+
                         "Лестницы   U2 ↔ G2     G5 ↔ B5",29);
                     Panel(Main,waterGoal?"Цель • лодка":"Цель • водосброс",26,true);
-                    Panel(Back,"Закрыть",32);
+                    Panel(Back,notesOpen?T("Цели","Objectives"):T("Записки","Notes"));
                 }
             }
             else if(caught>0)

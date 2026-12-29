@@ -119,6 +119,7 @@ namespace EscapeFromSahur
             openingChest=false;
             cell=null;
 
+            if(battery)lootSites.Add(trunk.position);
             if(battery && !looted)
             {
                 var pack=Model(68,trunk,new Vector3(0,.055f,0));

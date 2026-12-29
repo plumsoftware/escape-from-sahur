@@ -168,6 +168,8 @@ namespace EscapeFromSahur
         void Item(Gear g,Gear needs,Transform parent,Vector3 at,string ru,string en)
         {
             var t=Node(g.ToString(),parent,at);
+            // Reserve the original site even when a previous night moved the item.
+            lootSites.Add(t.position);
             gearModels.Add(g,t);
             requires.Add(g,needs);
             clues.Add(g,new[]{ru,en});
@@ -197,31 +199,15 @@ namespace EscapeFromSahur
             var rack=Node("Полка инструментов",yard,brickBuilding+new Vector3(-2.87f,1.01f,-1.625f));
             Block(rack,Vector3.zero,new Vector3(1.86f,.08f,.48f),wood);
             Box(rack,Vector3.zero,new Vector3(1.86f,.08f,.48f));
-            float hammerSide=rng.Next(2)==0?1f:-1f;
-            // Keep four random draws so other seeded loot stays in place on reload.
-            float depth=Offset(.04f),hammerX=hammerSide*.46f+Offset(.07f),keyX=-hammerSide*.46f+Offset(.07f);
-            void Tool(Gear g,float x)=>Item(g,Gear.Blue,rack,new Vector3(x,.061f,depth),
+            Item(Gear.Hammer,Gear.Blue,rack,new Vector3(Offset(.49f),.061f,Offset(.04f)),
                 "Полка напротив верстака","Shelf opposite the workbench");
-            Tool(Gear.Hammer,hammerX);
-            if(!StockFridgeWithKeyOrBattery())Tool(Gear.Yellow,keyX);
             var hooks=Node("Полка для ключей",yard,new Vector3(19.36f,1.02f,-11.86f),-90);
             Block(hooks,Vector3.zero,new Vector3(1.68f,.08f,.4f),wood);
             Box(hooks,Vector3.zero,new Vector3(1.68f,.08f,.4f));
-            void GarageKey(Gear key,bool onDesk,float offset)
-            {
-                var spot=onDesk?new Vector3(19.14f,1.07f,-7.96f):hooks.localPosition+Vector3.up*.09f;
-                Item(key,Gear.Yellow,yard,spot+Vector3.forward*offset,
-                    onDesk?"Стол за машиной":"Полка в крайнем боксе у переднего забора",
-                    onDesk?"Garage table behind the car":"Shelf in the end bay nearest the front fence");
-            }
-            bool remoteOnDesk=rng.Next(2)==0;
-            GarageKey(Gear.Remote,remoteOnDesk,Offset(.68f));
             Item(Gear.Fuse,Gear.Remote,garageCar,new Vector3(-.08f,.371f,.49f),
                 "Переднее правое сиденье машины","Front right seat of the car");
 
             int location=rng.Next(3);
-            float greenOffset=Offset(.37f);
-            if(!PlaceStorageKey())GarageKey(Gear.Green,!remoteOnDesk,greenOffset);
             Vector3[] sites={new(RightFence-.42f,0,9),new(-13,0,Back-.42f),new(9,0,Back-.42f)};
             panelHint=location==0?T("У забора за гаражом","Fence beyond garage"):
                 location==1?T("Задний забор за будкой","Back fence beyond outhouse"):T("Задний забор за колодцем","Back fence beyond well");
@@ -263,12 +249,8 @@ namespace EscapeFromSahur
             Item(Gear.Cutters,Gear.Green,locker,new Vector3(Offset(.045f),upper?1.34f:.84f,.115f),
                 upper?"Верхняя полка зелёного шкафа":"Нижняя полка зелёного шкафа",
                 upper?"Green cabinet, upper shelf":"Green cabinet, lower shelf");
-            var otherShelf=new Vector3(Offset(.29f),upper?.772f:1.272f,.115f);
-            string shelfRu=upper?"Нижняя полка зелёного шкафа":"Верхняя полка зелёного шкафа";
-            string shelfEn=upper?"Green cabinet, lower shelf":"Green cabinet, upper shelf";
             if(Hard)
             {
-                Item(Gear.Violet,Gear.Green,locker,otherShelf,shelfRu,shelfEn);
                 var hut=yard.Find("Уличный туалет");
                 var shelf=Node("Тайник",hut,new Vector3(0,1.49f,-.825f));
                 Block(shelf,Vector3.zero,new Vector3(1.35f,.04f,.48f),wood);
@@ -276,7 +258,6 @@ namespace EscapeFromSahur
                 Item(Gear.Red,Gear.Violet,shelf,new Vector3((.32f+Offset(.12f))*sign,.039f,.1f),"Полка в уличной будке","Outhouse shelf");
                 if(Nightmare)
                 {
-                    Item(Gear.Orange,Gear.Violet,shelf,new Vector3(-(.32f+Offset(.12f))*sign,.039f,.1f),"Полка в уличной будке","Outhouse shelf");
                     var badge=Tinted(66,drawerRoot,new Vector3(-.51f,.896f,-.373f),colors[Gear.Orange],.48f);
                     badge.localRotation=Quaternion.identity;
                     seals[Gear.Orange]=badge.gameObject;
@@ -284,7 +265,6 @@ namespace EscapeFromSahur
                         "Выдвижной ящик стола в гараже","Garage table drawer");
                 }
             }
-            else Item(Gear.Red,Gear.Green,locker,otherShelf,shelfRu,shelfEn);
             foreach(var h in yard.GetComponentsInChildren<HingeJoint>())
             {
                 var place=h.transform.parent;
@@ -312,6 +292,11 @@ namespace EscapeFromSahur
             Highlight(cabinetDoor.transform);
             foreach(var obj in seals.Values)Highlight(obj.transform);
             BuildSecrets();
+            if(lockerPin!=null)
+                foreach(var tray in trays)
+                    if(tray.note)lootSites.Add(TrayPosition(tray));
+            if(!StockFridgeWithKeyOrBattery())PlaceStorageKey(Gear.Yellow,Gear.Blue);
+            PlaceGarageLoot();
             RefreshLocks();
             if(Nightmare && Done(Gear.Orange) && !Done(Gear.Spare))toolDrawer.open=true;
             if(CanEscape)

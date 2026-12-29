@@ -30,9 +30,7 @@ namespace EscapeFromSahur
         Page page;
         bool mobile=>Touchscreen.current!=null;
         static readonly Rect Resume=new(98,561,530,116),Exit=new(652,561,530,116);
-        static Rect Option(int i)=>new Rect(102+(i%2)*548,120+(i/2)*111,528,96);
         static Rect PauseRow(int i)=>new Rect(370,247+i*127,540,105);
-        static readonly Rect Return=new(24,14,250,88);
         int note;
         int previousSleepTimeout;
         void Awake()
@@ -152,7 +150,7 @@ namespace EscapeFromSahur
                 }
                 return;
             }
-            if(Return.Contains(point)) { SetPage(Page.Pause); return; }
+            if(BackPressed(point)) { SetPage(page==Page.Settings?Page.Pause:Page.Walk); return; }
             if(page==Page.Journal)
             {
                 if(Resume.Contains(point) && note>(Campaign?-1:0)) note--;
@@ -570,7 +568,7 @@ namespace EscapeFromSahur
         void DrawMenu()
         {
             float w=Screen.width/Scale,h=Screen.height/Scale;
-            GUI.color=new Color(.01f,.018f,.024f,.91f);
+            GUI.color=MenuVisuals.Scrim;
             GUI.DrawTexture(new Rect(640-w,360-h,w*2,h*2),Texture2D.whiteTexture);
             GUI.color=Color.white;
             if(page==Page.Safe){DrawSafe();return;}
@@ -578,12 +576,13 @@ namespace EscapeFromSahur
             {
                 Letter(new Rect(90,34,1100,110),T("ПАУЗА","PAUSED"),69,MenuVisuals.Paper);
                 Letter(new Rect(130,152,1020,124),SessionLabel,32,MenuVisuals.Muted);
-                Panel(PauseRow(0),T("Продолжить","Resume"),true);
-                Panel(PauseRow(1),T("Настройки","Settings"));
-                Panel(PauseRow(2),T("Главное меню","Main menu"));
+                int size=Mathf.RoundToInt(MenuVisuals.ButtonSize(PauseRow(0).height/.8f)*.8f);
+                Panel(PauseRow(0),T("Продолжить","Resume"),true,size);
+                Panel(PauseRow(1),T("Настройки","Settings"),false,size);
+                Panel(PauseRow(2),T("Главное меню","Main menu"),false,size);
                 return;
             }
-            Panel(Return,T("‹   Назад","‹   Back"));
+            DrawBack();
             if(page==Page.Journal)
             {
                 Letter(new Rect(300,24,680,80),T("ЖУРНАЛ","JOURNAL"),48,MenuVisuals.Paper);
@@ -606,21 +605,7 @@ namespace EscapeFromSahur
                 return;
             }
             Letter(new Rect(300,24,680,80),T("НАСТРОЙКИ","SETTINGS"),48,MenuVisuals.Paper);
-            string State(bool b)=>b?" +":" −";
-            string[] options={"RU / EN",T("Громкость ","Volume ")+P.volume,T("Вспышки","Flashes")+State(P.flashes),
-                T("Субтитры","Subtitles")+State(P.subtitles),T("Левша","Left handed")+State(P.left),
-                T("Крупные кнопки","Large buttons")+State(P.large),T("Чувствительность ","Sensitivity ")+P.sensitivity,
-                T("Инверсия","Invert Y")+State(P.invert),
-                T("Графика • ","Graphics • ")+GameGraphics.Selection,
-                T("Показывать FPS","Show FPS")+State(P.showFps)};
-            for(int i=0;i<options.Length;i++)
-            {
-                var r=Option(i);
-                if(i!=6) { Panel(r,options[i]); continue; }
-                Panel(new Rect(r.x,r.y,90,r.height),"−");
-                Letter(new Rect(r.x+90,r.y,348,r.height),options[i],25,MenuVisuals.Paper);
-                Panel(new Rect(r.x+438,r.y,90,r.height),"+");
-            }
+            DrawOptions(true);
             Letter(new Rect(92,662,1096,45),T("Детализация моделей изменится при следующей загрузке карты.",
                 "Model detail changes the next time the map loads."),21,MenuVisuals.Muted);
         }
@@ -699,8 +684,8 @@ namespace EscapeFromSahur
             pad.x=Mathf.Clamp(pad.x,640-half+StickRadius,640+half-StickRadius);
             pad.y=Mathf.Clamp(pad.y,StickRadius,720-StickRadius);
             float alpha=(dragging?.097f:.072f)*P.alpha;
-            var brass=new Color(.91f,.71f,.44f,alpha);
-            var dark=new Color(.036f,.054f,.062f,alpha);
+            var accent=MenuVisuals.WithAlpha(dragging?MenuVisuals.Gold:MenuVisuals.Muted,alpha);
+            var dark=MenuVisuals.WithAlpha(MenuVisuals.Surface,alpha);
             void Disc(Vector2 p,float radius,Color color)
             {
                 GUI.color=color;
@@ -708,13 +693,13 @@ namespace EscapeFromSahur
                 GUI.color=Color.white;
             }
             Disc(pad,StickRadius,dark);
-            GUI.color=brass;
+            GUI.color=accent;
             GUI.DrawTexture(new Rect(pad.x-128,pad.y-128,256,256),stickTicks);
             GUI.color=Color.white;
             Vector2 thumb=pad+stick;
-            Disc(thumb,46.2f,brass);
+            Disc(thumb,46.2f,accent);
             Disc(thumb,42,dark);
-            Disc(thumb,13,brass);
+            Disc(thumb,13,accent);
         }
 
         (int metres,bool english) shownDistance;
@@ -807,7 +792,7 @@ namespace EscapeFromSahur
             if(P.showFps && page==Page.Walk)
             {
                 var box=Control(new Rect(1140,126,126,42));
-                Fill(box,new Color(.02f,.03f,.04f,.82f));
+                Fill(box,MenuVisuals.WithAlpha(MenuVisuals.Surface,.82f));
                 Letter(box,fpsLabel,23,MenuVisuals.Paper);
             }
             GUI.matrix=old;

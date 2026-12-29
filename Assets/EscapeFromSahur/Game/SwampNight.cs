@@ -396,7 +396,7 @@ namespace EscapeFromSahur
                 if(screen.z<0) p.x=p.x<640?1230:50;
                 p.x=Mathf.Clamp(p.x,50,1230);
                 p.y=Mathf.Clamp(p.y,55,665);
-                GUI.color=new Color(1,.83f,.48f,Pulse);
+                GUI.color=MenuVisuals.WithAlpha(MenuVisuals.Gold,Pulse);
                 for(int i=0;i<60;i++)
                 {
                     float angle=i*Mathf.PI/30;

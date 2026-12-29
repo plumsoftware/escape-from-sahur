@@ -120,8 +120,8 @@ namespace EscapeFromSahur
                 int bit=1<<i;
                 bool chosen=(supplies&bit)!=0;
                 var row=At(viewport,Product(i),i*(width+16),75,width,335);
-                Paint(row,chosen?new Color(.21f,.16f,.1f):new Color(.075f,.115f,.13f));
-                Paint(At(row,"Selection",0,0,width,4),chosen?Gold:Muted);
+                Paint(row,chosen?Neutral:Card);
+                Paint(At(row,"Selection",0,0,width,4),chosen?Gold:Edge);
                 Icon(row,i,(width-134)/2,14,134,true);
                 Text(At(row,"Item",4,148,width-8,46),Product(i),24,Paper,true,TextAnchor.MiddleCenter);
                 Text(At(row,"Stock",4,194,width-8,44),T("В запасе: ","In stock: ")+P.stock[i],21,Muted,false,TextAnchor.MiddleCenter);
@@ -270,7 +270,7 @@ namespace EscapeFromSahur
             void Toggle(string name,bool value,Action<bool> apply)
             {
                 var row=Row(list,name,134);Label(row,name,32,12,w-420,110,35,Paper,true);
-                Button(row,value?T("Включено","On"):T("Выключено","Off"),()=>{apply(!value);P.Apply();P.Save();Render();},
+                Button(row,ToggleLabel(value),()=>{apply(!value);P.Apply();P.Save();Render();},
                     w-355,18,308,98,value);
             }
             void Range(string name,int value,int min,int max,Action<int> apply,string sample=null)

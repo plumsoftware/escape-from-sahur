@@ -1,4 +1,5 @@
 using UnityEngine;
+using UITheme = EscapeFromSahur.MenuVisuals;
 using static EscapeFromSahur.PlayerProfile;
 
 namespace EscapeFromSahur
@@ -37,14 +38,51 @@ namespace EscapeFromSahur
             GUI.color=Color.white;
         }
 
+        // Match the 1600 x 900 menu canvas, including devices with cutouts.
+        static float MenuScale=>Mathf.Min(Screen.width/1600f,Screen.height/900f)/Scale;
+        protected static Rect BackBounds
+        {
+            get
+            {
+                float s=MenuScale;
+                return new Rect(640-Area.width/(2*Scale)+UITheme.InsetX*s,
+                    360-Area.height/(2*Scale)+UITheme.InsetY*s,UITheme.BackWidth*s,UITheme.BackHeight*s);
+            }
+        }
+        protected static bool BackPressed(Vector2 point)
+        {
+            if(!BackBounds.Contains(point))return false;
+            SoundStage.Play("UI.press");
+            return true;
+        }
+        protected void DrawBack()
+        {
+            var box=BackBounds;
+            float s=MenuScale,side=UITheme.IconSize*s;
+            Plaque(box,1,1);
+            var icon=UITheme.Art(UITheme.BackIcon);
+            if(icon)
+            {
+                var uv=icon.rect;
+                var texture=icon.texture;
+                GUI.DrawTextureWithTexCoords(new Rect(box.x+UITheme.IconLeft*s,box.center.y-side/2,side,side),
+                    texture,new Rect(uv.x/texture.width,uv.y/texture.height,uv.width/texture.width,uv.height/texture.height));
+            }
+            Letter(Rect.MinMaxRect(box.x+UITheme.IconTextLeft*s,box.y+UITheme.TextTop*s,
+                box.xMax-UITheme.TextPad*s,box.yMax-UITheme.TextTop*s),UITheme.BackLabel,
+                Mathf.RoundToInt(UITheme.ButtonSize(UITheme.BackHeight)*s),UITheme.Paper,false);
+        }
         protected void Plaque(Rect box,int id,float opacity)
         {
             Color fill=id==0?MenuVisuals.Crimson:MenuVisuals.Neutral;
             fill.a*=opacity;
             GUI.color=fill;
             GUI.DrawTexture(box,Texture2D.whiteTexture);
-            GUI.color=id==0?MenuVisuals.Gold:new Color(.38f,.39f,.39f,opacity);
-            GUI.DrawTexture(new Rect(box.x,box.yMax-3,box.width,3),Texture2D.whiteTexture);
+            var edge=id==0?UITheme.AccentEdge:UITheme.Edge;
+            edge.a*=opacity;
+            GUI.color=edge;
+            float thickness=UITheme.EdgeHeight*.8f;
+            GUI.DrawTexture(new Rect(box.x,box.yMax-thickness,box.width,thickness),Texture2D.whiteTexture);
             GUI.color=Color.white;
         }
         // Moving labels can reuse the same layout. Bound the cache even when
@@ -52,7 +90,7 @@ namespace EscapeFromSahur
         const int LayoutLimit=96;
         readonly System.Collections.Generic.Dictionary<(string,bool,int,float,float),(GUIContent content,int size)> layouts=new(LayoutLimit);
         readonly System.Collections.Generic.Queue<(string,bool,int,float,float)> layoutOrder=new(LayoutLimit);
-        protected void Letter(Rect rect,string text,int size,Color color)
+        protected void Letter(Rect rect,string text,int size,Color color,bool shadow=true)
         {
             style.font=MenuVisuals.Title;
             var key=(text,P.english,size,rect.width,rect.height);
@@ -76,9 +114,50 @@ namespace EscapeFromSahur
             style.fontSize=layout.size;
             style.clipping=TextClipping.Clip;
             style.normal.textColor=Color.black;
-            GUI.Label(new Rect(rect.x+1,rect.y+2,rect.width,rect.height),layout.content,style);
+            if(shadow)GUI.Label(new Rect(rect.x+1,rect.y+2,rect.width,rect.height),layout.content,style);
             style.normal.textColor=color;
             GUI.Label(rect,layout.content,style);
+        }
+        protected static Rect Option(int i)=>new Rect(102+(i%2)*548,120+(i/2)*111,528,96);
+        protected void DrawOptions(bool extended)
+        {
+            void Choice(int i,string name,string value,bool selected=false)
+            {
+                Rect r=Option(i);
+                GUI.color=UITheme.Card;
+                GUI.DrawTexture(r,Texture2D.whiteTexture);
+                GUI.color=Color.white;
+                Letter(new Rect(r.x+8,r.y,292,r.height),name,27,UITheme.Paper,false);
+                Rect button=new Rect(r.x+302,r.y+10,216,r.height-20);
+                Plaque(button,selected?0:1,1);
+                Letter(button,value,27,UITheme.Paper,false);
+            }
+            void Toggle(int i,string name,bool on)=>Choice(i,name,UITheme.ToggleLabel(on),on);
+            Choice(0,T("Язык","Language"),T("Русский","English"));
+            Choice(1,T("Громкость","Volume"),P.volume.ToString());
+            Toggle(2,T("Вспышки","Flashes"),P.flashes);
+            Toggle(3,T("Субтитры","Subtitles"),P.subtitles);
+            Toggle(4,T("Левша","Left handed"),P.left);
+            Toggle(5,T("Крупные кнопки","Large buttons"),P.large);
+            Toggle(7,T("Инверсия","Invert Y"),P.invert);
+            if(!extended)
+            {
+                Choice(6,T("Чувствительность","Sensitivity"),P.sensitivity.ToString());
+                return;
+            }
+            Rect range=Option(6);
+            GUI.color=UITheme.Card;
+            GUI.DrawTexture(range,Texture2D.whiteTexture);
+            GUI.color=Color.white;
+            for(int i=0;i<2;i++)
+            {
+                var key=new Rect(range.x+438*i,range.y+10,90,range.height-20);
+                Plaque(key,1,1);
+                Letter(key,i==0?"−":"+",30,UITheme.Paper,false);
+            }
+            Letter(new Rect(range.x+90,range.y,348,range.height),T("Чувствительность ","Sensitivity ")+P.sensitivity,25,UITheme.Paper,false);
+            Choice(8,T("Графика","Graphics"),GameGraphics.Selection);
+            Toggle(9,T("Показывать FPS","Show FPS"),P.showFps);
         }
         protected void ActionKey(Rect rect,int icon,string caption,bool active)
         {
@@ -87,7 +166,7 @@ namespace EscapeFromSahur
             float diameter=active?side*.91f:side*.97f;
             var center=rect.center;
             if(caption.Length>0) center.y-=14;
-            Color tint=active?new Color(1,.48f,.25f):new Color(1,1,1,alpha);
+            Color tint=active?UITheme.Gold:new Color(1,1,1,alpha);
             Plaque(rect,active?0:1,alpha);
             float size=caption.Length>0?Mathf.Min(diameter*.59f,rect.height-45):diameter*.65f;
             Glyph(new Rect(center.x-size/2,center.y-size/2,size,size),icon,tint);

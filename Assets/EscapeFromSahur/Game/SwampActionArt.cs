@@ -10,7 +10,7 @@ namespace EscapeFromSahur
             var original=GUI.matrix;
             GUI.matrix=original*Matrix4x4.TRS(new Vector3(box.x,box.y,0),Quaternion.identity,Vector3.one*(box.width/64));
             var ink=MenuVisuals.Paper;
-            var gold=MenuVisuals.CoinGold;
+            var gold=MenuVisuals.Gold;
             void Bar(float x,float y,float w,float h)=>Fill(new Rect(x,y,w,h),ink);
             void Dot(float x,float y,float d)
             {

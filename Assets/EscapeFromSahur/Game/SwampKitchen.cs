@@ -86,11 +86,13 @@ namespace EscapeFromSahur
             const int batteryId=-1;
             var rng=new System.Random(Exploring?Random.Range(1,10000000):run.seed ^ 52837);
             int roll=rng.Next(Exploring?2:3);
-            if(roll==0 || roll==1 && !Exploring && run.cells.Contains(batteryId))return false;
+            if(roll==0)return false;
             bool freezer=rng.Next(2)==0;
             coldDoor=freezer?freezerDoor:fridgeDoor;
             float top=freezer?1.308f:rng.Next(2)==0?.958f:.634f;
-            coldShelf=Node("Лут на полке",coldDoor.transform.parent,new Vector3(0,top,.245f));
+            var point=new Vector3(0,top,.245f);
+            if(!LootSpace(coldDoor.transform.parent.TransformPoint(point)))return false;
+            coldShelf=Node("Лут на полке",coldDoor.transform.parent,point);
             coldShelf.gameObject.SetActive(false);
             if(roll==2)
             {
@@ -99,6 +101,8 @@ namespace EscapeFromSahur
                     freezer?"Freezer shelf":"Fridge shelf");
                 return true;
             }
+            lootSites.Add(coldShelf.position);
+            if(!Exploring && run.cells.Contains(batteryId))return false;
             var battery=new Drawer{id=batteryId,itemPoint=Vector3.up*.025f};
             FillTray(battery,coldShelf,true);
             return false;
@@ -235,15 +239,42 @@ namespace EscapeFromSahur
             trays.Add(tray);
         }
 
-        bool PlaceStorageKey()
+        // Compare horizontal footprints, including closed drawers and different shelf levels.
+        readonly List<Vector3> lootSites=new();
+        const float LootSpacing=1.5f;
+        bool LootSpace(Vector3 point)
         {
-            var rng=new System.Random(run.seed ^ 3341);
-            if(rng.Next(4)==0)return false;
-            // Reserve the PIN slot and avoid the hut behind the violet lock.
-            var options=trays.FindAll(t=>!t.note && !t.hideout && !(t.inHut && Hard));
-            if(options.Count==0)return false;
+            foreach(var other in lootSites)
+            {
+                var d=point-other;
+                if(d.x*d.x+d.z*d.z<LootSpacing*LootSpacing)return false;
+            }
+            return true;
+        }
+        static Transform TrayParent(Drawer tray)=>tray.cabinet?tray.cabinet:tray.body.transform;
+        static Vector3 TrayPosition(Drawer tray)=>TrayParent(tray).TransformPoint(tray.itemPoint);
+
+        void PlaceStorageKey(Gear key,Gear needs)
+        {
+            bool yellow=key==Gear.Yellow;
+            var rng=new System.Random(run.seed ^ (yellow?8467:3341));
+            // The garage key must stay outside the garage. Keep the PIN drawer free.
+            var options=trays.FindAll(t=>!t.note && !t.hideout && !t.contents &&
+                !(t.inHut && Hard) && (!yellow || (!t.cabinet && t!=toolDrawer)) && LootSpace(TrayPosition(t)));
+            if(options.Count==0)
+            {
+                // The worktop has three independent places outside the locked areas.
+                foreach(float x in new[]{1.9f,0f,-1.9f})
+                {
+                    var point=new Vector3(x,.882f,-.35f);
+                    if(!LootSpace(kitchenRoot.TransformPoint(point)))continue;
+                    Item(key,needs,kitchenRoot,point,"Столешница на кухне","Kitchen counter");
+                    return;
+                }
+                throw new System.InvalidOperationException("No free loot site for "+key);
+            }
             var tray=options[rng.Next(options.Count)];
-            var parent=tray.cabinet?tray.cabinet:tray.body.transform;
+            var parent=TrayParent(tray);
             var slot=Node("Место ключа",parent,tray.itemPoint);
             tray.contents=slot;
             slot.gameObject.SetActive(false);
@@ -253,8 +284,7 @@ namespace EscapeFromSahur
                 tray==toolDrawer?("Ящик стола в гараже","Garage table drawer"):
                 kitchenTop.Contains(tray)?("Ящик на кухне","Kitchen drawer"):
                 ("Ящик комода в доме","Dresser drawer in the house");
-            Item(Gear.Green,Gear.None,slot,Vector3.zero,ru,en);
-            return true;
+            Item(key,needs,slot,Vector3.zero,ru,en);
         }
 
         void FillTrays()
@@ -266,8 +296,23 @@ namespace EscapeFromSahur
                 bool stock=rng.Next(3)==0;
                 if(tray.contents)continue;
                 tray.note&=lockerPin!=null;
-                if(!tray.note && (!stock || !Exploring && run.cells.Contains(tray.id)))continue;
-                FillTray(tray,tray.cabinet?tray.cabinet:tray.body.transform,tray.hideout);
+                if(!tray.note)
+                {
+                    if(!stock || !LootSpace(TrayPosition(tray)))continue;
+                    lootSites.Add(TrayPosition(tray));
+                    if(!Exploring && run.cells.Contains(tray.id))continue;
+                }
+                FillTray(tray,TrayParent(tray),tray.hideout);
+            }
+            for(int i=0;i<garageRacks.Length;i++)
+            {
+                var rack=garageRacks[i];
+                var point=RackPoint(rng,.026f);
+                int id=-2-i;
+                if(rng.Next(2)==0 || !LootSpace(rack.TransformPoint(point)))continue;
+                lootSites.Add(rack.TransformPoint(point));
+                if(!Exploring && run.cells.Contains(id))continue;
+                FillTray(new Drawer{id=id,itemPoint=point},rack,true);
             }
         }
 

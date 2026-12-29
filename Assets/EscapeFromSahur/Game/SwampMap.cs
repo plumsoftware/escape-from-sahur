@@ -711,6 +711,8 @@ namespace EscapeFromSahur
             drawers.Clear();
             storage.Clear();
             trays.Clear();
+            lootSites.Clear();
+            lockerPin=null;
             coldShelf=null;
             coldDoor=fridgeDoor=freezerDoor=null;
             trayItems.Clear();
